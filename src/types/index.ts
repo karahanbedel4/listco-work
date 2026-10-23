@@ -159,9 +159,13 @@ export interface PricingPlan {
   ctaText: string;
 }
 
+export type WorkspaceCategory = 'all' | 'pass' | 'meeting' | 'ready_office' | 'virtual_office';
+
 export interface FilterState {
   city: string;
   query: string;
+  workspaceType?: WorkspaceCategory;
+  teamSize?: string;
   instantPassOnly: boolean;
   passTier: string;
   capacity: string;

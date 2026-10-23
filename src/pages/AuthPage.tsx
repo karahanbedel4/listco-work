@@ -25,7 +25,7 @@ import {
 } from '../services/firebase';
 
 export const AuthPage: React.FC = () => {
-  const { navigateTo, user, setUser, showToast, t, lang } = useApp();
+  const { navigateTo, user, setUser, showToast, t, lang, loginAsOperator } = useApp();
 
   const [authMode, setAuthMode] = useState<'login' | 'register'>('login');
   const [selectedRole, setSelectedRole] = useState<'member' | 'partner'>('member');
@@ -38,6 +38,11 @@ export const AuthPage: React.FC = () => {
 
   const handleAuthSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (email.toLowerCase() === 'yonetim@workinton.com') {
+      loginAsOperator('yonetim@workinton.com');
+      return;
+    }
+
     setIsLoading(true);
 
     try {
@@ -255,6 +260,27 @@ export const AuthPage: React.FC = () => {
                   ? 'Çalışma alanlarına hemen erişmek için hesabınıza giriş yapın.'
                   : 'Şube doluluk ve turnike operasyonlarını yönetmek için partner portalına bağlanın.'}
               </p>
+            </div>
+
+            {/* Demo Operator Quick Login Card */}
+            <div className="mb-5 p-3.5 bg-gradient-to-r from-blue-50 via-slate-50 to-indigo-50 border border-blue-200/90 rounded-2xl flex items-center justify-between gap-3 shadow-2xs">
+              <div className="flex items-center gap-2.5 min-w-0">
+                <div className="w-8 h-8 rounded-lg bg-slate-900 text-white font-bold text-xs flex items-center justify-center shrink-0">
+                  🏢
+                </div>
+                <div className="truncate">
+                  <p className="font-bold text-xs text-slate-900 truncate">Şube & Mekan Yönetim Girişi</p>
+                  <p className="text-[11px] text-blue-700 font-mono font-semibold truncate">yonetim@workinton.com</p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => loginAsOperator('yonetim@workinton.com')}
+                className="px-3.5 py-1.5 bg-slate-900 hover:bg-black text-white rounded-xl text-xs font-bold transition-all shrink-0 shadow-xs flex items-center gap-1"
+              >
+                <span>Hemen Giriş</span>
+                <ArrowRight className="w-3.5 h-3.5 text-brand-orange" />
+              </button>
             </div>
 
             {/* 1-Click Social Sign-In */}

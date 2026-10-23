@@ -20,7 +20,7 @@ export const Footer: React.FC = () => {
               </span>
             </div>
             <p className="text-slate-400 text-sm leading-relaxed max-w-sm">
-              Türkiye'nin yeni nesil ortak çalışma ve hibrit ofis ağı. Multisport modeliyle tek abonelikle yüzlerce coworking alanı, otel lobisi ve toplantı odasına anında giriş yapın.
+              Türkiye'nin yeni nesil ortak çalışma ve hibrit ofis ağı. Listco Pass ile tek abonelikle yüzlerce coworking alanı, otel lobisi ve toplantı odasına anında giriş yapın.
             </p>
             <div className="flex flex-wrap gap-2 pt-2">
               <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-slate-800 text-xs font-medium text-emerald-400 border border-slate-700">
@@ -38,10 +38,10 @@ export const Footer: React.FC = () => {
             </div>
           </div>
 
-          {/* Quick MVP Screens */}
+          {/* Quick Platform Services */}
           <div className="space-y-3">
             <h4 className="font-display text-sm font-bold text-white uppercase tracking-wider">
-              MVP Ekranları
+              Listco Pass Ekosistemi
             </h4>
             <ul className="space-y-2 text-sm">
               <li>
@@ -49,23 +49,15 @@ export const Footer: React.FC = () => {
                   onClick={() => navigateTo('discovery')}
                   className="text-slate-400 hover:text-white transition-colors text-left"
                 >
-                  Ekran 6 · Haritalı Arama & Keşif
+                  Haritalı Arama & Keşif
                 </button>
               </li>
               <li>
                 <button
-                  onClick={() => navigateTo('onboarding')}
+                  onClick={() => navigateTo('pricing')}
                   className="text-slate-400 hover:text-white transition-colors text-left"
                 >
-                  Ekran 7 · Host Şube Sihirbazı
-                </button>
-              </li>
-              <li>
-                <button
-                  onClick={() => navigateTo('auth')}
-                  className="text-slate-400 hover:text-white transition-colors text-left"
-                >
-                  Ekran 8 · Giriş & Rol Seçimi
+                  Bireysel & Ekip Paketleri
                 </button>
               </li>
               <li>
@@ -73,7 +65,7 @@ export const Footer: React.FC = () => {
                   onClick={() => navigateTo('checkout')}
                   className="text-slate-400 hover:text-white transition-colors text-left"
                 >
-                  Ekran 9 · B2B Ekip Checkout
+                  Kurumsal B2B Ekip Satın Al
                 </button>
               </li>
               <li>
@@ -81,15 +73,23 @@ export const Footer: React.FC = () => {
                   onClick={() => navigateTo('pass')}
                   className="text-slate-400 hover:text-white transition-colors text-left"
                 >
-                  Ekran 10 · Canlı Turnike & QR Pass
+                  Canlı Turnike & QR Pass
                 </button>
               </li>
               <li>
                 <button
-                  onClick={() => navigateTo('notfound')}
+                  onClick={() => navigateTo('onboarding')}
                   className="text-slate-400 hover:text-white transition-colors text-left"
                 >
-                  Ekran 11 · 404 & Arama Boş Durumu
+                  Mekan & Şube Ortaklığı
+                </button>
+              </li>
+              <li>
+                <button
+                  onClick={() => navigateTo('partner')}
+                  className="text-slate-400 hover:text-white transition-colors text-left"
+                >
+                  İş Ortağı Yönetim Paneli
                 </button>
               </li>
             </ul>

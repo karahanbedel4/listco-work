@@ -183,7 +183,9 @@ export const DiscoveryPage: React.FC = () => {
                 filters.highSpeedFiber ||
                 filters.baristaCoffee ||
                 filters.quietBooths ||
-                filters.query) && (
+                filters.query ||
+                (filters.workspaceType && filters.workspaceType !== 'all') ||
+                (filters.teamSize && filters.teamSize !== 'all')) && (
                 <button
                   onClick={resetFilters}
                   className="text-brand-orange hover:underline font-semibold flex items-center gap-1"
@@ -194,6 +196,32 @@ export const DiscoveryPage: React.FC = () => {
               )}
             </div>
           </div>
+
+          {/* Active Workspace Category Indicator Banner (if filtered) */}
+          {filters.workspaceType && filters.workspaceType !== 'all' && (
+            <div className="mt-2.5 pt-2 border-t border-slate-100 flex items-center justify-between text-xs">
+              <div className="flex items-center gap-2">
+                <span className="text-slate-500 font-medium">Seçili Filtre:</span>
+                <span className="px-2.5 py-0.5 rounded-full bg-slate-900 text-white font-bold text-[11px] flex items-center gap-1">
+                  {filters.workspaceType === 'pass' && '⚡ Listco Pass (Bireysel Masa)'}
+                  {filters.workspaceType === 'meeting' && '👥 Toplantı Odası (Saatlik)'}
+                  {filters.workspaceType === 'ready_office' && '🏢 Hazır Ofis (Ekip)'}
+                  {filters.workspaceType === 'virtual_office' && '🏛️ Sanal Ofis (Yasal Adres)'}
+                  <button
+                    onClick={() => setFilters({ ...filters, workspaceType: 'all', teamSize: 'all' })}
+                    className="ml-1 text-slate-300 hover:text-white"
+                  >
+                    ✕
+                  </button>
+                </span>
+                {filters.teamSize && filters.teamSize !== 'all' && (
+                  <span className="px-2.5 py-0.5 rounded-full bg-blue-50 text-blue-700 font-bold text-[11px] border border-blue-200">
+                    Kapasite: {filters.teamSize} Kişi
+                  </span>
+                )}
+              </div>
+            </div>
+          )}
         </div>
       </div>
 
@@ -206,6 +234,29 @@ export const DiscoveryPage: React.FC = () => {
               mobileView === 'map' ? 'hidden lg:flex' : 'flex'
             }`}
           >
+            {/* Listco Pass Subscription Boost Banner */}
+            <div className="bg-gradient-to-r from-orange-500 via-amber-500 to-orange-600 rounded-2xl p-4 text-white shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs">
+              <div className="flex items-center gap-3">
+                <div className="w-9 h-9 rounded-xl bg-white/20 backdrop-blur-md flex items-center justify-center shrink-0">
+                  <Zap className="w-5 h-5 text-white fill-white" />
+                </div>
+                <div>
+                  <h4 className="font-display font-bold text-white text-sm">
+                    Tek Üyelikle Bu Şubelerin Tümüne Sınırsız Girin
+                  </h4>
+                  <p className="text-orange-100 text-[11px]">
+                    Listco Pass aboneliği ile kapılardan turnike QR okutarak rezervasyonsuz geçin.
+                  </p>
+                </div>
+              </div>
+              <button
+                onClick={() => navigateTo('pricing')}
+                className="px-4 py-2 bg-slate-950 hover:bg-black text-white rounded-xl font-bold text-xs shrink-0 shadow-xs transition-colors self-start sm:self-auto"
+              >
+                Abonelik Paketleri →
+              </button>
+            </div>
+
             {filteredVenues.length === 0 ? (
               <div className="bg-white rounded-2xl p-8 text-center border border-slate-200 shadow-xs">
                 <p className="font-display text-lg font-bold text-slate-800">

@@ -8,6 +8,7 @@ import {
   completeCheckIn,
   listenToVenues,
   syncUserProfile,
+  updateVenueInFirestore,
   auth,
   onAuthStateChanged,
   signOut,
@@ -76,13 +77,17 @@ interface AppContextType {
   // Notification toast
   toastMessage: string | null;
   showToast: (msg: string) => void;
-  // Admin & Database Seeder
+  // Admin & Database Seeder & Operator actions
   seedDatabase: (force?: boolean) => Promise<void>;
+  updateVenueData: (venueId: string, updatedData: Partial<Venue>) => Promise<boolean>;
+  loginAsOperator: (operatorEmail?: string) => void;
 }
 
 const initialFilters: FilterState = {
   city: 'İstanbul',
   query: '',
+  workspaceType: 'all',
+  teamSize: 'all',
   instantPassOnly: false,
   passTier: 'all',
   capacity: 'all',
@@ -421,6 +426,46 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     }
   };
 
+  // Dynamic Workspace Operator Login (e.g. yonetim@workinton.com)
+  const loginAsOperator = (operatorEmail: string = 'yonetim@workinton.com') => {
+    const isWorkinton = operatorEmail.toLowerCase().includes('workinton');
+    const operatorProfile: UserProfile = {
+      id: 'usr_operator_' + Date.now(),
+      name: isWorkinton ? 'Workinton Şube Yönetimi' : 'Mekan Yöneticisi',
+      email: operatorEmail,
+      company: isWorkinton ? 'Workinton' : 'Ortak Çalışma A.Ş.',
+      role: 'partner',
+      membershipTier: 'premium',
+      membershipStatus: 'active',
+      dailyPassRemaining: 999,
+      totalDailyQuota: 999,
+      coffeeQuotaToday: 99,
+      communityPoints: 5000,
+      avatarUrl: 'https://images.unsplash.com/photo-1573496359142-b8d87734a5a2?w=150&auto=format&fit=crop&q=80'
+    };
+    setUser(operatorProfile);
+    syncUserProfile(operatorProfile);
+    showToast(`🏢 ${operatorProfile.company} yetkili profili ile giriş yapıldı (${operatorEmail}).`);
+    navigateTo('partner');
+  };
+
+  // Dynamic Venue Update: Syncs local state AND Firestore
+  const updateVenueData = async (venueId: string, updatedData: Partial<Venue>): Promise<boolean> => {
+    // 1. Optimistic local state update
+    setVenues((prevList) =>
+      prevList.map((v) => (v.id === venueId ? { ...v, ...updatedData } : v))
+    );
+
+    // 2. Persist to Firestore
+    const ok = await updateVenueInFirestore(venueId, updatedData);
+    if (ok) {
+      showToast('✅ Şube verileri hem arayüzde hem Firestore veritabanında güncellendi.');
+    } else {
+      showToast('⚠️ Arayüz güncellendi, Firestore bağlantısı kontrol ediliyor.');
+    }
+    return ok;
+  };
+
   // Filtered venues calculation
   const filteredVenues = venues.filter((venue) => {
     if (!filters.radiusExpanded && filters.city && filters.city !== 'Tümü' && filters.city !== 'All') {
@@ -432,8 +477,43 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       const q = filters.query.toLowerCase();
       const matchName = venue.name.toLowerCase().includes(q);
       const matchDistrict = venue.district.toLowerCase().includes(q);
+      const matchLocation = (venue.shortLocation || '').toLowerCase().includes(q);
+      const matchAddress = (venue.address || '').toLowerCase().includes(q);
       const matchPerks = venue.perks.some((p) => p.toLowerCase().includes(q));
-      if (!matchName && !matchDistrict && !matchPerks) return false;
+      if (!matchName && !matchDistrict && !matchLocation && !matchAddress && !matchPerks) return false;
+    }
+    // Filter by workspace category
+    if (filters.workspaceType && filters.workspaceType !== 'all') {
+      if (filters.workspaceType === 'pass' && !venue.instantTurnstileAccess) {
+        return false;
+      }
+      if (filters.workspaceType === 'meeting') {
+        const hasMeeting = venue.subUnits.some((u) => u.type === 'meeting') || (venue.hourlyMeetingPrice && venue.hourlyMeetingPrice > 0);
+        if (!hasMeeting) return false;
+      }
+      if (filters.workspaceType === 'ready_office') {
+        const hasOffice = venue.subUnits.some((u) => u.type === 'private');
+        if (!hasOffice) return false;
+      }
+      if (filters.workspaceType === 'virtual_office') {
+        if (!venue.verifiedPartner) return false;
+      }
+    }
+    // Filter by team capacity (for meeting rooms or ready offices)
+    if (filters.teamSize && filters.teamSize !== 'all') {
+      if (filters.teamSize === '1-4') {
+        const matches = venue.subUnits.some((u) => u.capacity >= 1 && u.capacity <= 4);
+        if (!matches) return false;
+      } else if (filters.teamSize === '5-10') {
+        const matches = venue.subUnits.some((u) => u.capacity >= 5 && u.capacity <= 10);
+        if (!matches) return false;
+      } else if (filters.teamSize === '10-25') {
+        const matches = venue.subUnits.some((u) => u.capacity >= 10 && u.capacity <= 25);
+        if (!matches) return false;
+      } else if (filters.teamSize === '25+') {
+        const matches = venue.subUnits.some((u) => u.capacity >= 25);
+        if (!matches) return false;
+      }
     }
     if (filters.instantPassOnly && !venue.instantTurnstileAccess) {
       return false;
@@ -498,7 +578,9 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         isVenueSaved,
         toastMessage,
         showToast,
-        seedDatabase
+        seedDatabase,
+        updateVenueData,
+        loginAsOperator
       }}
     >
       {children}

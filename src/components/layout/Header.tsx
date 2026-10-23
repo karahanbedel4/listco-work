@@ -27,7 +27,8 @@ export const Header: React.FC = () => {
     setLang,
     t,
     firebaseUser,
-    signOutUser
+    signOutUser,
+    loginAsOperator
   } = useApp();
 
   const [userMenuOpen, setUserMenuOpen] = useState(false);
@@ -174,10 +175,10 @@ export const Header: React.FC = () => {
               aria-expanded={userMenuOpen}
               aria-label="Kullanıcı Menüsü"
             >
-              <div className="text-right hidden sm:block leading-tight">
-                <div className="font-display text-xs font-bold text-slate-900">{user.name}</div>
-                <div className="font-sans text-[11px] text-brand-orange font-semibold">
-                  {user.membershipTier === 'premium' ? 'Premium Üye' : 'Standart Üye'}
+              <div className="text-right hidden sm:block leading-tight max-w-[130px]">
+                <div className="font-display text-xs font-bold text-slate-900 truncate">{user.name}</div>
+                <div className="font-sans text-[11px] text-brand-orange font-semibold truncate">
+                  {user.role === 'partner' ? '🏢 Şube Yöneticisi' : user.membershipTier === 'premium' ? 'Premium Üye' : 'Standart Üye'}
                 </div>
               </div>
               <img
@@ -191,24 +192,43 @@ export const Header: React.FC = () => {
             {/* Dropdown Menu */}
             {userMenuOpen && (
               <div
-                className="absolute right-0 mt-2 w-64 bg-white rounded-xl shadow-xl border border-slate-100 py-2 z-50 animate-in fade-in slide-in-from-top-2 duration-150"
+                className="absolute right-0 mt-2 w-72 bg-white rounded-xl shadow-xl border border-slate-100 py-2 z-50 animate-in fade-in slide-in-from-top-2 duration-150"
                 onClick={() => setUserMenuOpen(false)}
               >
                 <div className="px-4 py-2 border-b border-slate-100">
-                  <p className="font-display text-sm font-bold text-slate-900">{user.name}</p>
+                  <p className="font-display text-sm font-bold text-slate-900 truncate">{user.name}</p>
                   <p className="text-xs text-slate-500 truncate">{user.email}</p>
-                  <p className="text-[11px] text-brand-orange font-semibold mt-1">
+                  <p className="text-[11px] text-brand-orange font-semibold mt-0.5 truncate">
                     {user.company || 'Bireysel Üye'}
                   </p>
                 </div>
 
                 <div className="py-1">
+                  {/* Operator Dashboard Button */}
+                  <button
+                    onClick={() => navigateTo('partner')}
+                    className="w-full px-4 py-2 text-left text-xs text-blue-700 bg-blue-50/70 hover:bg-blue-100 flex items-center gap-2 font-bold transition-colors"
+                  >
+                    <Building2 className="w-4 h-4 text-blue-600" />
+                    <span>Şube Yönetim Portalı (Partner)</span>
+                  </button>
+
+                  {user.email !== 'yonetim@workinton.com' && (
+                    <button
+                      onClick={() => loginAsOperator('yonetim@workinton.com')}
+                      className="w-full px-4 py-2 text-left text-xs text-slate-600 hover:bg-slate-50 flex items-center gap-2 font-medium"
+                    >
+                      <span>🏢</span>
+                      <span>Demo Şirket Girişi (yonetim@workinton.com)</span>
+                    </button>
+                  )}
+
                   <button
                     onClick={() => navigateTo('pass')}
                     className="w-full px-4 py-2.5 text-left text-sm text-slate-700 hover:bg-slate-50 flex items-center gap-2.5 font-medium"
                   >
                     <QrCode className="w-4 h-4 text-brand-orange" />
-                    <span>Canlı Turnike Pass (Ekran 10)</span>
+                    <span>Canlı Turnike Pass</span>
                   </button>
                   <button
                     onClick={() => navigateTo('dashboard')}
@@ -222,21 +242,21 @@ export const Header: React.FC = () => {
                     className="w-full px-4 py-2.5 text-left text-sm text-slate-700 hover:bg-slate-50 flex items-center gap-2.5 font-medium"
                   >
                     <CreditCard className="w-4 h-4 text-brand-blue" />
-                    <span>B2B Ekip Satın Alma (Ekran 9)</span>
+                    <span>B2B Ekip Satın Al</span>
                   </button>
                   <button
                     onClick={() => navigateTo('onboarding')}
                     className="w-full px-4 py-2.5 text-left text-sm text-slate-700 hover:bg-slate-50 flex items-center gap-2.5 font-medium"
                   >
                     <Building2 className="w-4 h-4 text-emerald-600" />
-                    <span>Şube Onboarding (Ekran 7)</span>
+                    <span>Mekan & Şube Ekle</span>
                   </button>
                   <button
-                    onClick={() => navigateTo('notfound')}
+                    onClick={() => navigateTo('discovery')}
                     className="w-full px-4 py-2.5 text-left text-sm text-slate-700 hover:bg-slate-50 flex items-center gap-2.5 font-medium"
                   >
-                    <Sparkles className="w-4 h-4 text-slate-400" />
-                    <span>404 & Boş Durum (Ekran 11)</span>
+                    <Search className="w-4 h-4 text-slate-400" />
+                    <span>Tüm Mekanları Keşfet</span>
                   </button>
                 </div>
 
@@ -299,8 +319,8 @@ export const Header: React.FC = () => {
               className="px-3 py-2.5 text-left font-display font-medium text-slate-800 hover:bg-slate-50 rounded-lg min-h-[44px] flex items-center justify-between"
             >
               <span>Mekanları Keşfet (Harita)</span>
-              <span className="text-xs font-bold text-brand-orange bg-orange-50 px-2 py-0.5 rounded-full">
-                Ekran 6
+              <span className="text-xs font-bold text-brand-orange bg-orange-50 px-2.5 py-0.5 rounded-full">
+                250+ Şube
               </span>
             </button>
             <button
@@ -314,27 +334,24 @@ export const Header: React.FC = () => {
               className="px-3 py-2.5 text-left font-display font-medium text-slate-800 hover:bg-slate-50 rounded-lg min-h-[44px] flex items-center justify-between"
             >
               <span>B2B Ekip Satın Al</span>
-              <span className="text-xs font-bold text-blue-600 bg-blue-50 px-2 py-0.5 rounded-full">
-                Ekran 9
+              <span className="text-xs font-bold text-blue-600 bg-blue-50 px-2.5 py-0.5 rounded-full">
+                Kurumsal
               </span>
             </button>
             <button
               onClick={() => navigateTo('onboarding')}
               className="px-3 py-2.5 text-left font-display font-medium text-slate-800 hover:bg-slate-50 rounded-lg min-h-[44px] flex items-center justify-between"
             >
-              <span>Host Şube Onboarding</span>
-              <span className="text-xs font-bold text-emerald-600 bg-emerald-50 px-2 py-0.5 rounded-full">
-                Ekran 7
+              <span>Mekanını Listele</span>
+              <span className="text-xs font-bold text-emerald-600 bg-emerald-50 px-2.5 py-0.5 rounded-full">
+                İş Ortaklığı
               </span>
             </button>
             <button
               onClick={() => navigateTo('auth')}
               className="px-3 py-2.5 text-left font-display font-medium text-slate-800 hover:bg-slate-50 rounded-lg min-h-[44px] flex items-center justify-between"
             >
-              <span>Giriş / Rol Seçimi</span>
-              <span className="text-xs font-bold text-slate-600 bg-slate-100 px-2 py-0.5 rounded-full">
-                Ekran 8
-              </span>
+              <span>Giriş Yap / Kayıt Ol</span>
             </button>
             <button
               onClick={() => navigateTo('partner')}

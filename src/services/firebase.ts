@@ -314,3 +314,15 @@ export async function getUserProfileFromFirestore(uid: string): Promise<UserProf
   }
 }
 
+// Update complete Venue document in Firestore (for partners / operators)
+export async function updateVenueInFirestore(venueId: string, updatedData: Partial<Venue>): Promise<boolean> {
+  try {
+    await setDoc(doc(db, 'venues', venueId), updatedData, { merge: true });
+    console.log(`[Firebase] Venue ${venueId} updated successfully in Firestore.`);
+    return true;
+  } catch (err) {
+    console.warn(`[Firebase] Failed to update venue ${venueId}:`, err);
+    return false;
+  }
+}
+

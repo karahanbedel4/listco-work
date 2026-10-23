@@ -218,31 +218,32 @@ export const VenueDetailPage: React.FC = () => {
               </div>
             </div>
 
-            {/* Active Campaign & Upcoming Events Section (if available) */}
-            {(selectedVenue.activeCampaign || (selectedVenue.upcomingEvents && selectedVenue.upcomingEvents.length > 0)) && (
-              <div className="space-y-4">
-                {selectedVenue.activeCampaign && (
-                  <div className="p-4 sm:p-5 bg-gradient-to-r from-orange-50 via-amber-50 to-orange-50 border border-orange-200 rounded-2xl flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-                    <div className="space-y-1">
-                      <div className="flex items-center gap-2">
-                        <span className="text-xs font-bold text-white bg-brand-orange px-2.5 py-0.5 rounded-full uppercase tracking-wider">
-                          {selectedVenue.activeCampaign.badge}
-                        </span>
-                        <span className="text-xs text-orange-800 font-semibold">
-                          ⏳ {selectedVenue.activeCampaign.validUntil}
-                        </span>
-                      </div>
-                      <h4 className="font-display font-bold text-slate-900 text-sm">
-                        {selectedVenue.activeCampaign.title}
-                      </h4>
-                      <p className="text-xs text-slate-600 leading-relaxed">
-                        {selectedVenue.activeCampaign.description}
-                      </p>
-                    </div>
+            {/* Active Campaign (strictly conditional) */}
+            {selectedVenue.activeCampaign && (
+              <div className="p-4 sm:p-5 bg-gradient-to-r from-orange-50 via-amber-50 to-orange-50 border border-orange-200 rounded-2xl flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                <div className="space-y-1">
+                  <div className="flex items-center gap-2">
+                    <span className="text-xs font-bold text-white bg-brand-orange px-2.5 py-0.5 rounded-full uppercase tracking-wider">
+                      {selectedVenue.activeCampaign.badge}
+                    </span>
+                    <span className="text-xs text-orange-800 font-semibold">
+                      ⏳ {selectedVenue.activeCampaign.validUntil}
+                    </span>
                   </div>
-                )}
+                  <h4 className="font-display font-bold text-slate-900 text-sm">
+                    {selectedVenue.activeCampaign.title}
+                  </h4>
+                  <p className="text-xs text-slate-600 leading-relaxed">
+                    {selectedVenue.activeCampaign.description}
+                  </p>
+                </div>
+              </div>
+            )}
 
-                {selectedVenue.upcomingEvents && selectedVenue.upcomingEvents.map((ev) => (
+            {/* Upcoming Community Events (strictly conditional) */}
+            {selectedVenue.upcomingEvents && selectedVenue.upcomingEvents.length > 0 && (
+              <div className="space-y-3">
+                {selectedVenue.upcomingEvents.map((ev) => (
                   <div key={ev.id} className="p-4 sm:p-5 bg-white border border-indigo-100 rounded-2xl shadow-2xs flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                     <div className="flex items-center gap-3.5">
                       <div className="w-11 h-11 rounded-xl bg-indigo-50 text-indigo-600 font-display font-black text-sm flex items-center justify-center shrink-0">
@@ -275,9 +276,13 @@ export const VenueDetailPage: React.FC = () => {
                     </div>
                   </div>
                 ))}
+              </div>
+            )}
 
-                {/* Luma Events Listing */}
-                {selectedVenue.lumaEvents && selectedVenue.lumaEvents.map((luma) => (
+            {/* Luma Events Listing (strictly rendered ONLY if active Luma events exist) */}
+            {selectedVenue.lumaEvents && selectedVenue.lumaEvents.length > 0 && (
+              <div className="space-y-3">
+                {selectedVenue.lumaEvents.map((luma) => (
                   <div key={luma.id} className="p-4 sm:p-5 bg-gradient-to-r from-purple-50 via-indigo-50 to-purple-50 border border-purple-200 rounded-2xl shadow-2xs flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                     <div className="flex items-center gap-3.5">
                       <div className="w-11 h-11 rounded-xl bg-purple-900 text-white font-display font-black text-xs flex items-center justify-center shrink-0">
@@ -405,7 +410,7 @@ export const VenueDetailPage: React.FC = () => {
                     GÜNLÜK SERBEST ERİŞİM
                   </span>
                   <h3 className="font-display text-xl font-black text-slate-900 mt-0.5">
-                    MultiPass™ ile Hemen Gir
+                    Listco Pass ile Masanı Aç
                   </h3>
                 </div>
                 <div className="text-right">
@@ -433,14 +438,14 @@ export const VenueDetailPage: React.FC = () => {
                 </div>
               </div>
 
-              {/* Direct Route to Screen 10 (Live Turnstile & Pass) */}
+              {/* Direct Route to Live Turnstile & Pass */}
               <button
                 type="button"
                 onClick={() => navigateTo('pass')}
                 className="w-full py-4 rounded-xl bg-slate-900 hover:bg-black text-white font-display text-sm font-bold flex items-center justify-center gap-2 shadow-lg hover:shadow-xl transition-all min-h-[44px]"
               >
                 <Zap className="w-4 h-4 text-brand-orange fill-brand-orange" />
-                <span>Canlı Turnike Kodunu Aç</span>
+                <span>Turnikeden Hemen Geç</span>
                 <ArrowRight className="w-4 h-4 text-brand-orange" />
               </button>
 

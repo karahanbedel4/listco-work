@@ -25,8 +25,10 @@ import { MOCK_VENUES, MOCK_HOT_DEALS } from '../data/mockData';
 export const HomePage: React.FC = () => {
   const { navigateTo, setSelectedVenueId, setFilters, filters, t } = useApp();
 
-  const [activeTab, setActiveTab] = useState<'pass' | 'meeting' | 'office'>('pass');
+  const [activeTab, setActiveTab] = useState<'pass' | 'meeting' | 'ready_office' | 'virtual_office'>('pass');
   const [searchCity, setSearchCity] = useState('İstanbul');
+  const [searchQuery, setSearchQuery] = useState('');
+  const [teamCapacity, setTeamCapacity] = useState('all');
   const [dealSeconds, setDealSeconds] = useState<number>(4320);
 
   // Countdown for hot deals
@@ -48,127 +50,237 @@ export const HomePage: React.FC = () => {
     e.preventDefault();
     setFilters({
       ...filters,
-      city: searchCity
+      city: searchCity,
+      query: searchQuery,
+      workspaceType: activeTab,
+      teamSize: (activeTab === 'meeting' || activeTab === 'ready_office') ? teamCapacity : 'all'
+    });
+    navigateTo('discovery');
+  };
+
+  const handleOpenMap = () => {
+    setFilters({
+      ...filters,
+      city: searchCity,
+      query: searchQuery,
+      workspaceType: activeTab,
+      teamSize: (activeTab === 'meeting' || activeTab === 'ready_office') ? teamCapacity : 'all'
     });
     navigateTo('discovery');
   };
 
   return (
     <div className="min-h-screen bg-slate-50 pt-20">
-      {/* HERO SECTION with architectural ambient backdrop */}
-      <section className="relative overflow-hidden bg-gradient-to-b from-slate-900 via-slate-950 to-slate-900 text-white pt-16 pb-28 px-4 sm:px-6 lg:px-8">
-        {/* Ambient glow lights */}
-        <div className="absolute top-0 left-1/2 -translate-x-1/2 w-[800px] h-[350px] bg-brand-orange/15 rounded-full blur-[120px] pointer-events-none" />
-        <div className="absolute top-48 right-10 w-[300px] h-[300px] bg-blue-600/10 rounded-full blur-[90px] pointer-events-none" />
+      {/* HERO SECTION with modern architectural bright gradient and glassmorphism */}
+      <section className="relative overflow-hidden bg-gradient-to-br from-slate-900 via-slate-800 to-indigo-950 text-white pt-10 sm:pt-14 pb-14 sm:pb-16 px-4 sm:px-6 lg:px-8 border-b border-slate-800/60">
+        {/* Ambient atmospheric lighting */}
+        <div className="absolute top-0 left-1/3 -translate-x-1/2 w-[700px] h-[320px] bg-gradient-to-r from-orange-500/20 via-amber-500/15 to-transparent rounded-full blur-[110px] pointer-events-none" />
+        <div className="absolute bottom-0 right-10 w-[450px] h-[280px] bg-gradient-to-l from-indigo-500/20 to-blue-500/10 rounded-full blur-[100px] pointer-events-none" />
 
-        <div className="max-w-[1240px] mx-auto relative z-10 text-center space-y-6">
-          {/* Multisport tag */}
-          <div className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-white/10 backdrop-blur-md text-xs font-semibold text-slate-200 border border-white/15">
+        <div className="max-w-[1240px] mx-auto relative z-10 text-center space-y-5">
+          {/* Slogan Top Badge */}
+          <div className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-white/10 backdrop-blur-md text-xs font-bold text-slate-100 border border-white/20 shadow-sm">
             <span className="w-2 h-2 rounded-full bg-brand-orange animate-ping" />
-            <span>{t('heroTag')}</span>
+            <span>Türkiye Genelinde 250+ Prestijli Çalışma Alanı</span>
           </div>
 
           {/* Monumental Headline */}
           <h1 className="font-display text-3xl sm:text-5xl lg:text-6xl font-extrabold tracking-tight leading-tight max-w-4xl mx-auto">
             {t('heroTitle1')} <br />
-            <span className="text-brand-orange">{t('heroTitle2')}</span>
+            <span className="text-transparent bg-clip-text bg-gradient-to-r from-brand-orange via-amber-400 to-orange-400">
+              {t('heroTitle2')}
+            </span>
           </h1>
 
-          <p className="text-slate-300 text-base sm:text-lg max-w-2xl mx-auto font-light leading-relaxed">
+          <p className="text-slate-200 text-sm sm:text-base max-w-2xl mx-auto font-normal leading-relaxed">
             {t('heroDesc')}
           </p>
 
-          {/* Floating Glassmorphic Search & Booking Bar */}
-          <div className="max-w-4xl mx-auto bg-white/95 backdrop-blur-xl rounded-2xl p-4 sm:p-5 shadow-2xl text-left border border-white/20 mt-8">
-            {/* Search Category Tabs */}
-            <div className="flex flex-wrap items-center gap-2 mb-4 pb-3 border-b border-slate-100">
+          {/* Floating Glassmorphic Smart Search & Booking Bar */}
+          <div className="max-w-4xl mx-auto bg-white/95 backdrop-blur-xl rounded-2xl p-4 sm:p-5 shadow-2xl text-left border border-white/30 mt-6">
+            {/* Search Category Tabs (Natural Filtering) */}
+            <div className="flex flex-wrap items-center gap-2 mb-3.5 pb-3 border-b border-slate-100">
               <button
                 type="button"
                 onClick={() => setActiveTab('pass')}
-                className={`inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-bold transition-all min-h-[44px] ${
+                className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold transition-all min-h-[40px] ${
                   activeTab === 'pass'
-                    ? 'bg-slate-900 text-white shadow-sm'
-                    : 'bg-slate-100 text-slate-600 hover:text-slate-900'
+                    ? 'bg-slate-900 text-white shadow-sm ring-1 ring-slate-800'
+                    : 'bg-slate-100 text-slate-600 hover:text-slate-900 hover:bg-slate-200'
                 }`}
               >
                 <Zap className="w-3.5 h-3.5 text-brand-orange fill-brand-orange" />
-                <span>{t('tabInstantPass')}</span>
+                <span>Listco Pass (Bireysel Masa)</span>
               </button>
               <button
                 type="button"
                 onClick={() => setActiveTab('meeting')}
-                className={`inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-bold transition-all min-h-[44px] ${
+                className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold transition-all min-h-[40px] ${
                   activeTab === 'meeting'
-                    ? 'bg-slate-900 text-white shadow-sm'
-                    : 'bg-slate-100 text-slate-600 hover:text-slate-900'
+                    ? 'bg-slate-900 text-white shadow-sm ring-1 ring-slate-800'
+                    : 'bg-slate-100 text-slate-600 hover:text-slate-900 hover:bg-slate-200'
                 }`}
               >
                 <Users className="w-3.5 h-3.5 text-blue-500" />
-                <span>{t('tabMeetingRoom')}</span>
+                <span>Toplantı Odası (Saatlik)</span>
               </button>
               <button
                 type="button"
-                onClick={() => setActiveTab('office')}
-                className={`inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-bold transition-all min-h-[44px] ${
-                  activeTab === 'office'
-                    ? 'bg-slate-900 text-white shadow-sm'
-                    : 'bg-slate-100 text-slate-600 hover:text-slate-900'
+                onClick={() => setActiveTab('ready_office')}
+                className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold transition-all min-h-[40px] ${
+                  activeTab === 'ready_office'
+                    ? 'bg-slate-900 text-white shadow-sm ring-1 ring-slate-800'
+                    : 'bg-slate-100 text-slate-600 hover:text-slate-900 hover:bg-slate-200'
                 }`}
               >
                 <Building2 className="w-3.5 h-3.5 text-emerald-600" />
-                <span>{t('tabReadyOffice')}</span>
+                <span>Hazır Ofis (Ekip & Şirket)</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setActiveTab('virtual_office')}
+                className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold transition-all min-h-[40px] ${
+                  activeTab === 'virtual_office'
+                    ? 'bg-slate-900 text-white shadow-sm ring-1 ring-slate-800'
+                    : 'bg-slate-100 text-slate-600 hover:text-slate-900 hover:bg-slate-200'
+                }`}
+              >
+                <ShieldCheck className="w-3.5 h-3.5 text-purple-600" />
+                <span>Sanal Ofis (Yasal Adres)</span>
               </button>
             </div>
 
-            {/* Inputs Row */}
-            <form onSubmit={handleSearchSubmit} className="grid grid-cols-1 md:grid-cols-12 gap-3 items-center">
-              {/* Lokasyon */}
-              <div className="md:col-span-4 bg-slate-50 hover:bg-slate-100 rounded-xl p-2.5 px-4 transition-colors">
-                <label className="block text-[10px] font-bold uppercase tracking-wider text-slate-400">
-                  {t('locationLabel')}
-                </label>
-                <select
-                  value={searchCity}
-                  onChange={(e) => setSearchCity(e.target.value)}
-                  className="w-full bg-transparent border-none text-xs font-bold text-slate-900 focus:outline-none cursor-pointer mt-0.5"
-                >
-                  <option value="İstanbul">İstanbul (Levent, Maslak, Kadıköy)</option>
-                  <option value="Ankara">Ankara (Çankaya, ODTÜ)</option>
-                  <option value="İzmir">İzmir (Alsancak, Konak)</option>
-                  <option value="Tümü">Tüm Şehirler (250+ Şube)</option>
-                </select>
-              </div>
+            {/* Smart Search Inputs Form Grid */}
+            <form onSubmit={handleSearchSubmit} className="space-y-3">
+              <div className="grid grid-cols-1 md:grid-cols-12 gap-3 items-center">
+                {/* Real-time Text Search Input */}
+                <div className={`${activeTab === 'ready_office' || activeTab === 'meeting' ? 'md:col-span-4' : 'md:col-span-6'} bg-slate-50 hover:bg-slate-100/90 focus-within:bg-white focus-within:ring-2 focus-within:ring-brand-orange/40 rounded-xl p-2.5 px-3.5 transition-all border border-slate-200/70`}>
+                  <label className="block text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                    Şube, Semt veya Metro
+                  </label>
+                  <div className="flex items-center gap-2 mt-0.5">
+                    <Search className="w-4 h-4 text-brand-orange shrink-0" />
+                    <input
+                      type="text"
+                      value={searchQuery}
+                      onChange={(e) => setSearchQuery(e.target.value)}
+                      placeholder="Örn: Levent, Maslak, Kadıköy, ODTÜ..."
+                      className="w-full bg-transparent border-none text-xs font-semibold text-slate-900 placeholder:text-slate-400 focus:outline-none"
+                    />
+                    {searchQuery && (
+                      <button
+                        type="button"
+                        onClick={() => setSearchQuery('')}
+                        className="text-slate-400 hover:text-slate-600 text-xs px-1"
+                        aria-label="Aramayı Temizle"
+                      >
+                        ✕
+                      </button>
+                    )}
+                  </div>
+                </div>
 
-              {/* Tarih / Hemen Giriş */}
-              <div className="md:col-span-3 bg-slate-50 hover:bg-slate-100 rounded-xl p-2.5 px-4 transition-colors">
-                <label className="block text-[10px] font-bold uppercase tracking-wider text-slate-400">
-                  {t('timeLabel')}
-                </label>
-                <div className="flex items-center gap-1.5 mt-0.5 text-xs font-bold text-slate-900">
-                  <Clock className="w-3.5 h-3.5 text-brand-orange" />
-                  <span>{t('todayInstant')}</span>
+                {/* Şehir Seçimi */}
+                <div className={`${activeTab === 'ready_office' || activeTab === 'meeting' ? 'md:col-span-3' : 'md:col-span-3'} bg-slate-50 hover:bg-slate-100/90 rounded-xl p-2.5 px-3.5 transition-colors border border-slate-200/70`}>
+                  <label className="block text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                    {t('locationLabel')}
+                  </label>
+                  <div className="flex items-center gap-1.5 mt-0.5">
+                    <MapPin className="w-3.5 h-3.5 text-brand-orange shrink-0" />
+                    <select
+                      value={searchCity}
+                      onChange={(e) => setSearchCity(e.target.value)}
+                      className="w-full bg-transparent border-none text-xs font-bold text-slate-900 focus:outline-none cursor-pointer"
+                    >
+                      <option value="İstanbul">İstanbul (Tümü)</option>
+                      <option value="Ankara">Ankara (ODTÜ, Çankaya)</option>
+                      <option value="İzmir">İzmir (Alsancak, Çınarlı)</option>
+                      <option value="Bursa">Bursa (Nilüfer)</option>
+                      <option value="Antalya">Antalya (Muratpaşa)</option>
+                      <option value="Eskişehir">Eskişehir (Tepebaşı)</option>
+                      <option value="Tümü">Tüm Şehirler (250+ Şube)</option>
+                    </select>
+                  </div>
+                </div>
+
+                {/* Dynamic Capacity Picker: ONLY visible for Hazır Ofis & Toplantı Odası */}
+                {(activeTab === 'ready_office' || activeTab === 'meeting') && (
+                  <div className="md:col-span-2 bg-slate-50 hover:bg-slate-100/90 rounded-xl p-2.5 px-3.5 transition-colors border border-slate-200/70 animate-in fade-in duration-200">
+                    <label className="block text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                      Kişi Sayısı
+                    </label>
+                    <div className="flex items-center gap-1.5 mt-0.5">
+                      <Users className="w-3.5 h-3.5 text-blue-600 shrink-0" />
+                      <select
+                        value={teamCapacity}
+                        onChange={(e) => setTeamCapacity(e.target.value)}
+                        className="w-full bg-transparent border-none text-xs font-bold text-slate-900 focus:outline-none cursor-pointer"
+                      >
+                        <option value="all">Kapasite (Tümü)</option>
+                        <option value="1-4">1 - 4 Kişilik</option>
+                        <option value="5-10">5 - 10 Kişilik</option>
+                        <option value="10-25">10 - 25 Kişilik</option>
+                        <option value="25+">25+ Kişi (Geniş Ekip)</option>
+                      </select>
+                    </div>
+                  </div>
+                )}
+
+                {/* Primary Search Submit & Quick Map CTA */}
+                <div className={`${activeTab === 'ready_office' || activeTab === 'meeting' ? 'md:col-span-3' : 'md:col-span-3'} flex items-center gap-2`}>
+                  <button
+                    type="submit"
+                    className="flex-1 py-3.5 rounded-xl bg-brand-orange hover:bg-orange-600 active:scale-[0.99] text-white font-display text-xs font-extrabold flex items-center justify-center gap-1.5 shadow-md hover:shadow-lg transition-all min-h-[46px]"
+                  >
+                    <Search className="w-4 h-4" />
+                    <span>Mekanları Listele</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handleOpenMap}
+                    title="Mekanları haritada görüntüle"
+                    className="px-3 py-3.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold flex items-center justify-center transition-colors min-h-[46px]"
+                  >
+                    <span>🗺️</span>
+                  </button>
                 </div>
               </div>
 
-              {/* Kişi & Model */}
-              <div className="md:col-span-3 bg-slate-50 hover:bg-slate-100 rounded-xl p-2.5 px-4 transition-colors">
-                <label className="block text-[10px] font-bold uppercase tracking-wider text-slate-400">
-                  {t('modelLabel')}
-                </label>
-                <div className="flex items-center gap-1.5 mt-0.5 text-xs font-bold text-slate-900">
-                  <QrCode className="w-3.5 h-3.5 text-emerald-600" />
-                  <span>{t('turnstileQr')}</span>
-                </div>
-              </div>
+              {/* Dynamic Feature Sub-bar & Subscription Boost Callout */}
+              <div className="pt-2 border-t border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs">
+                {activeTab === 'pass' && (
+                  <p className="text-slate-600 flex items-center gap-1.5 text-[11px]">
+                    <span className="text-brand-orange font-bold">⚡ Listco Pass:</span>
+                    <span>Rezervasyona gerek yok. Kapıya gidin, turnikeden QR ile anında geçin.</span>
+                  </p>
+                )}
+                {activeTab === 'meeting' && (
+                  <p className="text-slate-600 flex items-center gap-1.5 text-[11px]">
+                    <span className="text-blue-600 font-bold">🎯 Toplantı Odaları:</span>
+                    <span>Projeksiyon, fiber Wi-Fi, sınırsız Nespresso kahve ve ikramlar dahil.</span>
+                  </p>
+                )}
+                {activeTab === 'ready_office' && (
+                  <p className="text-slate-600 flex items-center gap-1.5 text-[11px]">
+                    <span className="text-emerald-700 font-bold">🏢 Hazır Ofisler:</span>
+                    <span>Özel kapalı oda, şirket tabelası, mobilyalı teslimat, depozitosuz esnek kiralama.</span>
+                  </p>
+                )}
+                {activeTab === 'virtual_office' && (
+                  <p className="text-slate-600 flex items-center gap-1.5 text-[11px]">
+                    <span className="text-purple-700 font-bold">🏛️ Sanal Ofis:</span>
+                    <span>Prestijli plazalarda yasal vergi adresi, kargo karşılama ve stopajsız tek fatura.</span>
+                  </p>
+                )}
 
-              {/* Search CTA Button */}
-              <div className="md:col-span-2">
+                {/* Direct Subscription Callout Link */}
                 <button
-                  type="submit"
-                  className="w-full py-3.5 rounded-xl bg-brand-orange hover:bg-orange-600 text-white font-display text-xs font-bold flex items-center justify-center gap-1.5 shadow-md hover:shadow-lg transition-all min-h-[44px]"
+                  type="button"
+                  onClick={() => navigateTo('pricing')}
+                  className="font-bold text-brand-orange hover:text-orange-600 hover:underline flex items-center gap-1 text-[11px] shrink-0 self-start sm:self-auto"
                 >
-                  <Search className="w-4 h-4" />
-                  <span>{t('findSpace')}</span>
+                  <span>💡 Listco Pass Abonelik Avantajlarını Gör</span>
+                  <ArrowRight className="w-3 h-3" />
                 </button>
               </div>
             </form>
@@ -176,44 +288,108 @@ export const HomePage: React.FC = () => {
         </div>
       </section>
 
-      {/* QUICK VALUE PROPOSITIONS STRIP */}
-      <section className="max-w-[1240px] mx-auto px-4 -mt-10 relative z-20">
+      {/* VALUE PROPOSITION STRIP (AVANTAJLAR) */}
+      <section className="max-w-[1240px] mx-auto px-4 -mt-6 sm:-mt-8 relative z-20">
         <div className="bg-white rounded-2xl border border-slate-200/90 p-5 shadow-lg grid grid-cols-1 md:grid-cols-3 gap-6 divide-y md:divide-y-0 md:divide-x divide-slate-100">
-          <div className="flex items-center gap-4 pt-4 md:pt-0">
-            <div className="w-12 h-12 rounded-xl bg-orange-50 flex items-center justify-center text-brand-orange shrink-0">
-              <QrCode className="w-6 h-6" />
+          <div className="flex items-start gap-3.5 pt-4 md:pt-0">
+            <div className="w-11 h-11 rounded-xl bg-orange-50 flex items-center justify-center text-brand-orange shrink-0 mt-0.5">
+              <Building2 className="w-5 h-5" />
             </div>
             <div>
-              <h3 className="font-display text-sm font-bold text-slate-900">3 Saniyede Turnike Geçişi</h3>
-              <p className="text-xs text-slate-500">Resepsiyonda beklemeden QR ile kapıdan anında girin.</p>
+              <h3 className="font-display text-sm font-bold text-slate-900">Tek Abonelik, 250+ Ofis</h3>
+              <p className="text-xs text-slate-500 leading-relaxed mt-0.5">
+                Şirketiniz veya ekibiniz için sabit kira ödemeyin; Türkiye genelindeki tüm anlaşmalı coworking alanlarına tek üyelikle erişin.
+              </p>
             </div>
           </div>
 
-          <div className="flex items-center gap-4 pt-4 md:pt-0 md:pl-6">
-            <div className="w-12 h-12 rounded-xl bg-blue-50 flex items-center justify-center text-blue-600 shrink-0">
-              <Wifi className="w-6 h-6" />
+          <div className="flex items-start gap-3.5 pt-4 md:pt-0 md:pl-6">
+            <div className="w-11 h-11 rounded-xl bg-blue-50 flex items-center justify-center text-blue-600 shrink-0 mt-0.5">
+              <Users className="w-5 h-5" />
             </div>
             <div>
-              <h3 className="font-display text-sm font-bold text-slate-900">Doğrulanmış Gigabit Fiber</h3>
-              <p className="text-xs text-slate-500">Kesintisiz 800+ Mbps indirme hızı ve yedekli hatlar.</p>
+              <h3 className="font-display text-sm font-bold text-slate-900">Toplantı Odası & Hazır Ofis</h3>
+              <p className="text-xs text-slate-500 leading-relaxed mt-0.5">
+                Müşteri görüşmeleriniz için saatlik prestijli toplantı odaları ve yasal şirket adresi kiralayın.
+              </p>
             </div>
           </div>
 
-          <div className="flex items-center gap-4 pt-4 md:pt-0 md:pl-6">
-            <div className="w-12 h-12 rounded-xl bg-emerald-50 flex items-center justify-center text-emerald-600 shrink-0">
-              <Coffee className="w-6 h-6" />
+          <div className="flex items-start gap-3.5 pt-4 md:pt-0 md:pl-6">
+            <div className="w-11 h-11 rounded-xl bg-emerald-50 flex items-center justify-center text-emerald-600 shrink-0 mt-0.5">
+              <ShieldCheck className="w-5 h-5" />
             </div>
             <div>
-              <h3 className="font-display text-sm font-bold text-slate-900">Ücretsiz Barista İkramları</h3>
-              <p className="text-xs text-slate-500">Her gün taze espresso, latte ve nitelikli çay çeşitleri.</p>
+              <h3 className="font-display text-sm font-bold text-slate-900">Tek Fatura & Dinamik Kota</h3>
+              <p className="text-xs text-slate-500 leading-relaxed mt-0.5">
+                Tüm çalışanlarınızın kullanımını tek kurumsal faturada toplayın, dilediğiniz an kişi ekleyip çıkarın.
+              </p>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {/* SUBSCRIPTION MODEL SHOWCASE (ABONELİK ODAKLI ÇALIŞMA MODELİ) */}
+      <section className="max-w-[1240px] mx-auto px-4 sm:px-6 lg:px-8 pt-8 sm:pt-10">
+        <div className="bg-gradient-to-br from-slate-900 via-slate-800 to-indigo-950 rounded-3xl p-6 sm:p-10 text-white relative overflow-hidden shadow-xl border border-slate-700/60">
+          <div className="absolute top-0 right-0 w-96 h-96 bg-brand-orange/15 rounded-full blur-3xl pointer-events-none" />
+
+          <div className="relative z-10 flex flex-col lg:flex-row lg:items-center justify-between gap-8">
+            <div className="max-w-2xl space-y-3">
+              <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-orange-500/20 text-orange-300 text-xs font-bold border border-orange-500/30">
+                <Zap className="w-3.5 h-3.5 text-brand-orange fill-brand-orange" />
+                <span>Tek Abonelikle 250+ Ofise Sınırsız Erişim</span>
+              </div>
+              <h2 className="font-display text-2xl sm:text-4xl font-extrabold tracking-tight leading-tight">
+                Her Mekana Ayrı Kira Ödemeyin, <br className="hidden sm:inline" />
+                <span className="text-transparent bg-clip-text bg-gradient-to-r from-brand-orange to-amber-300">
+                  Listco Pass Aboneliğiyle
+                </span> Özgürce Çalışın.
+              </h2>
+              <p className="text-slate-300 text-xs sm:text-sm leading-relaxed">
+                İster bağımsız bir profesyonel olun, ister 50 kişilik hibrit bir ekip; geleneksel sabit ofis kiralarına ve sözleşmelerine bağlı kalmadan Türkiye'nin en prestijli coworking şubelerine tek bir üyelikle hemen geçin.
+              </p>
+
+              <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 pt-2 text-xs">
+                <div className="flex items-center gap-2 text-slate-200">
+                  <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
+                  <span>Sıfır Depozito & Taahhüt</span>
+                </div>
+                <div className="flex items-center gap-2 text-slate-200">
+                  <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
+                  <span>Tüm Şubelerde Barista Kahve</span>
+                </div>
+                <div className="flex items-center gap-2 text-slate-200">
+                  <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
+                  <span>Tek Kurumsal Fatura</span>
+                </div>
+              </div>
+            </div>
+
+            <div className="flex flex-col sm:flex-row lg:flex-col gap-3 shrink-0">
+              <button
+                onClick={() => navigateTo('pricing')}
+                className="px-6 py-4 rounded-xl bg-brand-orange hover:bg-orange-600 active:scale-[0.99] text-white font-display text-sm font-bold flex items-center justify-center gap-2 shadow-lg transition-all"
+              >
+                <Zap className="w-4 h-4 fill-white" />
+                <span>Listco Pass Paketlerini İncele</span>
+                <ArrowRight className="w-4 h-4" />
+              </button>
+              <button
+                onClick={() => navigateTo('checkout')}
+                className="px-6 py-3.5 rounded-xl bg-white/10 hover:bg-white/15 text-white border border-white/20 font-display text-xs font-bold flex items-center justify-center gap-2 transition-all"
+              >
+                <Building2 className="w-4 h-4 text-brand-orange" />
+                <span>B2B Ekip & Şirket Teklifi Al</span>
+              </button>
             </div>
           </div>
         </div>
       </section>
 
       {/* FLASH DEALS (SICAK FIRSATLAR) TICKER SECTION */}
-      <section className="max-w-[1240px] mx-auto px-4 sm:px-6 lg:px-8 py-16">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-8">
+      <section className="max-w-[1240px] mx-auto px-4 sm:px-6 lg:px-8 py-10 sm:py-12">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-6">
           <div>
             <div className="flex items-center gap-2 text-xs font-bold text-brand-orange uppercase tracking-wider mb-1">
               <Sparkles className="w-4 h-4" />
@@ -278,9 +454,9 @@ export const HomePage: React.FC = () => {
       </section>
 
       {/* FEATURED VENUES (POPÜLER MEKANLAR) */}
-      <section className="bg-white py-16 border-t border-b border-slate-200/80">
+      <section className="bg-white py-12 sm:py-14 border-t border-b border-slate-200/80">
         <div className="max-w-[1240px] mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-10">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-8">
             <div>
               <span className="text-xs font-bold text-slate-400 uppercase tracking-wider block mb-1">
                 Öne Çıkan Şubeler
@@ -303,35 +479,47 @@ export const HomePage: React.FC = () => {
               <div
                 key={venue.id}
                 onClick={() => navigateTo('detail', venue.id)}
-                className="rounded-2xl border border-slate-200 overflow-hidden shadow-xs hover:shadow-lg transition-all cursor-pointer group bg-white"
+                className="rounded-2xl border border-slate-200 overflow-hidden shadow-xs hover:shadow-lg transition-all cursor-pointer group bg-white flex flex-col justify-between"
               >
-                <div className="relative aspect-[4/3] bg-slate-100 overflow-hidden">
-                  <ImageWithFallback
-                    src={venue.coverImage}
-                    alt={venue.name}
-                    className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
-                  />
-                  <div className="absolute top-3 left-3 bg-slate-900/90 text-white text-[11px] font-bold px-2.5 py-1 rounded-full flex items-center gap-1">
-                    <Zap className="w-3 h-3 text-brand-orange" />
-                    Hemen Giriş
+                <div>
+                  <div className="relative aspect-[4/3] bg-slate-100 overflow-hidden">
+                    <ImageWithFallback
+                      src={venue.coverImage}
+                      alt={venue.name}
+                      className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
+                    />
+                    <div className="absolute top-3 left-3 bg-slate-900/90 text-white text-[11px] font-bold px-2.5 py-1 rounded-full flex items-center gap-1">
+                      <Zap className="w-3 h-3 text-brand-orange" />
+                      Listco Pass
+                    </div>
+                    <div className="absolute bottom-3 left-3 right-3 bg-white/95 backdrop-blur-md px-3 py-1.5 rounded-xl text-xs font-semibold text-slate-800 flex items-center justify-between shadow-xs">
+                      <span>{venue.speedtestMbps} Mbps Fiber</span>
+                      <span className="text-emerald-700 font-bold">{venue.availableHotDesks} Boş Masa</span>
+                    </div>
                   </div>
-                  <div className="absolute bottom-3 left-3 right-3 bg-white/95 backdrop-blur-md px-3 py-1.5 rounded-xl text-xs font-semibold text-slate-800 flex items-center justify-between shadow-xs">
-                    <span>{venue.speedtestMbps} Mbps Fiber</span>
-                    <span className="text-emerald-700 font-bold">{venue.availableHotDesks} Boş Masa</span>
+
+                  <div className="p-5 space-y-2">
+                    <div className="flex items-center justify-between text-xs text-slate-500">
+                      <span>{venue.shortLocation}</span>
+                      <span className="font-bold text-amber-500 flex items-center gap-1">
+                        ★ {venue.rating} ({venue.reviewCount})
+                      </span>
+                    </div>
+                    <h3 className="font-display text-base font-bold text-slate-900 group-hover:text-brand-orange transition-colors">
+                      {venue.name}
+                    </h3>
+                    <p className="text-xs text-slate-500 line-clamp-1">{venue.perks.join(' · ')}</p>
                   </div>
                 </div>
 
-                <div className="p-5 space-y-2">
-                  <div className="flex items-center justify-between text-xs text-slate-500">
-                    <span>{venue.shortLocation}</span>
-                    <span className="font-bold text-amber-500 flex items-center gap-1">
-                      ★ {venue.rating} ({venue.reviewCount})
-                    </span>
-                  </div>
-                  <h3 className="font-display text-base font-bold text-slate-900 group-hover:text-brand-orange transition-colors">
-                    {venue.name}
-                  </h3>
-                  <p className="text-xs text-slate-500 line-clamp-1">{venue.perks.join(' · ')}</p>
+                <div className="px-5 pb-5 pt-2 border-t border-slate-100 flex items-center justify-between">
+                  <span className="text-xs font-semibold text-slate-500">
+                    Turnike Doğrulanmış
+                  </span>
+                  <span className="inline-flex items-center gap-1 text-xs font-bold text-brand-orange group-hover:text-orange-600 transition-colors">
+                    <span>Listco Pass ile Masanı Aç</span>
+                    <ArrowRight className="w-3.5 h-3.5" />
+                  </span>
                 </div>
               </div>
             ))}
@@ -340,15 +528,15 @@ export const HomePage: React.FC = () => {
       </section>
 
       {/* HOW IT WORKS (NASIL ÇALIŞIR) */}
-      <section className="py-20 max-w-[1240px] mx-auto px-4 sm:px-6 lg:px-8 text-center">
+      <section className="py-12 sm:py-16 max-w-[1240px] mx-auto px-4 sm:px-6 lg:px-8 text-center">
         <h2 className="font-display text-2xl sm:text-3xl font-extrabold text-slate-900 mb-3">
           3 Adımda Masanızda Çalışmaya Başlayın
         </h2>
-        <p className="text-slate-500 text-sm max-w-xl mx-auto mb-12">
+        <p className="text-slate-500 text-sm max-w-xl mx-auto mb-10">
           Geleneksel sözleşmeler, depozitolar ve telefon görüşmelerine veda edin.
         </p>
 
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-8">
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-6 sm:gap-8">
           <div className="p-6 rounded-2xl bg-white border border-slate-200 shadow-xs space-y-3">
             <div className="w-12 h-12 rounded-xl bg-orange-50 text-brand-orange font-display text-lg font-extrabold flex items-center justify-center mx-auto">
               01

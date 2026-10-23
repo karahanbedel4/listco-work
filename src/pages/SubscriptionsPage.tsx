@@ -35,7 +35,7 @@ export const SubscriptionsPage: React.FC = () => {
           <div className="flex items-center gap-2">
             <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white/10 backdrop-blur-md text-xs font-semibold text-slate-200">
               <Zap className="w-3.5 h-3.5 text-brand-orange" />
-              MULTISPORT ÇALIŞMA MODELİ
+              LİSTCO PASS ÇALIŞMA MODELİ
             </span>
             <span className="text-slate-500">•</span>
             <span className="text-slate-300 text-xs font-medium">
@@ -51,7 +51,7 @@ export const SubscriptionsPage: React.FC = () => {
                 <span className="text-brand-orange">Yüzlerce Çalışma Alanı</span>
               </h1>
               <p className="text-slate-300 text-base sm:text-lg max-w-2xl font-light leading-relaxed">
-                Multisport rahatlığı şimdi çalışma alanlarında. İnsan eline, telefon trafiğine ihtiyaç duymadan <strong className="text-white font-semibold">seç, git, çalış!</strong> Şirketiniz ve saha ekibiniz için esnek, masrafsız hibrit çalışma mimarisi.
+                Listco Pass rahatlığı şimdi çalışma alanlarında. İnsan eline, telefon trafiğine ihtiyaç duymadan <strong className="text-white font-semibold">seç, git, çalış!</strong> Şirketiniz ve saha ekibiniz için esnek, masrafsız hibrit çalışma mimarisi.
               </p>
             </div>
 

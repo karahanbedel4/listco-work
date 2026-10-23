@@ -15,19 +15,19 @@ export const translations = {
     standardMember: 'Standart Üye',
 
     // Hero & Search
-    heroTag: 'MULTISPORT MODELİYLE ÇALIŞMA ALANLARINDA YENİ ÇAĞ',
+    heroTag: 'Türkiye Genelinde 250+ Prestijli Çalışma Alanı',
     heroTitle1: 'Siz İşinize Odaklanın,',
     heroTitle2: 'Mekanı Biz Ayarlayalım!',
-    heroDesc: 'Tek bir abonelikle Türkiye genelinde yüzlerce coworking alanı, otel lobisi ve toplantı odasına turnikeden anında giriş yapın.',
-    tabInstantPass: 'Abonelikle Hemen Gir (Pass)',
+    heroDesc: 'Tek bir Listco Pass aboneliğiyle Türkiye genelinde yüzlerce coworking alanı, otel lobisi ve toplantı odasına turnikeden anında giriş yapın.',
+    tabInstantPass: 'Listco Pass ile Sınırsız Masaya Eriş',
     tabMeetingRoom: 'Toplantı Odası',
     tabReadyOffice: 'Hazır & Sanal Ofis',
     locationLabel: 'Lokasyon & Semt',
     timeLabel: 'Zaman Dilimi',
     todayInstant: 'Bugün · Hemen Giriş',
     modelLabel: 'Geçiş Modeli',
-    turnstileQr: 'Turnike QR Pass',
-    findSpace: 'Mekan Bul',
+    turnstileQr: 'Listco Pass QR',
+    findSpace: 'Mekanları Listele',
 
     // Discovery
     instantPassOnly: 'Hemen Giriş (Turnike API)',
@@ -38,13 +38,13 @@ export const translations = {
     resetFilters: 'Sıfırla',
     availableDesks: 'Boş Masa',
     occupied: 'Dolu',
-    detailsAndEnter: 'İncele & Gir',
+    detailsAndEnter: 'Listco Pass ile Masanı Aç',
     showMap: 'Haritayı Göster',
     showList: 'Listeyi Göster',
 
     // Turnstile & Pass
     liveCodeActive: 'CANLI GİRİŞ KODU AKTİF',
-    turnstileOpen: 'Turnike Açık',
+    turnstileOpen: 'Turnikeden Hemen Geç',
     passRemaining: 'Giriş Kaldı',
     scanInstructions: 'Turnike okuyucusuna 10-15 cm mesafeden tutun',
     refreshCode: 'Kodu Yenile',
@@ -96,19 +96,19 @@ export const translations = {
     standardMember: 'Standard Member',
 
     // Hero & Search
-    heroTag: 'THE MULTISPORT MODEL FOR WORKSPACES',
+    heroTag: '250+ Prestigious Workspaces Across Turkey',
     heroTitle1: 'Focus on Your Work,',
     heroTitle2: 'We Handle the Space!',
-    heroDesc: 'Access hundreds of coworking spaces, hotel lounges, and meeting rooms across Turkey with a single seamless subscription.',
-    tabInstantPass: 'Instant Access (Pass)',
+    heroDesc: 'Access hundreds of coworking spaces, hotel lounges, and meeting rooms across Turkey with a single Listco Pass subscription.',
+    tabInstantPass: 'Access Unlimited Desks with Listco Pass',
     tabMeetingRoom: 'Meeting Room',
     tabReadyOffice: 'Serviced Office',
     locationLabel: 'Location & District',
     timeLabel: 'Time Frame',
     todayInstant: 'Today · Instant Access',
     modelLabel: 'Access Mode',
-    turnstileQr: 'Turnstile QR Pass',
-    findSpace: 'Find Space',
+    turnstileQr: 'Listco Pass QR',
+    findSpace: 'Explore Venues',
 
     // Discovery
     instantPassOnly: 'Instant Turnstile Access',
@@ -119,13 +119,13 @@ export const translations = {
     resetFilters: 'Reset',
     availableDesks: 'Desks Free',
     occupied: 'Occupied',
-    detailsAndEnter: 'View & Enter',
+    detailsAndEnter: 'Unlock Desk with Listco Pass',
     showMap: 'Show Map',
     showList: 'Show List',
 
     // Turnstile & Pass
     liveCodeActive: 'LIVE TURNSTILE CODE ACTIVE',
-    turnstileOpen: 'Turnstile Online',
+    turnstileOpen: 'Instant Turnstile Access',
     passRemaining: 'Passes Left',
     scanInstructions: 'Hold 10-15 cm away from the turnstile scanner',
     refreshCode: 'Refresh Code',
