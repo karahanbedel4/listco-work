@@ -18,11 +18,14 @@ import {
   getDocs,
   collection,
   onSnapshot,
-  updateDoc
+  updateDoc,
+  increment,
+  serverTimestamp
 } from 'firebase/firestore';
 import firebaseConfig from '../../firebase-applet-config.json';
 import { Venue, UserProfile } from '../types';
 import { MOCK_VENUES, CURRENT_USER } from '../data/mockData';
+import { TURKEY_COWORKING_VENUES } from './seedData';
 
 // Initialize Firebase App
 export const app = getApps().length === 0 ? initializeApp(firebaseConfig) : getApp();
@@ -43,6 +46,54 @@ export const db = firebaseConfig.firestoreDatabaseId && firebaseConfig.firestore
   ? getFirestore(app, firebaseConfig.firestoreDatabaseId)
   : getFirestore(app);
 
+// Error Handling conforming to Firebase Integration Guidelines
+export enum OperationType {
+  CREATE = 'create',
+  UPDATE = 'update',
+  DELETE = 'delete',
+  LIST = 'list',
+  GET = 'get',
+  WRITE = 'write',
+}
+
+export interface FirestoreErrorInfo {
+  error: string;
+  operationType: OperationType;
+  path: string | null;
+  authInfo: {
+    userId?: string | null;
+    email?: string | null;
+    emailVerified?: boolean | null;
+    isAnonymous?: boolean | null;
+    tenantId?: string | null;
+    providerInfo?: {
+      providerId?: string | null;
+      email?: string | null;
+    }[];
+  };
+}
+
+export function handleFirestoreError(error: unknown, operationType: OperationType, path: string | null): never {
+  const errInfo: FirestoreErrorInfo = {
+    error: error instanceof Error ? error.message : String(error),
+    authInfo: {
+      userId: auth.currentUser?.uid,
+      email: auth.currentUser?.email,
+      emailVerified: auth.currentUser?.emailVerified,
+      isAnonymous: auth.currentUser?.isAnonymous,
+      tenantId: auth.currentUser?.tenantId,
+      providerInfo: auth.currentUser?.providerData?.map((provider) => ({
+        providerId: provider.providerId,
+        email: provider.email,
+      })) || []
+    },
+    operationType,
+    path
+  };
+  console.error('[Firestore Error]:', JSON.stringify(errInfo));
+  throw new Error(JSON.stringify(errInfo));
+}
+
 // Connection test as required by Firebase integration guidelines
 export async function testConnection(): Promise<boolean> {
   try {
@@ -53,7 +104,6 @@ export async function testConnection(): Promise<boolean> {
     if (error instanceof Error && error.message.includes('the client is offline')) {
       console.warn('[Firebase] Client is offline, checking configuration...');
     }
-    // Still consider connection initiated
     return true;
   }
 }
@@ -61,23 +111,132 @@ export async function testConnection(): Promise<boolean> {
 // Run test connection
 testConnection();
 
-// Seed initial mock venues into Firestore if empty
-export async function seedInitialVenuesIfEmpty() {
+// Seed all rich Turkey coworking spaces & Luma events into Firestore
+export async function seedAllTurkeyVenues(forceMerge: boolean = false): Promise<{ success: boolean; count: number; error?: string }> {
   try {
+    console.log('[Firebase] Checking Turkey coworking venues in Firestore...');
     const venuesSnap = await getDocs(collection(db, 'venues'));
-    if (venuesSnap.empty) {
-      console.log('[Firebase] Seeding initial venues to Firestore...');
-      for (const venue of MOCK_VENUES) {
-        await setDoc(doc(db, 'venues', venue.id), venue);
+    const existingIds = new Set(venuesSnap.docs.map((d) => d.id));
+    let seededCount = 0;
+
+    for (const venue of TURKEY_COWORKING_VENUES) {
+      // If collection is empty, forced, or missing this venue ID, write to Firestore
+      if (forceMerge || venuesSnap.empty || !existingIds.has(venue.id) || existingIds.size < TURKEY_COWORKING_VENUES.length) {
+        await setDoc(doc(db, 'venues', venue.id), venue, { merge: true });
+        seededCount++;
       }
-      console.log('[Firebase] Seeded venues successfully.');
     }
-  } catch (err) {
-    console.warn('[Firebase] Seeding fallback to local state:', err);
+
+    console.log(`[Firebase] Successfully seeded/updated ${seededCount} venues in Firestore.`);
+    return { success: true, count: seededCount };
+  } catch (err: unknown) {
+    const errorMsg = err instanceof Error ? err.message : String(err);
+    console.warn('[Firebase] Seeding fallback/error:', errorMsg);
+    return { success: false, count: 0, error: errorMsg };
   }
 }
 
-// Save Turnstile Check-In Log
+// Backwards-compatible seedInitialVenuesIfEmpty
+export async function seedInitialVenuesIfEmpty() {
+  return seedAllTurkeyVenues(false);
+}
+
+// Listen to venues in real-time
+export function listenToVenues(onUpdate: (venues: Venue[]) => void) {
+  return onSnapshot(
+    collection(db, 'venues'),
+    (snapshot) => {
+      if (!snapshot.empty) {
+        const remoteVenues = snapshot.docs.map((d) => d.data() as Venue);
+        onUpdate(remoteVenues);
+      }
+    },
+    (error) => {
+      console.warn('[Firebase] Venues subscription fallback:', error);
+    }
+  );
+}
+
+// Save Turnstile Check-In Log & Sync Capacity
+export async function createCheckIn(checkInData: {
+  userId: string;
+  userName: string;
+  venueId: string;
+  venueName: string;
+  pinCode: string;
+}): Promise<string | null> {
+  const checkInId = 'chk_' + Date.now();
+  try {
+    // 1. Create check-in doc
+    await setDoc(doc(db, 'checkins', checkInId), {
+      id: checkInId,
+      userId: checkInData.userId,
+      userName: checkInData.userName,
+      venueId: checkInData.venueId,
+      venueName: checkInData.venueName,
+      pinCode: checkInData.pinCode,
+      status: 'active',
+      timestamp: new Date().toISOString(),
+      createdAtIso: new Date().toISOString()
+    });
+
+    // 2. Decrement venue hot desks in Firestore
+    try {
+      await updateDoc(doc(db, 'venues', checkInData.venueId), {
+        availableHotDesks: increment(-1)
+      });
+    } catch (vErr) {
+      console.warn('[Firebase] Venue hotdesk decrement fallback:', vErr);
+    }
+
+    // 3. Decrement user dailyPassRemaining in Firestore
+    try {
+      await updateDoc(doc(db, 'users', checkInData.userId), {
+        dailyPassRemaining: increment(-1)
+      });
+    } catch (uErr) {
+      console.warn('[Firebase] User pass decrement fallback:', uErr);
+    }
+
+    return checkInId;
+  } catch (err) {
+    console.warn('[Firebase] createCheckIn failed:', err);
+    return checkInId; // Fallback to local session
+  }
+}
+
+// Check-Out: Set check-in completed & increment available desks
+export async function completeCheckIn(checkInId: string | null, venueId: string | null): Promise<boolean> {
+  try {
+    if (checkInId) {
+      try {
+        await updateDoc(doc(db, 'checkins', checkInId), {
+          status: 'completed',
+          checkOutTimeIso: new Date().toISOString()
+        });
+      } catch (cErr) {
+        console.warn('[Firebase] Check-in completion update:', cErr);
+      }
+    }
+
+    if (venueId) {
+      try {
+        await updateDoc(doc(db, 'venues', venueId), {
+          availableHotDesks: increment(1)
+        });
+      } catch (vErr) {
+        console.warn('[Firebase] Venue capacity increment fallback:', vErr);
+      }
+    }
+
+    return true;
+  } catch (err) {
+    console.warn('[Firebase] completeCheckIn fallback:', err);
+    return true;
+  }
+}
+
+// Backwards-compatible recordCheckIn
 export async function recordCheckIn(checkInData: {
   userId: string;
   userName: string;
@@ -86,17 +245,10 @@ export async function recordCheckIn(checkInData: {
   pinCode: string;
   status: 'active' | 'completed';
 }) {
-  try {
-    const checkInId = 'chk_' + Date.now();
-    await setDoc(doc(db, 'checkins', checkInId), {
-      id: checkInId,
-      ...checkInData,
-      timestamp: new Date().toISOString()
-    });
-    return checkInId;
-  } catch (err) {
-    console.warn('[Firebase] Failed to write check-in to Firestore:', err);
-    return null;
+  if (checkInData.status === 'active') {
+    return createCheckIn(checkInData);
+  } else {
+    return completeCheckIn(null, checkInData.venueId);
   }
 }
 

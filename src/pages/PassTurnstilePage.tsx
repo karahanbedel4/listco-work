@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { QRCodeSVG } from 'qrcode.react';
 import {
   QrCode,
   ShieldCheck,
@@ -25,6 +26,7 @@ export const PassTurnstilePage: React.FC = () => {
     passTimerSeconds,
     resetPassTimer,
     passPin,
+    qrTimestamp,
     checkedInVenue,
     checkInToVenue,
     checkOutVenue,
@@ -121,21 +123,27 @@ export const PassTurnstilePage: React.FC = () => {
             </div>
           </div>
 
-          {/* Dynamic Laser Animated QR Code Centerpiece */}
+          {/* Dynamic Laser Animated Real QR Code Centerpiece */}
           <div className="p-6 flex flex-col items-center justify-center bg-white relative">
-            <div className="relative p-4 rounded-2xl bg-slate-50 border-2 border-dashed border-slate-300 shadow-inner group">
+            {/* Dynamic Real QR Code with Laser Scan Beam */}
+            <div className="relative p-3.5 rounded-2xl bg-slate-50 border-2 border-dashed border-slate-300 shadow-inner group">
               {/* Laser Scanning Animation Beam */}
               <div className="absolute top-0 left-0 right-0 h-1 bg-gradient-to-r from-transparent via-brand-orange to-transparent opacity-80 animate-bounce pointer-events-none" />
 
-              {/* QR Code SVG Representation */}
-              <div className="w-52 h-52 flex items-center justify-center bg-white p-2 rounded-xl shadow-xs">
-                <svg
-                  className="w-full h-full text-slate-950"
-                  viewBox="0 0 24 24"
-                  fill="currentColor"
-                >
-                  <path d="M2 2h8v8H2V2zm2 2v4h4V4H4zm10-2h8v8h-8V2zm2 2v4h4V4h-4zM2 14h8v8H2v-8zm2 2v4h4v-4H4zm14 0h2v2h-2v-2zm-4 0h2v2h-2v-2zm2 2h2v2h-2v-2zm-2 2h2v2h-2v-2zm4 0h2v2h-2v-2zm0-4h2v2h-2v-2zm-4-4h2v2h-2v-2zm2 2h2v2h-2v-2zM6 6h-0.01M6 18h-0.01M18 6h-0.01" />
-                </svg>
+              {/* Dynamic QR Code SVG rendered via qrcode.react */}
+              <div className="w-52 h-52 flex items-center justify-center bg-white p-3 rounded-xl shadow-xs">
+                <QRCodeSVG
+                  value={JSON.stringify({
+                    userId: user.id,
+                    venueId: selectedVenue.id,
+                    timestamp: qrTimestamp,
+                    pin: passPin
+                  })}
+                  size={184}
+                  level="M"
+                  includeMargin={false}
+                  className="w-full h-full"
+                />
               </div>
             </div>
 

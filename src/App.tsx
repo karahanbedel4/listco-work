@@ -49,25 +49,22 @@ const ScreenRouter: React.FC = () => {
     <div className="flex flex-col min-h-screen">
       <Header />
 
-      {/* Smart Active Session Alert Bar (Auto Check-Out Warning) */}
+      {/* Smart Active Session Sticky Alert Bar (Auto Check-Out Warning) */}
       {checkedInVenue && (
         <aside
-          aria-label="Aktif Mekan Oturumu"
-          className="fixed top-20 left-0 right-0 z-40 bg-gradient-to-r from-amber-400 via-orange-400 to-amber-500 text-slate-950 px-4 py-2.5 shadow-md border-b border-orange-600/30 animate-in slide-in-from-top-2 duration-200"
+          aria-label="Aktif Mekan Oturumu ve Çıkış Uyarısı"
+          className="fixed top-20 left-0 right-0 z-40 bg-gradient-to-r from-amber-400 via-orange-400 to-amber-500 text-slate-950 px-4 py-2.5 shadow-lg border-b border-orange-600/40 animate-in slide-in-from-top-2 duration-200"
         >
           <div className="max-w-[1440px] mx-auto flex flex-col sm:flex-row items-center justify-between gap-3 text-xs">
             <div className="flex items-center gap-2.5 flex-wrap">
               <span className="flex h-2.5 w-2.5 relative">
-                <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-red-600 opacity-75" />
+                <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-red-600 opacity-80" />
                 <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-red-600" />
               </span>
-              <span className="font-extrabold uppercase tracking-wide bg-slate-950 text-white px-2 py-0.5 rounded text-[11px]">
-                {checkedInVenue.name.split(' ')[0]}
+              <span className="font-extrabold text-xs text-slate-950">
+                ⚠️ Şu an <span className="underline font-black">{checkedInVenue.name}</span> mekanındasınız. Masadan ayrıldıysanız kotanızın boşa gitmemesi için lütfen çıkış yapın.
               </span>
-              <span className="font-semibold text-slate-950">
-                {t('activeSessionWarning')}
-              </span>
-              <span className="font-mono font-bold bg-black/15 px-2 py-0.5 rounded text-slate-950">
+              <span className="font-mono font-bold bg-black/15 px-2 py-0.5 rounded text-slate-950 text-[11px]">
                 ⏱ {sessionElapsedText}
               </span>
             </div>
@@ -77,13 +74,13 @@ const ScreenRouter: React.FC = () => {
                 onClick={() => navigateTo('pass')}
                 className="px-3 py-1.5 bg-slate-950 text-white hover:bg-black rounded-lg font-bold text-xs transition-colors"
               >
-                Pass Kodu
+                Turnike Pass
               </button>
               <button
                 onClick={checkOutVenue}
-                className="px-3.5 py-1.5 bg-red-600 hover:bg-red-700 text-white rounded-lg font-bold text-xs shadow-sm transition-colors flex items-center gap-1 min-h-[36px]"
+                className="px-4 py-1.5 bg-red-600 hover:bg-red-700 active:bg-red-800 text-white rounded-lg font-black text-xs shadow-md transition-all flex items-center gap-1 min-h-[36px]"
               >
-                <span>{t('checkOutAction')}</span>
+                <span>Mekandan Çıkış Yap</span>
               </button>
             </div>
           </div>

@@ -19,7 +19,9 @@ import {
   ShieldCheck,
   Star,
   Eye,
-  X
+  X,
+  Database,
+  RefreshCw
 } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 import { ImageWithFallback } from '../components/common/ImageWithFallback';
@@ -36,8 +38,11 @@ export const DiscoveryPage: React.FC = () => {
     resetFilters,
     toggleSaveVenue,
     isVenueSaved,
-    t
+    t,
+    seedDatabase
   } = useApp();
+
+  const [isSeeding, setIsSeeding] = useState(false);
 
   // Mobile list vs map toggle (Airbnb style)
   const [mobileView, setMobileView] = useState<'list' | 'map'>('list');
@@ -84,6 +89,9 @@ export const DiscoveryPage: React.FC = () => {
                   <option value="İstanbul">İstanbul (Tümü)</option>
                   <option value="Ankara">Ankara</option>
                   <option value="İzmir">İzmir</option>
+                  <option value="Bursa">Bursa</option>
+                  <option value="Antalya">Antalya</option>
+                  <option value="Eskişehir">Eskişehir</option>
                   <option value="Tümü">Tüm Şehirler</option>
                 </select>
               </div>
@@ -149,8 +157,25 @@ export const DiscoveryPage: React.FC = () => {
               </button>
             </div>
 
-            {/* Results counter & Reset */}
+            {/* Results counter & Admin Seed Trigger */}
             <div className="flex items-center justify-between md:justify-end gap-3 text-xs text-slate-500">
+              <button
+                onClick={async () => {
+                  setIsSeeding(true);
+                  try {
+                    await seedDatabase(true);
+                  } finally {
+                    setIsSeeding(false);
+                  }
+                }}
+                disabled={isSeeding}
+                title="Tüm Türkiye coworking şubelerini ve Luma etkinliklerini Firestore'a yükle / güncelle"
+                className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-orange-50 text-orange-700 hover:bg-orange-100 border border-orange-200 text-[11px] font-semibold transition-all disabled:opacity-50"
+              >
+                <Database className={`w-3.5 h-3.5 text-orange-600 ${isSeeding ? 'animate-spin' : ''}`} />
+                <span>{isSeeding ? 'Yükleniyor...' : 'Veritabanını Tohumla'}</span>
+              </button>
+
               <span className="font-medium">
                 <strong className="text-slate-900">{filteredVenues.length}</strong> {t('venuesFound')}
               </span>

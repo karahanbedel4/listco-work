@@ -2,8 +2,11 @@ import React, { createContext, useContext, useState, useEffect } from 'react';
 import { Venue, UserProfile, FilterState, PassTier } from '../types';
 import { MOCK_VENUES, CURRENT_USER } from '../data/mockData';
 import {
+  seedAllTurkeyVenues,
   seedInitialVenuesIfEmpty,
-  recordCheckIn,
+  createCheckIn,
+  completeCheckIn,
+  listenToVenues,
   syncUserProfile,
   auth,
   onAuthStateChanged,
@@ -29,6 +32,7 @@ export type ScreenName =
 interface AppContextType {
   currentScreen: ScreenName;
   navigateTo: (screen: ScreenName, venueId?: string) => void;
+  venues: Venue[];
   selectedVenue: Venue;
   setSelectedVenueId: (id: string) => void;
   user: UserProfile;
@@ -54,9 +58,11 @@ interface AppContextType {
   passTimerSeconds: number;
   resetPassTimer: () => void;
   passPin: string;
+  qrTimestamp: number;
   generateNewPassPin: () => void;
   checkedInVenue: Venue | null;
   checkedInSince: Date | null;
+  activeCheckInId: string | null;
   sessionElapsedText: string;
   checkInToVenue: (venue: Venue) => void;
   checkOutVenue: () => void;
@@ -70,6 +76,8 @@ interface AppContextType {
   // Notification toast
   toastMessage: string | null;
   showToast: (msg: string) => void;
+  // Admin & Database Seeder
+  seedDatabase: (force?: boolean) => Promise<void>;
 }
 
 const initialFilters: FilterState = {
@@ -90,6 +98,7 @@ const AppContext = createContext<AppContextType | undefined>(undefined);
 
 export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [currentScreen, setCurrentScreen] = useState<ScreenName>('home');
+  const [venues, setVenues] = useState<Venue[]>(MOCK_VENUES);
   const [selectedVenueId, setSelectedVenueIdState] = useState<string>(MOCK_VENUES[0].id);
   const [user, setUser] = useState<UserProfile>(CURRENT_USER);
   const [firebaseUser, setFirebaseUser] = useState<FirebaseUser | null>(null);
@@ -116,12 +125,33 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     return dict[key] || translations.tr[key] || (key as string);
   };
 
-  // Digital Pass & Turnstile
-  const [passTimerSeconds, setPassTimerSeconds] = useState<number>(298); // ~5 min
+  // Digital Pass & Turnstile State
+  const [passTimerSeconds, setPassTimerSeconds] = useState<number>(300); // 5 min
   const [passPin, setPassPin] = useState<string>('842-915');
+  const [qrTimestamp, setQrTimestamp] = useState<number>(() => Date.now());
   const [checkedInVenue, setCheckedInVenue] = useState<Venue | null>(null);
   const [checkedInSince, setCheckedInSince] = useState<Date | null>(null);
+  const [activeCheckInId, setActiveCheckInId] = useState<string | null>(null);
   const [sessionElapsedText, setSessionElapsedText] = useState<string>('00:00');
+
+  // Restore active check-in session from localStorage if present
+  useEffect(() => {
+    try {
+      const saved = localStorage.getItem('listco_active_checkin');
+      if (saved) {
+        const parsed = JSON.parse(saved);
+        if (parsed && parsed.venue) {
+          setCheckedInVenue(parsed.venue);
+          setActiveCheckInId(parsed.checkInId || null);
+          if (parsed.since) {
+            setCheckedInSince(new Date(parsed.since));
+          }
+        }
+      }
+    } catch (e) {
+      console.warn('Session restore error:', e);
+    }
+  }, []);
 
   // Firebase Auth State Listener to maintain persistent session across reloads
   useEffect(() => {
@@ -155,6 +185,39 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     });
     return () => unsubscribe();
   }, []);
+
+  // Seed Turkey coworking spaces & Luma events into Firestore on mount and subscribe to live venues
+  useEffect(() => {
+    seedAllTurkeyVenues(false);
+    const unsubscribeVenues = listenToVenues((remoteVenues) => {
+      if (remoteVenues && remoteVenues.length > 0) {
+        setVenues(remoteVenues);
+      }
+    });
+    return () => unsubscribeVenues();
+  }, []);
+
+  const seedDatabase = async (force: boolean = false) => {
+    showToast(
+      lang === 'tr'
+        ? 'Türkiye geneli coworking mekanları ve Luma etkinlikleri senkronize ediliyor...'
+        : 'Syncing Turkey coworking venues & Luma events to Firestore...'
+    );
+    const res = await seedAllTurkeyVenues(force);
+    if (res.success) {
+      showToast(
+        lang === 'tr'
+          ? `✅ Başarılı! ${res.count > 0 ? res.count + ' mekan' : 'Tüm mekanlar'} Firestore'a yüklendi.`
+          : `✅ Success! ${res.count > 0 ? res.count + ' venues' : 'All venues'} loaded to Firestore.`
+      );
+    } else {
+      showToast(
+        lang === 'tr'
+          ? `⚠️ Tohumlama hatası: ${res.error}`
+          : `⚠️ Seeding error: ${res.error}`
+      );
+    }
+  };
 
   const signOutUser = async () => {
     try {
@@ -194,7 +257,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     const timer = setInterval(() => {
       setPassTimerSeconds((prev) => {
         if (prev <= 1) {
-          // auto refresh with new PIN
+          // auto refresh with new PIN & QR timestamp
           generateNewPassPin();
           return 300;
         }
@@ -208,12 +271,17 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     const p1 = Math.floor(100 + Math.random() * 900);
     const p2 = Math.floor(100 + Math.random() * 900);
     setPassPin(`${p1}-${p2}`);
+    setQrTimestamp(Date.now());
     setPassTimerSeconds(300);
   };
 
   const resetPassTimer = () => {
     generateNewPassPin();
-    showToast(lang === 'tr' ? 'Dijital turnike QR ve 6 haneli PIN güvenlik kodu yenilendi!' : 'Digital turnstile QR and 6-digit PIN refreshed!');
+    showToast(
+      lang === 'tr'
+        ? 'Dijital turnike QR ve 6 haneli PIN güvenlik kodu yenilendi!'
+        : 'Digital turnstile QR and 6-digit PIN refreshed!'
+    );
   };
 
   const showToast = (msg: string) => {
@@ -241,11 +309,6 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     showToast('Tüm arama ve mekan filtreleri sıfırlandı.');
   };
 
-  // Seed initial venues into Firestore on mount
-  useEffect(() => {
-    seedInitialVenuesIfEmpty();
-  }, []);
-
   const toggleSaveVenue = (id: string) => {
     setSavedVenueIds((prev) => {
       if (prev.includes(id)) {
@@ -260,36 +323,88 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
   const isVenueSaved = (id: string) => savedVenueIds.includes(id);
 
-  const checkInToVenue = (venue: Venue) => {
+  // Live Check-in & Capacity Synchronization
+  const checkInToVenue = async (venue: Venue) => {
+    const now = new Date();
     setCheckedInVenue(venue);
-    setCheckedInSince(new Date());
-    // Persist live turnstile check-in into Firestore collection
-    recordCheckIn({
+    setCheckedInSince(now);
+
+    // 1. Local optimistic user daily pass decrement
+    setUser((prev) => ({
+      ...prev,
+      dailyPassRemaining: Math.max(0, prev.dailyPassRemaining - 1)
+    }));
+
+    // 2. Local optimistic venue capacity decrement
+    setVenues((prevList) =>
+      prevList.map((v) =>
+        v.id === venue.id
+          ? { ...v, availableHotDesks: Math.max(0, v.availableHotDesks - 1) }
+          : v
+      )
+    );
+
+    // 3. Persist live turnstile check-in into Firestore and decrement in Firestore
+    const newCheckInId = await createCheckIn({
       userId: user.id,
       userName: user.name,
       venueId: venue.id,
       venueName: venue.name,
-      pinCode: passPin,
-      status: 'active'
+      pinCode: passPin
     });
-    showToast(lang === 'tr' ? `Turnike onaylandı! ${venue.name} şubesine giriş yaptınız. İyi çalışmalar! 🚀` : `Turnstile approved! Checked in to ${venue.name}. Have a great work session! 🚀`);
+
+    if (newCheckInId) {
+      setActiveCheckInId(newCheckInId);
+      try {
+        localStorage.setItem(
+          'listco_active_checkin',
+          JSON.stringify({
+            checkInId: newCheckInId,
+            venue,
+            since: now.toISOString()
+          })
+        );
+      } catch (e) {}
+    }
+
+    showToast(
+      lang === 'tr'
+        ? `Turnike onaylandı! ${venue.name} şubesine giriş yaptınız. İyi çalışmalar! 🚀`
+        : `Turnstile approved! Checked in to ${venue.name}. Have a great work session! 🚀`
+    );
   };
 
-  const checkOutVenue = () => {
-    const name = checkedInVenue?.name;
-    if (checkedInVenue) {
-      recordCheckIn({
-        userId: user.id,
-        userName: user.name,
-        venueId: checkedInVenue.id,
-        venueName: checkedInVenue.name,
-        pinCode: passPin,
-        status: 'completed'
-      });
+  // Live Check-out: mark completed in Firestore & release desk
+  const checkOutVenue = async () => {
+    const venueToExit = checkedInVenue;
+    const checkInIdToClose = activeCheckInId;
+
+    if (venueToExit) {
+      // 1. Local optimistic venue capacity increment
+      setVenues((prevList) =>
+        prevList.map((v) =>
+          v.id === venueToExit.id
+            ? { ...v, availableHotDesks: v.availableHotDesks + 1 }
+            : v
+        )
+      );
+
+      // 2. Complete check-in in Firestore and increment venue capacity
+      await completeCheckIn(checkInIdToClose, venueToExit.id);
     }
+
     setCheckedInVenue(null);
     setCheckedInSince(null);
-    showToast(lang === 'tr' ? `${name || 'Mekandan'} çıkış yapıldı. Günlük pass geçmişinize kaydedildi.` : `Checked out of ${name || 'venue'}. Saved to your daily pass history.`);
+    setActiveCheckInId(null);
+    try {
+      localStorage.removeItem('listco_active_checkin');
+    } catch (e) {}
+
+    showToast(
+      lang === 'tr'
+        ? `${venueToExit?.name || 'Mekandan'} çıkış yapıldı. Günlük pass geçmişinize kaydedildi.`
+        : `Checked out of ${venueToExit?.name || 'venue'}. Saved to your daily pass history.`
+    );
   };
 
   const useCoffeeCredit = (): boolean => {
@@ -307,8 +422,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   };
 
   // Filtered venues calculation
-  const filteredVenues = MOCK_VENUES.filter((venue) => {
-    // If radius expanded simulated, relax city check or return all
+  const filteredVenues = venues.filter((venue) => {
     if (!filters.radiusExpanded && filters.city && filters.city !== 'Tümü' && filters.city !== 'All') {
       if (venue.city.toLowerCase() !== filters.city.toLowerCase()) {
         return false;
@@ -338,13 +452,14 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   });
 
   const selectedVenue =
-    MOCK_VENUES.find((v) => v.id === selectedVenueId) || MOCK_VENUES[0];
+    venues.find((v) => v.id === selectedVenueId) || venues[0];
 
   return (
     <AppContext.Provider
       value={{
         currentScreen,
         navigateTo,
+        venues,
         selectedVenue,
         setSelectedVenueId,
         user,
@@ -367,9 +482,11 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         passTimerSeconds,
         resetPassTimer,
         passPin,
+        qrTimestamp,
         generateNewPassPin,
         checkedInVenue,
         checkedInSince,
+        activeCheckInId,
         sessionElapsedText,
         checkInToVenue,
         checkOutVenue,
@@ -380,7 +497,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         toggleSaveVenue,
         isVenueSaved,
         toastMessage,
-        showToast
+        showToast,
+        seedDatabase
       }}
     >
       {children}
