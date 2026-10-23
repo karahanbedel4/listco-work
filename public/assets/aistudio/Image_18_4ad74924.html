@@ -1,0 +1,829 @@
+<!DOCTYPE html>
+
+<html lang="tr"><head><meta charset="utf-8"/><meta content="width=device-width, initial-scale=1.0" name="viewport"/><meta content="web_standard" name="shell-type"/><link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20..48,100..700,0..1,-50..200" rel="stylesheet"/><link href="https://fonts.googleapis.com" rel="preconnect"/><link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect"/><link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&amp;family=Plus+Jakarta+Sans:wght@600;700;800&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/><style>@layer base{html,body{margin:0;padding:0;}body{overscroll-behavior:none;}main>:first-child{margin-top:0!important;}main>:last-child{margin-bottom:0!important;}}::-webkit-scrollbar{display:none;}</style><script src="https://cdn.tailwindcss.com"></script><script id="tailwind-config">tailwind.config = { darkMode: "class", theme: { extend: { "colors": { "surface-container-low": "#eff4ff", "on-secondary-container": "#5c2400", "on-surface-variant": "#45464d", "on-secondary-fixed": "#341100", "surface-variant": "#d3e4fe", "surface-dim": "#cbdbf5", "on-primary-container": "#7c839b", "on-primary-fixed-variant": "#3f465c", "surface": "#f8f9ff", "tertiary-fixed": "#dbe1ff", "surface-container-highest": "#d3e4fe", "on-secondary-fixed-variant": "#783200", "on-tertiary": "#ffffff", "outline-variant": "#c6c6cd", "surface-tint": "#565e74", "on-error-container": "#93000a", "surface-container-high": "#dce9ff", "primary": "#000000", "primary-container": "#131b2e", "primary-fixed-dim": "#bec6e0", "on-background": "#0b1c30", "outline": "#76777d", "background": "#f8f9ff", "on-primary-fixed": "#131b2e", "secondary-fixed": "#ffdbca", "surface-container-lowest": "#ffffff", "tertiary": "#000000", "secondary-container": "#fd761a", "on-primary": "#ffffff", "secondary": "#9d4300", "secondary-fixed-dim": "#ffb690", "on-tertiary-container": "#497cff", "on-tertiary-fixed": "#00174b", "error-container": "#ffdad6", "inverse-surface": "#213145", "on-error": "#ffffff", "surface-bright": "#f8f9ff", "inverse-primary": "#bec6e0", "inverse-on-surface": "#eaf1ff", "error": "#ba1a1a", "on-surface": "#0b1c30", "primary-fixed": "dae2fd", "tertiary-container": "#00174b", "on-tertiary-fixed-variant": "#003ea8", "tertiary-fixed-dim": "#b4c5ff", "on-secondary": "#ffffff", "surface-container": "#e5eeff" }, "borderRadius": { "DEFAULT": "0.25rem", "lg": "0.5rem", "xl": "0.75rem", "full": "9999px" }, "spacing": { "gutter": "1.5rem", "margin-mobile": "1rem", "space-sm": "0.5rem", "space-xl": "2.5rem", "gutter-mobile": "1rem", "space-lg": "1.5rem", "space-md": "1rem", "margin": "2rem", "space-xs": "0.25rem" }, "fontFamily": { "display-lg-mobile": [ "Plus Jakarta Sans" ], "body-lg": [ "Inter" ], "body-sm": [ "Inter" ], "display-lg": [ "Plus Jakarta Sans" ], "headline-sm": [ "Plus Jakarta Sans" ], "headline-lg-mobile": [ "Plus Jakarta Sans" ], "body-md": [ "Inter" ], "label-sm": [ "Plus Jakarta Sans" ], "label-md": [ "Plus Jakarta Sans" ], "label-lg": [ "Plus Jakarta Sans" ], "headline-md": [ "Plus Jakarta Sans" ], "headline-lg": [ "Plus Jakarta Sans" ] }, "fontSize": { "display-lg-mobile": [ "34px", { "lineHeight": "42px", "letterSpacing": "-0.015em", "fontWeight": "800" } ], "body-lg": [ "18px", { "lineHeight": "28px", "fontWeight": "400" } ], "body-sm": [ "13px", { "lineHeight": "20px", "fontWeight": "400" } ], "display-lg": [ "48px", { "lineHeight": "56px", "letterSpacing": "-0.02em", "fontWeight": "800" } ], "headline-sm": [ "20px", { "lineHeight": "28px", "fontWeight": "600" } ], "headline-lg-mobile": [ "26px", { "lineHeight": "34px", "letterSpacing": "-0.01em", "fontWeight": "700" } ], "body-md": [ "15px", { "lineHeight": "24px", "fontWeight": "400" } ], "label-sm": [ "11px", { "lineHeight": "14px", "letterSpacing": "0.03em", "fontWeight": "700" } ], "label-md": [ "12px", { "lineHeight": "16px", "letterSpacing": "0.02em", "fontWeight": "600" } ], "label-lg": [ "14px", { "lineHeight": "20px", "letterSpacing": "0.01em", "fontWeight": "600" } ], "headline-md": [ "24px", { "lineHeight": "32px", "letterSpacing": "-0.01em", "fontWeight": "700" } ], "headline-lg": [ "32px", { "lineHeight": "40px", "letterSpacing": "-0.015em", "fontWeight": "700" } ] } } } }</script></head><body class="bg-surface font-body-md text-on-surface antialiased selection:bg-secondary-fixed selection:text-on-secondary-fixed"><header class="fixed top-0 left-0 w-full z-50 bg-surface-container-lowest/90 backdrop-blur-xl shadow-[0_1px_8px_rgba(0,0,0,0.04)]"><div class="h-20 max-w-[1440px] mx-auto px-margin flex items-center justify-between gap-space-lg"><div class="flex items-center gap-space-xl"><a class="flex items-center gap-space-sm group" data-path="ana-sayfa" href="#"><img alt="listco.work Logo" class="h-8 w-auto object-contain" src="https://lh3.googleusercontent.com/aida/AEtjO1XYz4A-6G-N995B9aODCGCsfT9u-NOV6mtedyzWVYI1uR9PUIeoY8FTJSS0NjZLim20oueUNEA61PjgrjrdICAx1CNk5Wrk9LYD0ycL759llSjsLuQ1rO18VEuKlhcnB6qGhrQcGKR-mDUy4M45ORwi9ZzgNxSiwqnVPnQxc5G_PSjR1TuVz2hNzk0Y53XveXN1aXOAJSxY1_1l5mmrMxNvqlt4EcY1CKqk5TPgyhaLFOYbFiJy_Ht8vD4"/><span class="font-headline-sm text-headline-sm text-on-surface tracking-tight group-hover:text-secondary-container transition-colors">listco<span class="text-secondary-container">.work</span></span></a><nav class="hidden xl:flex items-center gap-space-xs" data-active-classes="bg-surface-container-high text-on-surface font-label-lg rounded-lg"><a class="px-space-md py-space-sm font-label-lg text-label-lg text-on-surface-variant hover:text-on-surface hover:bg-surface-container transition-all rounded-lg" data-path="ana-sayfa" href="#">Ana Sayfa</a><a class="px-space-md py-space-sm font-label-lg text-label-lg text-on-surface-variant hover:text-on-surface hover:bg-surface-container transition-all rounded-lg" data-path="mekanlari-kesfet" href="#">Mekanları Keşfet</a><a class="px-space-md py-space-sm font-label-lg text-label-lg text-on-surface-variant hover:text-on-surface hover:bg-surface-container transition-all rounded-lg" data-path="abonelik-paketleri" href="#">Abonelik Paketleri</a><a class="px-space-md py-space-sm font-label-lg text-label-lg text-on-surface-variant hover:text-on-surface hover:bg-surface-container transition-all rounded-lg" data-path="sicak-firsatlar" href="#">Sıcak Fırsatlar</a><a class="px-space-md py-space-sm font-label-lg text-label-lg text-on-surface-variant hover:text-on-surface hover:bg-surface-container transition-all rounded-lg" data-path="is-ortaklari-icin" href="#">İş Ortakları İçin</a></nav></div><div class="flex items-center gap-space-md"><div class="hidden sm:flex items-center gap-space-xs bg-surface-container px-space-sm py-1 rounded-full text-on-surface-variant font-label-md text-label-md cursor-pointer hover:bg-surface-container-high transition-colors"><span>🇹🇷</span><span>TR</span></div><div class="hidden lg:flex items-center gap-space-xs bg-surface-container px-space-md py-1.5 rounded-full"><span class="w-2 h-2 rounded-full bg-secondary-container animate-pulse"></span><span class="font-label-md text-label-md text-on-surface">Giriş Hakkı: Aktif</span></div><a class="hidden md:inline-flex items-center justify-center bg-secondary-container hover:bg-secondary text-on-secondary px-space-lg py-2.5 rounded-lg font-label-lg text-label-lg shadow-sm hover:shadow transition-all" data-path="mekanini-listele" href="#">Mekanını Listele</a><div class="flex items-center gap-space-sm pl-space-sm"><div class="text-right hidden sm:block leading-tight"><div class="font-label-lg text-label-lg text-on-surface">Emre Yılmaz</div><div class="font-label-sm text-label-sm text-secondary-container font-semibold">Premium Üye</div></div><img alt="Profile" class="w-8 h-8 rounded-full object-cover ring-2 ring-surface-variant" src="https://lh3.googleusercontent.com/aida-public/AB6AXuDwDvqiutMGf0jQPr0Z51OqrdIr8fASXXqBmiQ7dESj6uKKbzKoj7r6iiZHy7ErNlD5nXPg6rk8E7ZVB_WYmufL5TVE013xoau7Z_YF-NO_WeQQaVFNQ2DJ0hTJ3n9lUk-0ccWUGfynUXhMIsko9RT4pp7GhU-Fg8VqyAZRX8qNPSLMzFvIICPBR_Vfbb9hg9UZWgrjqvTakctDDpCKPi4Gvbx9WAHfyhu1Siq2ipwIYvBD9Qg5PmI9"/></div></div></div></header><main class="w-full pt-20 bg-surface min-h-[calc(100vh-80px)]"><div class="flex flex-col w-full">
+<!-- Top Breadcrumb & Quick Actions Bar -->
+<section class="w-full bg-surface-container-lowest">
+<div class="max-w-[1440px] mx-auto px-margin-mobile md:px-margin pt-space-lg pb-space-sm">
+<div class="flex flex-wrap items-center justify-between gap-space-sm">
+<nav aria-label="Breadcrumb" class="flex items-center gap-space-xs font-label-md text-label-md text-on-surface-variant flex-wrap">
+<a class="hover:text-secondary-container transition-colors" data-path="mekanlari-kesfet" href="#">Mekanlar</a>
+<span class="material-symbols-outlined text-outline-variant text-[16px]">chevron_right</span>
+<a class="hover:text-secondary-container transition-colors" data-path="mekanlari-kesfet" href="#">İstanbul</a>
+<span class="material-symbols-outlined text-outline-variant text-[16px]">chevron_right</span>
+<a class="hover:text-secondary-container transition-colors" data-path="mekanlari-kesfet" href="#">Levent</a>
+<span class="material-symbols-outlined text-outline-variant text-[16px]">chevron_right</span>
+<span class="text-on-surface font-semibold truncate max-w-[200px] sm:max-w-none">Workinton Levent 199</span>
+</nav>
+<div class="flex items-center gap-space-sm">
+<button class="inline-flex items-center gap-1.5 px-space-md py-2 rounded-lg bg-surface-container-low hover:bg-surface-container text-on-surface font-label-md text-label-md transition-all shadow-sm" id="shareButton">
+<span class="material-symbols-outlined text-[18px]">share</span>
+<span>Paylaş</span>
+</button>
+<button class="inline-flex items-center gap-1.5 px-space-md py-2 rounded-lg bg-surface-container-low hover:bg-surface-container text-on-surface font-label-md text-label-md transition-all shadow-sm" id="saveButton">
+<span class="material-symbols-outlined text-[18px]" id="heartIcon">favorite_border</span>
+<span>Kaydet</span>
+</button>
+</div>
+</div>
+<!-- Title & Badges Strip -->
+<div class="mt-space-md pb-space-md">
+<h1 class="font-headline-lg text-headline-lg text-on-surface tracking-tight">
+          Workinton Levent 199 — Panoramik Şehir Manzaralı Akıllı Çalışma Alanı
+        </h1>
+<div class="flex flex-wrap items-center gap-space-sm mt-space-sm">
+<span class="inline-flex items-center gap-1.5 px-space-md py-1 rounded-full bg-surface-container text-on-surface font-label-sm text-label-sm shadow-sm">
+<span class="material-symbols-outlined text-[16px] text-secondary-container" style="font-variation-settings: 'FILL' 1;">verified</span>
+            Doğrulanmış Listco İş Ortağı
+          </span>
+<span class="inline-flex items-center gap-1.5 px-space-md py-1 rounded-full bg-secondary-fixed text-on-secondary-fixed font-label-sm text-label-sm font-semibold shadow-sm">
+<span class="material-symbols-outlined text-[16px]" style="font-variation-settings: 'FILL' 1;">workspace_premium</span>
+            Standart ve Premium Pakete Dahil
+          </span>
+<a class="inline-flex items-center gap-1.5 px-space-md py-1 rounded-full bg-surface-container-low text-on-surface font-label-sm text-label-sm hover:bg-surface-container transition-colors shadow-sm" href="#reviewsSection">
+<span class="material-symbols-outlined text-[16px] text-secondary-container" style="font-variation-settings: 'FILL' 1;">star</span>
+<span class="font-bold">4.8</span>
+<span class="text-on-surface-variant">(215 Google Haritalar &amp; Üye Yorumu)</span>
+</a>
+<span class="inline-flex items-center gap-1 text-on-surface-variant font-body-sm text-body-sm pl-space-xs">
+<span class="material-symbols-outlined text-[16px]">location_on</span>
+            Büyükdere Cad. No:199, Levent / İstanbul
+          </span>
+</div>
+</div>
+</div>
+</section>
+<!-- Hero Bento Photo Grid (Airbnb Inspired 5-Photo Mosaic) -->
+<section class="w-full bg-surface-container-lowest">
+<div class="max-w-[1440px] mx-auto px-margin-mobile md:px-margin pb-space-lg">
+<div class="relative w-full rounded-2xl overflow-hidden shadow-md">
+<div class="grid grid-cols-1 lg:grid-cols-4 gap-2 h-[420px] sm:h-[480px] lg:h-[540px]">
+<!-- Large Primary Hero Image (Span 2 cols on lg) -->
+<div class="lg:col-span-2 relative h-full group overflow-hidden bg-surface-container">
+<img class="w-full h-full object-cover transition-transform duration-700 group-hover:scale-105" data-alt="Expansive ultra-modern sunlit coworking open workspace inside high-rise skyscraper in Istanbul Levent with panoramic floor-to-ceiling glass windows showing vibrant city skyline. Minimalist wooden hot desks, sleek ergonomic Task chairs, lush potted indoor plants, ambient architectural warm LED light tubes, professionals focused with laptops in a premium WeWork Airbnb hybrid aesthetic." src="https://lh3.googleusercontent.com/aida-public/AB6AXuAtlm4p8d4KcK3WOpHRd8HjxSswLIf0VFdG0NeO2EZJm51jeTX6ZyRXh2xJRCAv-peHas5YVlQmxAl66zlQ3H-E6-DRMicuhZai01L7fX2Dwd9JMiwUUZX1ZnLjmLIlGP6vViFkqnK_34OzkaebKz74xwsg6SZyhh1nPFQxrkz7QuQRHjZIH43T9Ni-0HwRph1pnOLcgfmdOGDHr5eFEYdTy48d3gBeb3eCvUVUfpTssXSeWX4oLC9r"/>
+<div class="absolute inset-0 bg-gradient-to-t from-primary/60 via-transparent to-transparent opacity-80 pointer-events-none"></div>
+<div class="absolute bottom-4 left-4 right-4 flex items-center justify-between text-on-primary">
+<span class="font-label-lg text-label-lg tracking-wide uppercase font-bold drop-shadow">Ana Çalışma Salonu • 19. Kat</span>
+<span class="inline-flex items-center gap-1 px-space-sm py-0.5 rounded-full bg-surface-container-lowest/20 backdrop-blur-md text-on-primary font-label-sm text-label-sm">
+<span class="w-2 h-2 rounded-full bg-secondary-container"></span> Canlı Doluluk: %42
+              </span>
+</div>
+</div>
+<!-- Secondary Column 1: Top & Bottom Grid Item -->
+<div class="hidden lg:grid grid-rows-2 gap-2 h-full">
+<div class="relative h-full group overflow-hidden bg-surface-container rounded-sm">
+<img class="w-full h-full object-cover transition-transform duration-700 group-hover:scale-105" data-alt="High-tech executive glass conference meeting room with smart 4K digital screen, modern acoustic wooden wall panels, Herman Miller ergonomic conference chairs, sleek conference table, warm natural sunlight filtering in, clean luxury corporate workspace design." src="https://lh3.googleusercontent.com/aida-public/AB6AXuD3f0f0PNiudhXsYcQC0tBcsqBmqFKXuG-IHk9Ile9Qsn1RjEVRMhDNkkHlA3FrBuqwZHOt46HGMPwHIrQ7iwJrEFtZAdTNZMVfQfWqAY98InAiH-yKxKo_TjqpwGs4O4oyvQFOWjBHctTZdeuTTSZNgu4Ptd8l7EZ7LhUbTFJPisS5I6H896Neysm2pnZhyNzJ-WpsTJGImXzp4arzN5ywaYIziPjyzWfXSinD5NPM83CfkV_R3m6J"/>
+<div class="absolute bottom-2 left-3 text-on-primary font-label-sm text-label-sm drop-shadow bg-primary/40 px-2 py-0.5 rounded-md backdrop-blur-sm">Toplantı Odası (Bosphorus Suite)</div>
+</div>
+<div class="relative h-full group overflow-hidden bg-surface-container rounded-sm">
+<img class="w-full h-full object-cover transition-transform duration-700 group-hover:scale-105" data-alt="Artisan third-wave espresso coffee bar inside modern coworking lounge, professional chrome espresso machine with steam, marble countertop, skilled barista pouring latte art, warm timber and brass shelving with specialty coffee beans, cozy social lounge seating." src="https://lh3.googleusercontent.com/aida-public/AB6AXuCENkszxYyQ9muv9R0hPw83WEA1n0dvrPmch1ubIoR7g88KTGPtEDEexR7SwiUzmBovFYT49ChiWuYgsRqbcUK6yxYFIT-md-bJIA9c9B0NC4BoTH5S-gLrd1vAPeJUWfOqET00QthN2zedK6PPHQfgWJQdT_cvIbL2M12oPRCNz6v7eWHkoo9YQayh18etHnoPrNdMuJOT2LHwW2aWrOJLNK-HB90I2FWodL05-_EM3ulxusZLNtpz"/>
+<div class="absolute bottom-2 left-3 text-on-primary font-label-sm text-label-sm drop-shadow bg-primary/40 px-2 py-0.5 rounded-md backdrop-blur-sm">Artisan Kahve Barı &amp; Lounge</div>
+</div>
+</div>
+<!-- Secondary Column 2: Top & Bottom Grid Item -->
+<div class="hidden lg:grid grid-rows-2 gap-2 h-full">
+<div class="relative h-full group overflow-hidden bg-surface-container rounded-sm">
+<img class="w-full h-full object-cover transition-transform duration-700 group-hover:scale-105" data-alt="Sleek soundproof acoustic phone booths with tinted glass doors and warm interior lighting, comfortable laptop shelf, velvet acoustic sound dampening felt walls in high-end Scandinavian modern coworking facility." src="https://lh3.googleusercontent.com/aida-public/AB6AXuC_ZUxzgXLmieuOuNEXXBLkR_iIK-1f4wbctogjZjqfAvHIvcx_bOaHXEWolqRc5aI4uu_0eJ9ccGkOCtDy3yilyazX1eAPUZPps3Q5t5LYy6Pxhce_YD3E_eCgk2dbIW28dHRiiNSo_ZY2m9lI9_Ff6vU4OZGyOR1gk84h4ePGNmJ8rOKNh8LhwalMp5zGa3T9Sq8EkRvvBDbFcvqcLBt3NgV_-HhWP5YScNkK1YNXz5-YVPJHuqlF"/>
+<div class="absolute bottom-2 left-3 text-on-primary font-label-sm text-label-sm drop-shadow bg-primary/40 px-2 py-0.5 rounded-md backdrop-blur-sm">Akustik Sessiz Telefon Kabinleri</div>
+</div>
+<div class="relative h-full group overflow-hidden bg-surface-container rounded-sm">
+<img class="w-full h-full object-cover transition-transform duration-700 group-hover:scale-105" data-alt="Landscaped open-air rooftop terrace garden attached to modern executive office tower, outdoor wooden benches, panoramic Istanbul Bosphorus bridge distance view, green pergolas and high-speed outdoor Wi-Fi zones for relaxed fresh-air work sessions." src="https://lh3.googleusercontent.com/aida-public/AB6AXuDHcd-Q6iKUwvoXfXSMLah0gl72j9kxmkoWaNkxgmQTd5fFtWWI4pOd3LvJkwtfOljklfOIhAk9i6reBZlPdEPdndrlZZGBm3qTgNYpdAoFGRXypz5NJW9medNtoZFIbQMqqG79RMrYdqfgbXl5jtjVb-6sN4m9luDXeigJS--ZvXI_jwCbVO7Ebt3FyGcl8nuEHnJemAsyLGBXFl6SOrB7pBpU_mzoNE0Pygt3gO2zq6MeZqxn4Uv3"/>
+<div class="absolute bottom-2 left-3 text-on-primary font-label-sm text-label-sm drop-shadow bg-primary/40 px-2 py-0.5 rounded-md backdrop-blur-sm">Açık Hava Çatı Terası</div>
+</div>
+</div>
+</div>
+<!-- Floating Badge Modal Trigger Button -->
+<button class="absolute bottom-4 right-4 inline-flex items-center gap-2 px-space-lg py-2.5 rounded-xl bg-surface-container-lowest/95 hover:bg-surface-container-lowest text-on-surface font-label-lg text-label-lg shadow-xl backdrop-blur-md transition-all group">
+<span class="material-symbols-outlined text-[20px] text-secondary-container group-hover:scale-110 transition-transform">photo_library</span>
+<span>Tüm Fotoğrafları &amp; 360° Sanal Turu Gör <strong class="font-bold">(28 Fotoğraf)</strong></span>
+</button>
+</div>
+</div>
+</section>
+<!-- Main Content Layout (65% Experience Left, 35% Sticky Action Widget Right) -->
+<section class="w-full max-w-[1440px] mx-auto px-margin-mobile md:px-margin py-space-xl">
+<div class="grid grid-cols-1 lg:grid-cols-12 gap-space-xl items-start">
+<!-- LEFT COLUMN: Immersive Experience & Details (65% ~ 8 cols) -->
+<div class="lg:col-span-8 flex flex-col gap-space-xl min-w-0">
+<!-- Host & Space Overview Bento Unit -->
+<div class="bg-surface-container-lowest rounded-2xl p-space-lg shadow-sm">
+<div class="flex flex-col sm:flex-row sm:items-center justify-between gap-space-md pb-space-lg">
+<div class="flex items-center gap-space-md">
+<div class="w-14 h-14 rounded-2xl bg-secondary-fixed flex items-center justify-center text-on-secondary-fixed font-headline-sm text-headline-sm font-bold shadow-inner">
+                W
+              </div>
+<div>
+<div class="flex items-center gap-2">
+<h3 class="font-headline-sm text-headline-sm text-on-surface">Workinton tarafından işletiliyor</h3>
+<span class="material-symbols-outlined text-secondary-container text-[20px]" title="Doğrulanmış Zincir">verified_user</span>
+</div>
+<p class="font-body-sm text-body-sm text-on-surface-variant mt-0.5">
+                  1.200 m² alan • 120 Açık Masa • 6 Toplantı Odası • 14 Hazır Ofis
+                </p>
+</div>
+</div>
+<div class="flex items-center gap-space-xs self-start sm:self-auto bg-surface-container-low px-space-md py-1.5 rounded-xl">
+<span class="w-2.5 h-2.5 rounded-full bg-secondary-container"></span>
+<span class="font-label-md text-label-md text-on-surface">Bugün Açık: <strong>08:30 – 21:00</strong></span>
+</div>
+</div>
+<!-- Quick Stats Pill Row -->
+<div class="grid grid-cols-2 sm:grid-cols-4 gap-space-sm pt-space-md">
+<div class="bg-surface-container-low rounded-xl p-space-md flex flex-col gap-1">
+<span class="font-label-sm text-label-sm text-on-surface-variant uppercase tracking-wider">Hızlı Check-In</span>
+<span class="font-headline-sm text-headline-sm text-on-surface font-bold">Turnike QR</span>
+<span class="font-body-sm text-body-sm text-on-surface-variant">0 sn bekleme</span>
+</div>
+<div class="bg-surface-container-low rounded-xl p-space-md flex flex-col gap-1">
+<span class="font-label-sm text-label-sm text-on-surface-variant uppercase tracking-wider">Gürültü Seviyesi</span>
+<span class="font-headline-sm text-headline-sm text-on-surface font-bold">42 dB</span>
+<span class="font-body-sm text-body-sm text-on-surface-variant">Kütüphane sessizliği</span>
+</div>
+<div class="bg-surface-container-low rounded-xl p-space-md flex flex-col gap-1">
+<span class="font-label-sm text-label-sm text-on-surface-variant uppercase tracking-wider">Ergonomi Puanı</span>
+<span class="font-headline-sm text-headline-sm text-on-surface font-bold">9.8 / 10</span>
+<span class="font-body-sm text-body-sm text-on-surface-variant">Bel destekli koltuk</span>
+</div>
+<div class="bg-surface-container-low rounded-xl p-space-md flex flex-col gap-1">
+<span class="font-label-sm text-label-sm text-on-surface-variant uppercase tracking-wider">Ziyaretçi Skoru</span>
+<span class="font-headline-sm text-headline-sm text-on-surface font-bold">4.8 ★</span>
+<span class="font-body-sm text-body-sm text-on-surface-variant">%96 tekrar gelir</span>
+</div>
+</div>
+</div>
+<!-- Highlight Experience Cards (Utility Luxury Cards) -->
+<div class="flex flex-col gap-space-md">
+<div class="flex items-center justify-between">
+<h2 class="font-headline-md text-headline-md text-on-surface">Bu Mekanda Seni Neler Bekliyor?</h2>
+<span class="font-label-sm text-label-sm text-secondary-container font-semibold">Listco Standartları İle Denetlendi</span>
+</div>
+<div class="grid grid-cols-1 md:grid-cols-2 gap-space-md">
+<!-- Card 1: Fiber Speed -->
+<div class="bg-surface-container-lowest rounded-2xl p-space-lg shadow-sm hover:shadow-md transition-all group flex flex-col justify-between">
+<div>
+<div class="w-11 h-11 rounded-xl bg-surface-container flex items-center justify-center text-on-surface mb-space-md group-hover:bg-secondary-container group-hover:text-on-secondary transition-colors">
+<span class="material-symbols-outlined text-[24px]">speed</span>
+</div>
+<h3 class="font-headline-sm text-headline-sm text-on-surface">250 Mbps Simetrik Fiber İnternet</h3>
+<p class="font-body-md text-body-md text-on-surface-variant mt-2">
+                  Speedtest ile her sabah saat 08:00'de otomatik doğrulanır. Kesintisiz Zoom aramaları ve büyük dosya yüklemeleri için yedekli Türk Telekom + Turkcell Superonline omurgası.
+                </p>
+</div>
+<div class="mt-space-md pt-space-sm flex items-center justify-between font-label-sm text-label-sm text-on-surface-variant">
+<span class="inline-flex items-center gap-1">
+<span class="w-2 h-2 rounded-full bg-secondary-container"></span>
+                  Gecikme (Ping): 3 ms
+                </span>
+<span class="font-bold text-on-surface">Doğrulandı ⚡</span>
+</div>
+</div>
+<!-- Card 2: Acoustics -->
+<div class="bg-surface-container-lowest rounded-2xl p-space-lg shadow-sm hover:shadow-md transition-all group flex flex-col justify-between">
+<div>
+<div class="w-11 h-11 rounded-xl bg-surface-container flex items-center justify-center text-on-surface mb-space-md group-hover:bg-secondary-container group-hover:text-on-secondary transition-colors">
+<span class="material-symbols-outlined text-[24px]">headset_mic</span>
+</div>
+<h3 class="font-headline-sm text-headline-sm text-on-surface">Odaklanma &amp; Akustik Sessiz Alanlar</h3>
+<p class="font-body-md text-body-md text-on-surface-variant mt-2">
+                  Müşteri veya takım görüşmelerin için ücretsiz ses yalıtımlı Framery telefon kulübeleri ve arka planda dikkat dağıtmayan soft beyaz gürültü mimarisi.
+                </p>
+</div>
+<div class="mt-space-md pt-space-sm flex items-center justify-between font-label-sm text-label-sm text-on-surface-variant">
+<span>4 Adet Bireysel Ses Kabini</span>
+<span class="font-bold text-on-surface">Sıra beklemeden</span>
+</div>
+</div>
+<!-- Card 3: Artisan Coffee -->
+<div class="bg-surface-container-lowest rounded-2xl p-space-lg shadow-sm hover:shadow-md transition-all group flex flex-col justify-between">
+<div>
+<div class="w-11 h-11 rounded-xl bg-surface-container flex items-center justify-center text-on-surface mb-space-md group-hover:bg-secondary-container group-hover:text-on-secondary transition-colors">
+<span class="material-symbols-outlined text-[24px]">local_cafe</span>
+</div>
+<h3 class="font-headline-sm text-headline-sm text-on-surface">2 Baristadan Taze Kahve İkramı</h3>
+<p class="font-body-md text-body-md text-on-surface-variant mt-2">
+                  Otomat kahvesi değil! Listco abonelerine her gün 2 porsiyon nitelikli çekirdekten taze çekilmiş Flat White, Americano veya Filtre Kahve barista servisiyle sunulur.
+                </p>
+</div>
+<div class="mt-space-md pt-space-sm flex items-center justify-between font-label-sm text-label-sm text-on-surface-variant">
+<span>Sınırsız Demleme Çay &amp; Su</span>
+<span class="font-bold text-secondary font-semibold">2 Bardak İkram / Gün</span>
+</div>
+</div>
+<!-- Card 4: Commute -->
+<div class="bg-surface-container-lowest rounded-2xl p-space-lg shadow-sm hover:shadow-md transition-all group flex flex-col justify-between">
+<div>
+<div class="w-11 h-11 rounded-xl bg-surface-container flex items-center justify-center text-on-surface mb-space-md group-hover:bg-secondary-container group-hover:text-on-secondary transition-colors">
+<span class="material-symbols-outlined text-[24px]">directions_subway</span>
+</div>
+<h3 class="font-headline-sm text-headline-sm text-on-surface">Doğrudan Metro İstasyon Bağlantısı</h3>
+<p class="font-body-md text-body-md text-on-surface-variant mt-2">
+                  M2 Yenikapı-Hacıosman hattı Levent durağı Çarşı çıkışından binaya yağmurda ıslanmadan direkt tünel bağlantısı. Kanyon ve Özdilek AVM'ye 3 dakika yürüyüş.
+                </p>
+</div>
+<div class="mt-space-md pt-space-sm flex items-center justify-between font-label-sm text-label-sm text-on-surface-variant">
+<span>Plaza Altı Kapalı Otopark</span>
+<span class="font-bold text-on-surface">Vale Mevcut</span>
+</div>
+</div>
+</div>
+</div>
+<!-- Sub-Units & Branch Spaces (Interactive Tabbed Section) -->
+<div class="bg-surface-container-lowest rounded-2xl p-space-lg shadow-sm">
+<div class="flex flex-col sm:flex-row sm:items-center justify-between gap-space-sm mb-space-lg">
+<div>
+<h2 class="font-headline-md text-headline-md text-on-surface">Bu Mekandaki Çalışma Birimleri</h2>
+<p class="font-body-sm text-body-sm text-on-surface-variant mt-1">İhtiyacınıza en uygun çalışma modunu seçin ve alan detaylarını inceleyin.</p>
+</div>
+<span class="inline-flex items-center gap-1 font-label-sm text-label-sm px-3 py-1 rounded-full bg-surface-container text-on-surface">
+<span class="material-symbols-outlined text-[16px] text-secondary-container">tune</span>
+              Esnek Kullanım
+            </span>
+</div>
+<!-- Unit Tabs -->
+<div class="flex items-center gap-space-xs overflow-x-auto pb-2 scrollbar-none">
+<button class="space-tab-btn px-space-lg py-2.5 rounded-xl font-label-lg text-label-lg bg-surface-container-high text-on-surface font-bold whitespace-nowrap transition-all shadow-sm" id="tab-btn-hotdesk" onclick="switchSpaceTab('hotdesk')">
+              ⚡ Açık Çalışma (Hot Desk)
+            </button>
+<button class="space-tab-btn px-space-lg py-2.5 rounded-xl font-label-lg text-label-lg text-on-surface-variant hover:bg-surface-container whitespace-nowrap transition-all" id="tab-btn-meeting" onclick="switchSpaceTab('meeting')">
+              💼 Toplantı Odaları (4-12 Kişi)
+            </button>
+<button class="space-tab-btn px-space-lg py-2.5 rounded-xl font-label-lg text-label-lg text-on-surface-variant hover:bg-surface-container whitespace-nowrap transition-all" id="tab-btn-private" onclick="switchSpaceTab('private')">
+              🏢 Hazır Ofis &amp; Sanal Adres
+            </button>
+</div>
+<!-- Tab Pane 1: Hot Desk -->
+<div class="space-pane block mt-space-lg" id="space-pane-hotdesk">
+<div class="grid grid-cols-1 md:grid-cols-12 gap-space-lg items-center">
+<div class="md:col-span-6 relative rounded-xl overflow-hidden h-64 bg-surface-container">
+<img class="w-full h-full object-cover" data-alt="Ergonomic open desk seating in a vibrant coworking office, individual power sockets, ambient desktop task lamps, leafy desk separators, city view through glass facade, quiet working atmosphere." src="https://lh3.googleusercontent.com/aida-public/AB6AXuDsVn-iH62R7GS1fgEcq-4P68Q9Iwz4zDAAsmXdQ3T33kUHift65JKbz-GRMmVgrUH6N8ip4YXBZIMequkzBjOgu2I8lbECOnR0r8pkmHVCLJymxxbg3_YchMcQxmpwf8AGaHpICH6zN8ahHErjsXHuzYYF8rvIL4sSMkQp2QKOjSXcrrxhLifPFwbVx3N2VmBZbrP7xbu6-i-qTZTrr7vtmbBxOIk_xiOQvSdcqeRjBu0NdHatb6z_"/>
+<div class="absolute top-3 left-3 px-space-sm py-1 rounded-md bg-surface-container-lowest/90 font-label-sm text-label-sm text-on-surface font-semibold shadow-sm">
+                  Günlük Pass İle Sınırsız
+                </div>
+</div>
+<div class="md:col-span-6 flex flex-col gap-space-sm">
+<div class="flex items-center gap-2">
+<span class="px-2.5 py-0.5 rounded-full bg-secondary-fixed text-on-secondary-fixed font-label-sm text-label-sm font-semibold">Abonelik Kapsamında</span>
+<span class="font-body-sm text-body-sm text-on-surface-variant">Rezervasyonsuz Anında Giriş</span>
+</div>
+<h3 class="font-headline-sm text-headline-sm text-on-surface">Serbest Masa (Hot Desk) Alanı</h3>
+<p class="font-body-md text-body-md text-on-surface-variant">
+                  Günün her saatinde istediğin masayı seç, prizine takıl ve hemen üretmeye başla. Tüm masalarda çift Type-C ve 220V priz ünitesi mevcuttur.
+                </p>
+<ul class="space-y-1.5 font-body-sm text-body-sm text-on-surface-variant pt-1">
+<li class="flex items-center gap-2">
+<span class="material-symbols-outlined text-secondary-container text-[18px]">check_circle</span>
+                    Ergonomik çalışma sandalyesi ve geniş masa yüzeyi
+                  </li>
+<li class="flex items-center gap-2">
+<span class="material-symbols-outlined text-secondary-container text-[18px]">check_circle</span>
+                    Kilitli emanet dolapları (girişte ücretsiz şifreleme)
+                  </li>
+<li class="flex items-center gap-2">
+<span class="material-symbols-outlined text-secondary-container text-[18px]">check_circle</span>
+                    Ortak yazıcı &amp; fotokopi (15 sayfa / gün dahil)
+                  </li>
+</ul>
+</div>
+</div>
+</div>
+<!-- Tab Pane 2: Meeting Rooms -->
+<div class="space-pane hidden mt-space-lg" id="space-pane-meeting">
+<div class="grid grid-cols-1 md:grid-cols-12 gap-space-lg items-center">
+<div class="md:col-span-6 relative rounded-xl overflow-hidden h-64 bg-surface-container">
+<img class="w-full h-full object-cover" data-alt="Conference meeting room with large 75-inch screen on wall showing video conference dashboard, sleek oval wood table, ten plush ergonomic chairs, glass acoustic sliding door, professional atmosphere." src="https://lh3.googleusercontent.com/aida-public/AB6AXuCMd3gykVCDsRyb0Co8mENkWAEjA01raTH1xJGpprQTNH0vecMxWJN7nT81sUBZFN-1pHnRJCSRdcEntwugC-Rb37d5japXeNfLZrEOqaVPgy7NIn_u9zf__7HuySh_rFTAsm3xobA2C_re4mkMlj8vykvO93Y5Mon0yAKwwN6wNsliN2t8XIl-D_vlvyx0qROh_bcCerJCbkQmDm-sukYkxhx3PqrEFJG-nPB-Om4WcGKNMwiB1P6J"/>
+<div class="absolute top-3 left-3 px-space-sm py-1 rounded-md bg-secondary-container text-on-secondary font-label-sm text-label-sm font-semibold shadow-sm">
+                  Saatlik Kiralama Mümkün
+                </div>
+</div>
+<div class="md:col-span-6 flex flex-col gap-space-sm">
+<div class="flex items-center gap-2">
+<span class="px-2.5 py-0.5 rounded-full bg-surface-container-high text-on-surface font-label-sm text-label-sm font-semibold">6 Farklı Kapasite</span>
+<span class="font-body-sm text-body-sm text-on-surface-variant">Zoom Rooms • 4K Web Kameralı</span>
+</div>
+<h3 class="font-headline-sm text-headline-sm text-on-surface">Toplantı &amp; Sunum Odaları</h3>
+<p class="font-body-md text-body-md text-on-surface-variant">
+                  Müşteri sunumları, yönetim kurulu görüşmeleri ve beyin fırtınası seansları için tam donanımlı, akustik yalıtımlı profesyonel alanlar.
+                </p>
+<div class="flex items-center gap-space-sm pt-2">
+<span class="font-headline-sm text-headline-sm text-on-surface font-bold">₺850 <span class="font-body-sm text-body-sm text-on-surface-variant font-normal">/ saatten başlayan</span></span>
+<button class="px-space-md py-2 rounded-lg bg-surface-container-high hover:bg-surface-container-highest text-on-surface font-label-md text-label-md transition-colors ml-auto" onclick="switchToReserveWidget()">
+                    Saati Seç • Rezerve Et
+                  </button>
+</div>
+</div>
+</div>
+</div>
+<!-- Tab Pane 3: Private Office -->
+<div class="space-pane hidden mt-space-lg" id="space-pane-private">
+<div class="grid grid-cols-1 md:grid-cols-12 gap-space-lg items-center">
+<div class="md:col-span-6 relative rounded-xl overflow-hidden h-64 bg-surface-container">
+<img class="w-full h-full object-cover" data-alt="Private boutique serviced office suite for team of 4 people, modern glass partitioning with corporate frosting, dual monitor setups, premium storage credenza, stylish city view, executive environment." src="https://lh3.googleusercontent.com/aida-public/AB6AXuDB5DqJDp_Qth-lsy-Fl2bQMgoHDqGgzUThGjJoERP6fiw6J06UFS1JEhrc6DbHexsxliW-_Sky6wPI_HlqMt-tJRmpJLMwyLH29MJj-uJBWdnKwE6_3uORRPjXdtaNQXLjga7zRDejsyhM8EvpbRXoI1t3yp2XbokbuxV4U41IHpJPIw6hyfGJMrPblAsFIm9acZ6ZCx2Kkq0_MRKawLfKPR98wiWxy_cGmFAfSFg6M8mVpMHdY-HU"/>
+<div class="absolute top-3 left-3 px-space-sm py-1 rounded-md bg-primary text-on-primary font-label-sm text-label-sm font-semibold shadow-sm">
+                  Aylık / Yıllık Kontrat
+                </div>
+</div>
+<div class="md:col-span-6 flex flex-col gap-space-sm">
+<div class="flex items-center gap-2">
+<span class="px-2.5 py-0.5 rounded-full bg-surface-container-high text-on-surface font-label-sm text-label-sm font-semibold">2 - 20 Kişilik Ekipler</span>
+<span class="font-body-sm text-body-sm text-on-surface-variant">Yasal Adres Tescili Dahil</span>
+</div>
+<h3 class="font-headline-sm text-headline-sm text-on-surface">Kilitli Hazır Ofis &amp; Sanal Ofis</h3>
+<p class="font-body-md text-body-md text-on-surface-variant">
+                  Şirketinizin prestijli Levent 199 iş adresini yasal olarak kullanmasını sağlayın; kargolarınız karşılansın ve ekibinize 7/24 kapalı ofis erişimi sunulsun.
+                </p>
+<div class="flex items-center gap-space-sm pt-2">
+<button class="px-space-lg py-2.5 rounded-lg bg-primary text-on-primary font-label-md text-label-md hover:bg-primary/90 transition-all">
+                    Kurumsal Teklif İste
+                  </button>
+<span class="font-body-sm text-body-sm text-on-surface-variant">1 saat içinde yanıt</span>
+</div>
+</div>
+</div>
+</div>
+</div>
+<!-- Interactive Location & Commute Map Section -->
+<div class="bg-surface-container-lowest rounded-2xl p-space-lg shadow-sm">
+<div class="flex flex-col sm:flex-row sm:items-center justify-between gap-space-sm mb-space-md">
+<div>
+<h2 class="font-headline-md text-headline-md text-on-surface">Konum &amp; Ulaşım Kolaylığı</h2>
+<p class="font-body-sm text-body-sm text-on-surface-variant mt-1">İstanbul'un finans kalbinde, tüm toplu taşımaların kesiştiği merkezde.</p>
+</div>
+<a class="inline-flex items-center gap-1.5 px-space-md py-1.5 rounded-lg bg-surface-container-low hover:bg-surface-container font-label-md text-label-md text-on-surface transition-colors self-start sm:self-auto" href="https://maps.google.com" target="_blank">
+<span class="material-symbols-outlined text-[18px]">open_in_new</span>
+              Haritada Aç
+            </a>
+</div>
+<!-- Google Static / Interactive Map Container -->
+<div class="w-full h-72 rounded-xl overflow-hidden relative shadow-inner bg-surface-container" data-location="Levent 199 Istanbul Turkey" style="">
+<div class="absolute inset-0 bg-cover bg-center" data-alt="High quality aerial cartography map view centered on Levent 199 Istanbul Turkey showing Büyükdere Avenue and subway station icons in a clean modern interface map style." style="background-image: url('https://lh3.googleusercontent.com/aida-public/AB6AXuCQ4tSBbrUTJs90ScO_ODV2LkgZ7e1AfldyCytZWZKstVb1DA48d7jFM6BMF8B7rYs5X1JgBb0dXd_0HaiWgN7KG0yJ5S8HlhSxRfHoYaxTyOSZnJ4BXNBZcS8G52lMfaYlEegb9hIxeMDTlZQ_JxJ9KZX5JUINO_1WP3n20hRRoYWa-9wRSdZFCI4wLJv2ryuYGHZVczDpVJieP-1LLG39yv1EfbnQLz_fwLz2iR1ZUSodT57n_DWf')"></div>
+<!-- Custom Pin Marker Simulation -->
+<div class="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 flex flex-col items-center pointer-events-none drop-shadow-xl">
+<div class="px-space-md py-1.5 rounded-xl bg-primary text-on-primary font-label-md text-label-md flex items-center gap-1.5 whitespace-nowrap shadow-lg">
+<span class="w-2.5 h-2.5 rounded-full bg-secondary-container animate-ping"></span>
+                Workinton Levent 199
+              </div>
+<div class="w-3 h-3 bg-primary rotate-45 -mt-1.5"></div>
+</div>
+</div>
+<!-- Walking & Transit Distance Meters -->
+<div class="grid grid-cols-1 sm:grid-cols-3 gap-space-md mt-space-md">
+<div class="flex items-center gap-space-sm p-space-md rounded-xl bg-surface-container-low">
+<span class="material-symbols-outlined text-[24px] text-secondary-container">directions_walk</span>
+<div>
+<div class="font-label-lg text-label-lg text-on-surface font-bold">M2 Levent Metrosu</div>
+<div class="font-body-sm text-body-sm text-on-surface-variant">2 dakika yürüyüş (Direkt tünel)</div>
+</div>
+</div>
+<div class="flex items-center gap-space-sm p-space-md rounded-xl bg-surface-container-low">
+<span class="material-symbols-outlined text-[24px] text-secondary-container">shopping_bag</span>
+<div>
+<div class="font-label-lg text-label-lg text-on-surface font-bold">Kanyon &amp; Özdilek AVM</div>
+<div class="font-body-sm text-body-sm text-on-surface-variant">4 dakika (Yeme-içme alanı)</div>
+</div>
+</div>
+<div class="flex items-center gap-space-sm p-space-md rounded-xl bg-surface-container-low">
+<span class="material-symbols-outlined text-[24px] text-secondary-container">local_parking</span>
+<div>
+<div class="font-label-lg text-label-lg text-on-surface font-bold">Kapalı Otopark &amp; Vale</div>
+<div class="font-body-sm text-body-sm text-on-surface-variant">Bina altı • Üyeye özel indirim</div>
+</div>
+</div>
+</div>
+</div>
+<!-- Reviews Experience (Dual-Source Google + Listco Member Reviews) -->
+<div class="bg-surface-container-lowest rounded-2xl p-space-lg shadow-sm" id="reviewsSection">
+<div class="flex flex-col md:flex-row md:items-center justify-between gap-space-md pb-space-lg border-b border-surface-container">
+<div>
+<div class="flex items-center gap-space-sm">
+<span class="font-display-lg text-display-lg text-on-surface font-black">4.8</span>
+<div>
+<div class="flex items-center text-secondary-container">
+<span class="material-symbols-outlined text-[20px]" style="font-variation-settings: 'FILL' 1;">star</span>
+<span class="material-symbols-outlined text-[20px]" style="font-variation-settings: 'FILL' 1;">star</span>
+<span class="material-symbols-outlined text-[20px]" style="font-variation-settings: 'FILL' 1;">star</span>
+<span class="material-symbols-outlined text-[20px]" style="font-variation-settings: 'FILL' 1;">star</span>
+<span class="material-symbols-outlined text-[20px]" style="font-variation-settings: 'FILL' 1;">star_half</span>
+</div>
+<div class="font-label-sm text-label-sm text-on-surface-variant">215 Gerçek Ziyaretçi Değerlendirmesi</div>
+</div>
+</div>
+</div>
+<!-- Sub-Rating Category Progress Bars -->
+<div class="grid grid-cols-2 gap-x-space-lg gap-y-space-xs flex-1 max-w-md">
+<div>
+<div class="flex justify-between font-label-sm text-label-sm mb-1">
+<span class="text-on-surface-variant">Atmosfer &amp; Ergonomi</span>
+<span class="font-bold text-on-surface">4.9</span>
+</div>
+<div class="w-full h-1.5 rounded-full bg-surface-container overflow-hidden">
+<div class="bg-secondary-container h-full rounded-full" style="width: 98%;"></div>
+</div>
+</div>
+<div>
+<div class="flex justify-between font-label-sm text-label-sm mb-1">
+<span class="text-on-surface-variant">İnternet Hızı &amp; Stabilite</span>
+<span class="font-bold text-on-surface">4.9</span>
+</div>
+<div class="w-full h-1.5 rounded-full bg-surface-container overflow-hidden">
+<div class="bg-secondary-container h-full rounded-full" style="width: 98%;"></div>
+</div>
+</div>
+<div>
+<div class="flex justify-between font-label-sm text-label-sm mb-1">
+<span class="text-on-surface-variant">Kahve &amp; İkramlar</span>
+<span class="font-bold text-on-surface">4.8</span>
+</div>
+<div class="w-full h-1.5 rounded-full bg-surface-container overflow-hidden">
+<div class="bg-secondary-container h-full rounded-full" style="width: 96%;"></div>
+</div>
+</div>
+<div>
+<div class="flex justify-between font-label-sm text-label-sm mb-1">
+<span class="text-on-surface-variant">Konum &amp; Ulaşım</span>
+<span class="font-bold text-on-surface">5.0</span>
+</div>
+<div class="w-full h-1.5 rounded-full bg-secondary-container"></div>
+</div>
+</div>
+</div>
+<!-- Dual-Source Review Filter Tabs -->
+<div class="flex items-center gap-space-xs pt-space-lg pb-space-md">
+<button class="review-filter-btn px-space-md py-1.5 rounded-full font-label-md text-label-md bg-on-surface text-surface font-semibold shadow-sm transition-all" id="rev-btn-all" onclick="filterReviews('all')">
+              Tümü (215)
+            </button>
+<button class="review-filter-btn px-space-md py-1.5 rounded-full font-label-md text-label-md bg-surface-container text-on-surface-variant hover:text-on-surface transition-all flex items-center gap-1.5" id="rev-btn-listco" onclick="filterReviews('listco')">
+<span class="w-2 h-2 rounded-full bg-secondary-container"></span>
+              Listco Doğrulanmış Üyeler (142)
+            </button>
+<button class="review-filter-btn px-space-md py-1.5 rounded-full font-label-md text-label-md bg-surface-container text-on-surface-variant hover:text-on-surface transition-all flex items-center gap-1.5" id="rev-btn-google" onclick="filterReviews('google')">
+<svg class="w-3.5 h-3.5" viewbox="0 0 24 24">
+<path d="M23.745 12.27c0-.7-.06-1.4-.19-2.07H12v4.51h6.6c-.29 1.52-1.14 2.82-2.4 3.68v3.05h3.88c2.27-2.09 3.66-5.17 3.66-9.17z" fill="#4285F4"></path>
+<path d="M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.88-3.05c-1.08.72-2.45 1.16-4.05 1.16-3.12 0-5.77-2.1-6.72-4.93H1.25v3.15C3.26 21.36 7.34 24 12 24z" fill="#34A853"></path>
+<path d="M5.28 14.27c-.25-.72-.38-1.49-.38-2.27s.13-1.55.38-2.27V6.58H1.25C.45 8.18 0 9.99 0 12s.45 3.82 1.25 5.42l4.03-3.15z" fill="#FBBC05"></path>
+<path d="M12 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C17.95 1.19 15.24 0 12 0 7.34 0 3.26 2.64 1.25 6.58l4.03 3.15c.95-2.83 3.6-4.98 6.72-4.98z" fill="#EA4335"></path>
+</svg>
+              Google Haritalar (73)
+            </button>
+</div>
+<!-- Review Cards List -->
+<div class="space-y-space-lg pt-space-xs" id="reviewsList">
+<!-- Review 1 (Listco Verified) -->
+<div class="review-item listco bg-surface-container-low/70 rounded-xl p-space-lg flex flex-col gap-space-sm">
+<div class="flex items-center justify-between">
+<div class="flex items-center gap-space-md">
+<img class="w-10 h-10 rounded-full object-cover" data-alt="Portrait of Selin Kurtuluş, professional female UX designer with short hair and friendly confident expression, softly blurred office background." src="https://lh3.googleusercontent.com/aida-public/AB6AXuDs2IRUFp3zzZRKvslLcWSGmIx7hrO55vshoUt7ZwK-ttglMf0z-jWmQIfno-2pjEfKoijC_32eYyzNYAv9Wk6JCIddIPIebbyOuBXOObAajEMNmc6uIxjsmymSzihrjEzxouvU1_b579veAPU-fWzG7qoJgr6TI_iwAhdTRw1LK3JFdi1_34Jd0BD6Bx0VM7vZkNmMQEe0iDEhaLf2g1koHRmEVNpVWbKtUHrU9AVbGR3CXszOBjoQ"/>
+<div>
+<div class="flex items-center gap-2">
+<span class="font-label-lg text-label-lg font-bold text-on-surface">Selin Kurtuluş</span>
+<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-secondary-fixed text-on-secondary-fixed font-label-sm text-label-sm font-semibold">
+<span class="material-symbols-outlined text-[14px]">verified</span> Doğrulanmış Listco Üyesi
+                      </span>
+</div>
+<div class="font-body-sm text-body-sm text-on-surface-variant">Senior Product Designer • 8 Kez Ziyaret Etti</div>
+</div>
+</div>
+<span class="font-body-sm text-body-sm text-on-surface-variant">3 gün önce</span>
+</div>
+<div class="flex items-center text-secondary-container">
+<span class="material-symbols-outlined text-[18px]" style="font-variation-settings: 'FILL' 1;">star</span>
+<span class="material-symbols-outlined text-[18px]" style="font-variation-settings: 'FILL' 1;">star</span>
+<span class="material-symbols-outlined text-[18px]" style="font-variation-settings: 'FILL' 1;">star</span>
+<span class="material-symbols-outlined text-[18px]" style="font-variation-settings: 'FILL' 1;">star</span>
+<span class="material-symbols-outlined text-[18px]" style="font-variation-settings: 'FILL' 1;">star</span>
+</div>
+<p class="font-body-md text-body-md text-on-surface leading-relaxed">
+                "Sabah 09:00'da uygulamadaki QR kodu turnikeye okutup doğrudan içeri geçtim; resepsiyonda hiçbir evrak veya bekleme olmaması inanılmaz pratik. Masalardaki elektrik ve internet stabilitesi mükemmel, Figma ve kesintisiz 4K Loom video yüklemelerinde tek bir takılma dahi yaşamadım. Baristaların yaptığı cortado kesinlikle övgüyü hak ediyor."
+              </p>
+</div>
+<!-- Review 2 (Google Review) -->
+<div class="review-item google bg-surface-container-low/70 rounded-xl p-space-lg flex flex-col gap-space-sm">
+<div class="flex items-center justify-between">
+<div class="flex items-center gap-space-md">
+<div class="w-10 h-10 rounded-full bg-surface-container-high flex items-center justify-center font-bold text-on-surface">
+                    BA
+                  </div>
+<div>
+<div class="flex items-center gap-2">
+<span class="font-label-lg text-label-lg font-bold text-on-surface">Burak Aksoy</span>
+<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-surface-container text-on-surface-variant font-label-sm text-label-sm">
+                        Google Yorumcusu • Yerel Rehber
+                      </span>
+</div>
+<div class="font-body-sm text-body-sm text-on-surface-variant">14 İnceleme</div>
+</div>
+</div>
+<span class="font-body-sm text-body-sm text-on-surface-variant">Geçen hafta</span>
+</div>
+<div class="flex items-center text-secondary-container">
+<span class="material-symbols-outlined text-[18px]" style="font-variation-settings: 'FILL' 1;">star</span>
+<span class="material-symbols-outlined text-[18px]" style="font-variation-settings: 'FILL' 1;">star</span>
+<span class="material-symbols-outlined text-[18px]" style="font-variation-settings: 'FILL' 1;">star</span>
+<span class="material-symbols-outlined text-[18px]" style="font-variation-settings: 'FILL' 1;">star</span>
+<span class="material-symbols-outlined text-[18px]" style="font-variation-settings: 'FILL' 1;">star</span>
+</div>
+<p class="font-body-md text-body-md text-on-surface leading-relaxed">
+                "Toplantı odasını 6 kişilik ekibimiz için kiraladık. Akustik yalıtım üst düzey, dışarıdaki açık ofis gürültüsü kesinlikle içeri girmiyor. Zoom Room donanımı sayesinde yurt dışı sunumumuzu sıfır sorunla tamamladık. Levent metrosuna direkt kapalı bağlantı olması kış aylarında harika bir avantaj."
+              </p>
+</div>
+<!-- Review 3 (Listco Verified) -->
+<div class="review-item listco bg-surface-container-low/70 rounded-xl p-space-lg flex flex-col gap-space-sm">
+<div class="flex items-center justify-between">
+<div class="flex items-center gap-space-md">
+<img class="w-10 h-10 rounded-full object-cover" data-alt="Portrait of Murat Tan, middle-aged fintech product lead wearing round tortoiseshell glasses and relaxed navy polo shirt, bright daylight studio shot." src="https://lh3.googleusercontent.com/aida-public/AB6AXuC1Hffh3DMDt-ejkKVWqANjO6S6UXdyij9LCSbkH16zMlivo6XYkddBHEiq7LcTmaOQd5V-ekCYOiQ2JMLT3o4eWbYFvkMmADbB2EswqI7KaTDhQn6Ud7RIvE9eOH2ShcdQrmk_3ea6_GGTwDNACw9LjowBi37G7oupL9E5gCm-qy3CHALoplIb7QiO0jIlrTaDxuSK1bFnA9ppVmFz4DovhQMbqfGw16wZ-j7IfP5O17VWTbRMnIQ7"/>
+<div>
+<div class="flex items-center gap-2">
+<span class="font-label-lg text-label-lg font-bold text-on-surface">Murat Tan</span>
+<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-secondary-fixed text-on-secondary-fixed font-label-sm text-label-sm font-semibold">
+<span class="material-symbols-outlined text-[14px]">verified</span> Doğrulanmış Listco Üyesi
+                      </span>
+</div>
+<div class="font-body-sm text-body-sm text-on-surface-variant">Fintech Lead • Şirket Kartı Kullanıcısı</div>
+</div>
+</div>
+<span class="font-body-sm text-body-sm text-on-surface-variant">2 hafta önce</span>
+</div>
+<div class="flex items-center text-secondary-container">
+<span class="material-symbols-outlined text-[18px]" style="font-variation-settings: 'FILL' 1;">star</span>
+<span class="material-symbols-outlined text-[18px]" style="font-variation-settings: 'FILL' 1;">star</span>
+<span class="material-symbols-outlined text-[18px]" style="font-variation-settings: 'FILL' 1;">star</span>
+<span class="material-symbols-outlined text-[18px]" style="font-variation-settings: 'FILL' 1;">star</span>
+<span class="material-symbols-outlined text-[18px]" style="font-variation-settings: 'FILL' 1;">star</span>
+</div>
+<p class="font-body-md text-body-md text-on-surface leading-relaxed">
+                "Şirketimizin sağladığı Listco üyeliği ile haftada iki gün buradayım. Sandalyelerin ergonomisi sırt ağrıtmayan cinsten. Sessiz telefon kabinleri müşterilerle gizli kontrat görüşmeleri yaparken inanılmaz kurtarıcı oluyor. Kesinlikle Levent hattındaki en konforlu nokta."
+              </p>
+</div>
+</div>
+</div>
+</div>
+<!-- RIGHT COLUMN: Sticky Self-Service Action Widget (35% ~ 4 cols) -->
+<aside class="lg:col-span-4 sticky top-24 self-start flex flex-col gap-space-md">
+<!-- Action Card Container -->
+<div class="bg-surface-container-lowest rounded-2xl p-space-lg shadow-xl">
+<!-- Mode Switcher Tabs -->
+<div class="grid grid-cols-2 p-1 bg-surface-container rounded-xl gap-1 mb-space-lg">
+<button class="py-2.5 px-space-sm rounded-lg font-label-md text-label-md font-bold bg-surface-container-lowest text-on-surface shadow-sm transition-all text-center" id="widget-tab-pass" onclick="switchWidgetMode('pass')">
+              ⚡ Giriş Kartınla Kullan
+            </button>
+<button class="py-2.5 px-space-sm rounded-lg font-label-md text-label-md text-on-surface-variant hover:text-on-surface transition-all text-center" id="widget-tab-reserve" onclick="switchWidgetMode('reserve')">
+              🏢 Toplantı Kirala
+            </button>
+</div>
+<!-- MODE A: Self-Service Pass Check-In (Default) -->
+<div class="block space-y-space-md" id="widget-mode-pass">
+<!-- Pass Inclusion Banner -->
+<div class="p-space-md rounded-xl bg-surface-container-low flex flex-col gap-1">
+<div class="flex items-center gap-1.5 text-secondary font-bold font-label-md text-label-md">
+<span class="material-symbols-outlined text-[18px]">verified</span>
+                Paketine Ek Ücret Yok
+              </div>
+<p class="font-body-sm text-body-sm text-on-surface-variant">
+                Listco Standart veya Premium aboneliğinizle bu mekana anında, sınırsız günlük kullanım hakkınızla giriş yapabilirsiniz.
+              </p>
+</div>
+<!-- Date Selector Field -->
+<div class="flex flex-col gap-1">
+<label class="font-label-sm text-label-sm font-bold text-on-surface uppercase tracking-wider">Ziyaret Tarihi</label>
+<div class="flex items-center justify-between p-space-md bg-surface-container rounded-xl">
+<div class="flex items-center gap-space-sm">
+<span class="material-symbols-outlined text-secondary-container text-[20px]">calendar_today</span>
+<span class="font-label-lg text-label-lg text-on-surface font-semibold">Bugün (15 Mayıs 2025)</span>
+</div>
+<span class="font-label-sm text-label-sm text-secondary-container font-bold">Açık</span>
+</div>
+</div>
+<!-- Daily Quota Status Indicator -->
+<div class="p-space-md rounded-xl bg-surface-container-low flex items-center justify-between">
+<div class="flex items-center gap-2">
+<span class="w-3 h-3 rounded-full bg-secondary-container animate-pulse"></span>
+<div>
+<div class="font-label-md text-label-md font-bold text-on-surface">Kalan Günlük Giriş Hakkın</div>
+<div class="font-body-sm text-body-sm text-on-surface-variant">1 / 1 Kullanıma Hazır</div>
+</div>
+</div>
+<span class="px-2.5 py-1 rounded-full bg-surface-container text-on-surface font-label-sm text-label-sm font-semibold">Aktif</span>
+</div>
+<!-- Primary Vibrant Orange CTA Button -->
+<button class="w-full py-4 px-space-lg rounded-xl bg-secondary-container hover:bg-secondary text-on-secondary font-headline-sm text-headline-sm font-bold shadow-lg hover:shadow-xl transition-all flex items-center justify-center gap-space-sm group" id="generateQrBtn" onclick="handleGenerateQr()">
+<span class="material-symbols-outlined text-[24px] group-hover:rotate-12 transition-transform">qr_code_2</span>
+<span>Giriş QR Kodumu Oluştur</span>
+</button>
+<!-- Instant QR Confirmation Area (Hidden by default, shown on click) -->
+<div class="hidden p-space-md rounded-xl bg-surface-container flex flex-col items-center text-center gap-2 animate-fadeIn" id="qrModalResult">
+<div class="w-36 h-36 bg-surface-container-lowest p-2 rounded-xl shadow-md flex items-center justify-center">
+<!-- Inline SVG simulated high-res QR code -->
+<svg class="w-full h-full text-on-surface" fill="currentColor" viewbox="0 0 100 100">
+<path d="M0 0h30v30H0V0zm6 6v18h18V6H6zm4 4h10v10H10V10zM70 0h30v30H70V0zm6 6v18h18V6H76zm4 4h10v10H80V10zM0 70h30v30H0V70zm6 6v18h18V76H6zm4 4h10v10H10V80zm35-80h10v10H45V0zm10 15h10v15H55V15zm-20 0h15v10H35V15zm0 25h10v10H35V40zm20 10h10v10H55V50zm15-10h10v10H70V40zm20 10h10v15H90V50zm-50 20h10v10H40V70zm15 10h10v10H55V80zm20-10h15v10H75V70zm10 20h15v10H85V90zm-40 0h10v10H45V90z"></path>
+</svg>
+</div>
+<div class="font-label-md text-label-md font-bold text-on-surface">Geçiş Kodu: <span class="tracking-widest text-secondary-container">LST-9182-WK</span></div>
+<p class="font-body-sm text-body-sm text-on-surface-variant">Turnike okuyucusuna veya resepsiyona gösterip hemen geçebilirsiniz.</p>
+</div>
+<!-- Zero Friction Micro-copy -->
+<p class="font-body-sm text-body-sm text-on-surface-variant text-center leading-tight">
+              ⚡ <strong>0 saniyede onay.</strong> Resepsiyon veya turnikeye telefonunuzdaki QR kodu gösterip hemen çalışma masanıza geçebilirsiniz.
+            </p>
+</div>
+<!-- MODE B: Meeting Room & Paid Reservation (Interactive Hourly Booking) -->
+<div class="hidden space-y-space-md" id="widget-mode-reserve">
+<div>
+<label class="font-label-sm text-label-sm font-bold text-on-surface uppercase tracking-wider">Oda Tipi</label>
+<select class="w-full mt-1 p-space-md rounded-xl bg-surface-container font-label-md text-label-md text-on-surface focus:outline-none" id="roomSelector" onchange="calculateReservationPrice()">
+<option value="850">Bosphorus Suite (6 Kişilik • 4K Zoom) — ₺850/saat</option>
+<option value="1250">Skyline Boardroom (12 Kişilik • Konferans) — ₺1.250/saat</option>
+<option value="550">Focus Pod (4 Kişilik • Beyin Fırtınası) — ₺550/saat</option>
+</select>
+</div>
+<div class="grid grid-cols-2 gap-space-sm">
+<div>
+<label class="font-label-sm text-label-sm font-bold text-on-surface uppercase tracking-wider">Tarih</label>
+<input class="w-full mt-1 p-space-sm rounded-xl bg-surface-container font-label-md text-label-md text-on-surface focus:outline-none" type="date" value="2025-05-15"/>
+</div>
+<div>
+<label class="font-label-sm text-label-sm font-bold text-on-surface uppercase tracking-wider">Süre</label>
+<select class="w-full mt-1 p-space-sm rounded-xl bg-surface-container font-label-md text-label-md text-on-surface focus:outline-none" id="durationSelector" onchange="calculateReservationPrice()">
+<option value="1">1 Saat</option>
+<option selected="" value="2">2 Saat</option>
+<option value="4">4 Saat (Yarım Gün)</option>
+<option value="8">8 Saat (Tam Gün)</option>
+</select>
+</div>
+</div>
+<!-- Calculated Price Summary -->
+<div class="p-space-md rounded-xl bg-surface-container-low flex items-center justify-between">
+<div>
+<div class="font-label-sm text-label-sm text-on-surface-variant">Toplam Ücret (KDV Dahil)</div>
+<div class="font-headline-md text-headline-md text-on-surface font-extrabold" id="calcTotalPrice">₺1.700</div>
+</div>
+<span class="font-label-sm text-label-sm text-secondary font-bold">Listco Üyesine %10 Ekstra İndirim</span>
+</div>
+<!-- Instant Checkout CTA -->
+<button class="w-full py-3.5 px-space-lg rounded-xl bg-primary hover:bg-primary/90 text-on-primary font-headline-sm text-headline-sm font-bold shadow-md transition-all flex items-center justify-center gap-space-sm">
+<span class="material-symbols-outlined text-[20px]">credit_card</span>
+<span>Anında Öde &amp; Rezerve Et</span>
+</button>
+<p class="font-body-sm text-body-sm text-on-surface-variant text-center">Çağrı merkezi aramadan anında faturalı onay.</p>
+</div>
+<!-- Divider -->
+<div class="pt-space-md"></div>
+<!-- Trust Guarantee Box -->
+<div class="p-space-md rounded-xl bg-surface-container-low flex items-start gap-space-sm">
+<span class="material-symbols-outlined text-[24px] text-secondary flex-shrink-0">verified</span>
+<div class="font-body-sm text-body-sm text-on-surface-variant leading-relaxed">
+<strong class="text-on-surface font-bold block mb-0.5">Listco Kesintisiz Çalışma Garantisi</strong>
+              Wi-Fi kesintisi veya müsait yer bulamama durumunda koşulsuz iade ve aynı gün en yakın partner mekanda ücretsiz geçiş hakkı hesabınıza tanımlanır.
+            </div>
+</div>
+</div>
+<!-- Venue Assistance Pill -->
+<div class="bg-surface-container-lowest rounded-xl p-space-md shadow-sm flex items-center justify-between text-on-surface">
+<div class="flex items-center gap-space-sm">
+<span class="material-symbols-outlined text-[20px] text-secondary-container">support_agent</span>
+<div class="font-label-sm text-label-sm">
+<span class="font-bold block">Resepsiyon &amp; Destek Hattı</span>
+<span class="text-on-surface-variant">08:30 – 21:00 Arası Aktif</span>
+</div>
+</div>
+<a class="px-space-md py-1 rounded-lg bg-surface-container font-label-md text-label-md hover:bg-surface-container-high transition-colors" href="tel:+902120000000">
+            Ara
+          </a>
+</div>
+</aside>
+</div>
+</section>
+</div>
+<script>
+  // Interactive Workspace Sub-Unit Tabs
+  function switchSpaceTab(tabName) {
+    document.querySelectorAll('.space-pane').forEach(el => el.classList.add('hidden'));
+    document.querySelectorAll('.space-tab-btn').forEach(btn => {
+      btn.classList.remove('bg-surface-container-high', 'text-on-surface', 'font-bold', 'shadow-sm');
+      btn.classList.add('text-on-surface-variant');
+    });
+
+    const activePane = document.getElementById('space-pane-' + tabName);
+    const activeBtn = document.getElementById('tab-btn-' + tabName);
+
+    if (activePane) activePane.classList.remove('hidden');
+    if (activeBtn) {
+      activeBtn.classList.remove('text-on-surface-variant');
+      activeBtn.classList.add('bg-surface-container-high', 'text-on-surface', 'font-bold', 'shadow-sm');
+    }
+  }
+
+  // Right Widget Mode Switcher (Self-Service Pass vs Meeting Booking)
+  function switchWidgetMode(mode) {
+    const passPane = document.getElementById('widget-mode-pass');
+    const resPane = document.getElementById('widget-mode-reserve');
+    const tabPass = document.getElementById('widget-tab-pass');
+    const tabRes = document.getElementById('widget-tab-reserve');
+
+    if (mode === 'pass') {
+      passPane.classList.remove('hidden');
+      resPane.classList.add('hidden');
+      tabPass.classList.add('bg-surface-container-lowest', 'text-on-surface', 'shadow-sm', 'font-bold');
+      tabPass.classList.remove('text-on-surface-variant');
+      tabRes.classList.remove('bg-surface-container-lowest', 'text-on-surface', 'shadow-sm', 'font-bold');
+      tabRes.classList.add('text-on-surface-variant');
+    } else {
+      passPane.classList.add('hidden');
+      resPane.classList.remove('hidden');
+      tabRes.classList.add('bg-surface-container-lowest', 'text-on-surface', 'shadow-sm', 'font-bold');
+      tabRes.classList.remove('text-on-surface-variant');
+      tabPass.classList.remove('bg-surface-container-lowest', 'text-on-surface', 'shadow-sm', 'font-bold');
+      tabPass.classList.add('text-on-surface-variant');
+    }
+  }
+
+  // Quick switch from sub-unit button to reservation widget
+  function switchToReserveWidget() {
+    switchWidgetMode('reserve');
+    window.scrollTo({ top: 180, behavior: 'smooth' });
+  }
+
+  // Generate QR Trigger Interaction
+  function handleGenerateQr() {
+    const qrResult = document.getElementById('qrModalResult');
+    const btn = document.getElementById('generateQrBtn');
+    if (qrResult.classList.contains('hidden')) {
+      qrResult.classList.remove('hidden');
+      btn.innerHTML = '<span class="material-symbols-outlined text-[22px]">check_circle</span> <span>QR Kod Girişe Hazır</span>';
+      btn.classList.remove('bg-secondary-container');
+      btn.classList.add('bg-primary');
+    } else {
+      qrResult.classList.add('hidden');
+      btn.innerHTML = '<span class="material-symbols-outlined text-[24px]">qr_code_2</span> <span>Giriş QR Kodumu Oluştur</span>';
+      btn.classList.remove('bg-primary');
+      btn.classList.add('bg-secondary-container');
+    }
+  }
+
+  // Meeting Room Price Calculator
+  function calculateReservationPrice() {
+    const roomRate = parseInt(document.getElementById('roomSelector').value || '850');
+    const duration = parseInt(document.getElementById('durationSelector').value || '1');
+    const total = roomRate * duration;
+    document.getElementById('calcTotalPrice').innerText = '₺' + total.toLocaleString('tr-TR');
+  }
+
+  // Review List Filter (All, Listco, Google)
+  function filterReviews(type) {
+    const items = document.querySelectorAll('.review-item');
+    const buttons = document.querySelectorAll('.review-filter-btn');
+
+    buttons.forEach(btn => {
+      btn.classList.remove('bg-on-surface', 'text-surface', 'font-semibold');
+      btn.classList.add('bg-surface-container', 'text-on-surface-variant');
+    });
+
+    const activeBtn = document.getElementById('rev-btn-' + type);
+    if (activeBtn) {
+      activeBtn.classList.remove('bg-surface-container', 'text-on-surface-variant');
+      activeBtn.classList.add('bg-on-surface', 'text-surface', 'font-semibold');
+    }
+
+    items.forEach(item => {
+      if (type === 'all') {
+        item.classList.remove('hidden');
+      } else if (item.classList.contains(type)) {
+        item.classList.remove('hidden');
+      } else {
+        item.classList.add('hidden');
+      }
+    });
+  }
+
+  // Bookmark heart icon toggle
+  const saveBtn = document.getElementById('saveButton');
+  if (saveBtn) {
+    saveBtn.addEventListener('click', function() {
+      const icon = document.getElementById('heartIcon');
+      if (icon.innerText === 'favorite_border') {
+        icon.innerText = 'favorite';
+        icon.classList.add('text-secondary-container');
+        icon.style.fontVariationSettings = "'FILL' 1";
+      } else {
+        icon.innerText = 'favorite_border';
+        icon.classList.remove('text-secondary-container');
+        icon.style.fontVariationSettings = "'FILL' 0";
+      }
+    });
+  }
+
+  // Web Share API support
+  const shareBtn = document.getElementById('shareButton');
+  if (shareBtn) {
+    shareBtn.addEventListener('click', function() {
+      if (navigator.share) {
+        navigator.share({
+          title: 'Workinton Levent 199 - listco.work',
+          text: 'Listco ile Levent 199 çalışma alanına tek tıkla giriş yapın!',
+          url: window.location.href,
+        }).catch(() => {});
+      } else {
+        navigator.clipboard.writeText(window.location.href);
+        alert('Mekan bağlantısı panoya kopyalandı!');
+      }
+    });
+  }
+</script></main><footer class="w-full bg-surface-container-low pt-space-xl pb-space-lg shadow-[0_-1px_6px_rgba(0,0,0,0.02)]"><div class="max-w-[1440px] mx-auto px-margin"><div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-space-xl mb-space-xl"><div class="lg:col-span-2 space-y-space-md pr-0 lg:pr-space-xl"><div class="flex items-center gap-space-sm"><img alt="listco.work Logo" class="h-7 w-auto object-contain" src="https://lh3.googleusercontent.com/aida/AEtjO1XYz4A-6G-N995B9aODCGCsfT9u-NOV6mtedyzWVYI1uR9PUIeoY8FTJSS0NjZLim20oueUNEA61PjgrjrdICAx1CNk5Wrk9LYD0ycL759llSjsLuQ1rO18VEuKlhcnB6qGhrQcGKR-mDUy4M45ORwi9ZzgNxSiwqnVPnQxc5G_PSjR1TuVz2hNzk0Y53XveXN1aXOAJSxY1_1l5mmrMxNvqlt4EcY1CKqk5TPgyhaLFOYbFiJy_Ht8vD4"/><span class="font-headline-sm text-headline-sm text-on-surface tracking-tight">listco<span class="text-secondary-container">.work</span></span></div><p class="font-body-md text-body-md text-on-surface-variant max-w-sm leading-relaxed">Türkiye'nin her yerinde coworking, toplantı odaları ve hazır ofislere anında ve tek abonelikle erişim.</p><div class="flex items-center gap-space-sm pt-space-xs"><span class="inline-flex items-center gap-1.5 px-space-md py-1 rounded-full bg-surface-container text-on-surface font-label-sm text-label-sm"><span class="w-2 h-2 rounded-full bg-secondary-container"></span>250+ Lokasyon</span><span class="inline-flex items-center gap-1.5 px-space-md py-1 rounded-full bg-surface-container text-on-surface font-label-sm text-label-sm">Multisport Modeli Geçiş</span></div></div><div><h4 class="font-headline-sm text-body-md font-bold text-on-surface mb-space-md">Keşfet</h4><ul class="space-y-space-sm font-body-sm text-body-sm text-on-surface-variant"><li class="hover:text-on-surface transition-colors"><a data-path="mekanlari-kesfet" href="#">İstanbul Coworking</a></li><li class="hover:text-on-surface transition-colors"><a data-path="mekanlari-kesfet" href="#">Ankara Coworking</a></li><li class="hover:text-on-surface transition-colors"><a data-path="mekanlari-kesfet" href="#">İzmir Coworking</a></li><li class="hover:text-on-surface transition-colors"><a data-path="mekanlari-kesfet" href="#">Bursa Çalışma Alanları</a></li><li class="hover:text-on-surface transition-colors"><a data-path="mekanlari-kesfet" href="#">Antalya Coworking</a></li></ul></div><div><h4 class="font-headline-sm text-body-md font-bold text-on-surface mb-space-md">Çözümler</h4><ul class="space-y-space-sm font-body-sm text-body-sm text-on-surface-variant"><li class="hover:text-on-surface transition-colors"><a data-path="abonelik-paketleri" href="#">Bireysel Pass</a></li><li class="hover:text-on-surface transition-colors"><a data-path="abonelik-paketleri" href="#">B2B Şirket Kartı</a></li><li class="hover:text-on-surface transition-colors"><a data-path="mekanlari-kesfet" href="#">Toplantı Odaları</a></li><li class="hover:text-on-surface transition-colors"><a data-path="mekanlari-kesfet" href="#">Sanal Ofis</a></li><li class="hover:text-on-surface transition-colors"><a data-path="sicak-firsatlar" href="#">Günlük Sıcak Fırsatlar</a></li></ul></div><div><h4 class="font-headline-sm text-body-md font-bold text-on-surface mb-space-md">Kurumsal &amp; Destek</h4><ul class="space-y-space-sm font-body-sm text-body-sm text-on-surface-variant"><li class="hover:text-on-surface transition-colors"><a data-path="is-ortaklari-icin" href="#">Mekanını Listele</a></li><li class="hover:text-on-surface transition-colors"><a data-path="is-ortaklari-icin" href="#">Partner Paneli</a></li><li class="hover:text-on-surface transition-colors"><a data-path="is-ortaklari-icin" href="#">Otomatik Check-in API</a></li><li class="hover:text-on-surface transition-colors"><a data-path="kurumsal-iletisim" href="#">Hakkımızda &amp; Kariyer</a></li><li class="hover:text-on-surface transition-colors"><a data-path="kurumsal-iletisim" href="#">Güven &amp; Doğrulama</a></li><li class="hover:text-on-surface transition-colors"><a data-path="kurumsal-iletisim" href="#">İletişim</a></li></ul></div></div><div class="pt-space-lg border-t border-surface-container flex flex-col md:flex-row items-center justify-between gap-space-md font-body-sm text-body-sm text-on-surface-variant"><p>© 2025 listco.work Teknoloji A.Ş. Tüm hakları saklıdır.</p><div class="flex items-center gap-space-lg"><a class="hover:text-on-surface transition-colors" data-path="kurumsal-iletisim" href="#">KVKK Aydınlatma Metni</a><a class="hover:text-on-surface transition-colors" data-path="kurumsal-iletisim" href="#">Kullanıcı Sözleşmesi</a><a class="hover:text-on-surface transition-colors" data-path="kurumsal-iletisim" href="#">Çerez Tercihleri</a></div></div></div></footer></body></html>

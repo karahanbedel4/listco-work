@@ -1,0 +1,106 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Represents a listco.work registered member or venue partner",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "name": { "type": "string" },
+        "email": { "type": "string", "format": "email" },
+        "company": { "type": "string" },
+        "role": { "type": "string", "enum": ["member", "partner"] },
+        "membershipTier": { "type": "string", "enum": ["starter", "standard", "premium"] },
+        "membershipStatus": { "type": "string", "enum": ["active", "inactive"] },
+        "dailyPassRemaining": { "type": "number" },
+        "totalDailyQuota": { "type": "number" },
+        "coffeeQuotaToday": { "type": "number" },
+        "communityPoints": { "type": "number" },
+        "avatarUrl": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "name", "email", "role", "membershipTier"]
+    },
+    "Venue": {
+      "title": "Venue",
+      "description": "A coworking or workspace branch available on the platform",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "slug": { "type": "string" },
+        "name": { "type": "string" },
+        "city": { "type": "string" },
+        "district": { "type": "string" },
+        "address": { "type": "string" },
+        "shortLocation": { "type": "string" },
+        "rating": { "type": "number" },
+        "reviewCount": { "type": "number" },
+        "verifiedPartner": { "type": "boolean" },
+        "availableHotDesks": { "type": "number" },
+        "totalHotDesks": { "type": "number" },
+        "currentOccupancyRate": { "type": "number" },
+        "passTierRequired": { "type": "string", "enum": ["starter", "standard", "premium"] },
+        "instantTurnstileAccess": { "type": "boolean" },
+        "speedtestMbps": { "type": "number" },
+        "noiseLevelDb": { "type": "number" },
+        "metroDistanceText": { "type": "string" },
+        "coverImage": { "type": "string" },
+        "openHours": { "type": "string" }
+      },
+      "required": ["id", "name", "city", "district", "address"]
+    },
+    "CheckIn": {
+      "title": "CheckIn",
+      "description": "Record of a turnstile check-in into a coworking branch",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "userId": { "type": "string" },
+        "userName": { "type": "string" },
+        "venueId": { "type": "string" },
+        "venueName": { "type": "string" },
+        "turnstileGate": { "type": "string" },
+        "status": { "type": "string", "enum": ["active", "completed"] },
+        "timestamp": { "type": "string", "format": "date-time" },
+        "pinCode": { "type": "string" }
+      },
+      "required": ["id", "userId", "venueId", "status"]
+    },
+    "Order": {
+      "title": "Order",
+      "description": "B2B or individual subscription order record",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "userId": { "type": "string" },
+        "planTier": { "type": "string" },
+        "seats": { "type": "number" },
+        "isAnnual": { "type": "boolean" },
+        "totalAmount": { "type": "number" },
+        "companyTitle": { "type": "string" },
+        "paymentMethod": { "type": "string" },
+        "status": { "type": "string", "enum": ["pending", "paid"] },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "userId", "planTier", "seats", "totalAmount"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "User profile documents"
+    },
+    "/venues/{venueId}": {
+      "schema": { "$ref": "#/entities/Venue" },
+      "description": "Coworking spaces catalog and live capacity"
+    },
+    "/checkins/{checkInId}": {
+      "schema": { "$ref": "#/entities/CheckIn" },
+      "description": "Turnstile check-in logs"
+    },
+    "/orders/{orderId}": {
+      "schema": { "$ref": "#/entities/Order" },
+      "description": "Subscription orders and team seats"
+    }
+  }
+}
