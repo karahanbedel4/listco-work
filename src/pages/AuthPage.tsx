@@ -163,7 +163,7 @@ export const AuthPage: React.FC = () => {
     <div className="min-h-screen bg-slate-50 pt-24 pb-16 flex items-center justify-center">
       <div className="max-w-[1180px] w-full mx-auto px-4 sm:px-6 lg:px-8">
         <div className="bg-white rounded-3xl border border-slate-200/90 shadow-xl overflow-hidden grid grid-cols-1 lg:grid-cols-12">
-          {/* LEFT SIDE: Brand Showcase & Holographic MultiPass Card (5 cols) */}
+          {/* LEFT SIDE: Brand Showcase & Holographic Listco Pass Card (5 cols) */}
           <div className="lg:col-span-5 bg-gradient-to-br from-slate-950 via-slate-900 to-slate-950 text-white p-8 sm:p-10 flex flex-col justify-between relative overflow-hidden">
             {/* Ambient background glow */}
             <div className="absolute -top-20 -right-20 w-64 h-64 bg-brand-orange/20 rounded-full blur-3xl pointer-events-none" />
@@ -182,7 +182,7 @@ export const AuthPage: React.FC = () => {
                 </div>
                 <div className="flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-white/10 backdrop-blur-md text-[11px] font-semibold text-emerald-400 border border-white/10">
                   <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" />
-                  <span>MultiPass™ Ağı</span>
+                  <span>Listco Pass™ Ağı</span>
                 </div>
               </div>
 
@@ -193,7 +193,7 @@ export const AuthPage: React.FC = () => {
                     <span className="text-[10px] uppercase tracking-widest text-orange-300 font-bold block mb-1">
                       EVRENSEL ERİŞİM KARTI
                     </span>
-                    <h3 className="font-display text-lg font-bold text-white">listco MultiPass™</h3>
+                    <h3 className="font-display text-lg font-bold text-white">listco Pass™</h3>
                   </div>
                   <div className="w-12 h-12 rounded-xl bg-white p-1.5 shadow-md flex items-center justify-center">
                     <QrCode className="w-full h-full text-slate-950" />
@@ -282,34 +282,13 @@ export const AuthPage: React.FC = () => {
             {/* Title & Mode Switch */}
             <div className="mb-6">
               <h2 className="font-display text-2xl font-extrabold text-slate-900">
-                {authMode === 'login' ? 'Tekrar Hoş Geldiniz' : 'MultiPass Hesabınızı Oluşturun'}
+                {authMode === 'login' ? 'Tekrar Hoş Geldiniz' : 'Listco Hesabınızı Oluşturun'}
               </h2>
               <p className="text-slate-500 text-xs mt-1">
                 {selectedRole === 'member'
                   ? 'Çalışma alanlarına hemen erişmek için hesabınıza giriş yapın.'
-                  : 'Şube doluluk ve turnike operasyonlarını yönetmek için partner portalına bağlanın.'}
+                  : 'Şube doluluk ve danışma QR terminalini yönetmek için partner portalına bağlanın.'}
               </p>
-            </div>
-
-            {/* Demo Operator Quick Login Card */}
-            <div className="mb-5 p-3.5 bg-gradient-to-r from-blue-50 via-slate-50 to-indigo-50 border border-blue-200/90 rounded-2xl flex items-center justify-between gap-3 shadow-2xs">
-              <div className="flex items-center gap-2.5 min-w-0">
-                <div className="w-8 h-8 rounded-lg bg-slate-900 text-white font-bold text-xs flex items-center justify-center shrink-0">
-                  🏢
-                </div>
-                <div className="truncate">
-                  <p className="font-bold text-xs text-slate-900 truncate">Şube & Mekan Yönetim Girişi</p>
-                  <p className="text-[11px] text-blue-700 font-mono font-semibold truncate">yonetim@workinton.com</p>
-                </div>
-              </div>
-              <button
-                type="button"
-                onClick={() => loginAsOperator('yonetim@workinton.com')}
-                className="px-3.5 py-1.5 bg-slate-900 hover:bg-black text-white rounded-xl text-xs font-bold transition-all shrink-0 shadow-xs flex items-center gap-1"
-              >
-                <span>Hemen Giriş</span>
-                <ArrowRight className="w-3.5 h-3.5 text-brand-orange" />
-              </button>
             </div>
 
             {/* 1-Click Social Sign-In */}

@@ -108,7 +108,7 @@ export const UserDashboardPage: React.FC = () => {
                   <span className="text-[10px] uppercase tracking-widest text-orange-400 font-bold block mb-1">
                     DİJİTAL GİRİŞ KARTI
                   </span>
-                  <h2 className="font-display text-xl sm:text-2xl font-bold">listco MultiPass™</h2>
+                  <h2 className="font-display text-xl sm:text-2xl font-bold">listco Pass™</h2>
                   <p className="text-xs text-slate-400 mt-0.5">250+ Şubede Geçerli Anında Turnike Kartı</p>
                 </div>
                 <div className="w-14 h-14 bg-white p-2 rounded-2xl shadow-lg flex items-center justify-center">

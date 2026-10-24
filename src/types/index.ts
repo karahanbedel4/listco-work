@@ -97,6 +97,22 @@ export interface Venue {
   activeCampaign?: VenueCampaign;
   upcomingEvents?: VenueEvent[];
   lumaEvents?: LumaEvent[];
+  videoUrl?: string;
+  videoThumbnail?: string;
+}
+
+export interface ActiveVenueCheckIn {
+  id: string;
+  userId: string;
+  userName: string;
+  userCompany?: string;
+  userAvatarUrl?: string;
+  venueId: string;
+  venueName: string;
+  planTier: string;
+  deskNumber?: string;
+  checkInTime: string;
+  checkInTimestamp: number;
 }
 
 export interface LumaEvent {

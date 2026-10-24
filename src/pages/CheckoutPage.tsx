@@ -90,7 +90,7 @@ export const CheckoutPage: React.FC = () => {
   const planTitles: Record<PassTier, string> = {
     nomad: 'Nomad Weekly Pass™ (7 Günlük)',
     starter: 'Flexi Pass (Ayda 5 Gün)',
-    standard: 'Standart MultiPass™ (Ayda 15 Gün)',
+    standard: 'Standart Listco Pass™ (Ayda 15 Gün)',
     premium: 'Premium All-Access Pass (Sınırsız 30 Gün)'
   };
 

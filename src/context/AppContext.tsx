@@ -1,5 +1,5 @@
 import React, { createContext, useContext, useState, useEffect } from 'react';
-import { Venue, UserProfile, FilterState, PassTier, Currency } from '../types';
+import { Venue, UserProfile, FilterState, PassTier, Currency, ActiveVenueCheckIn } from '../types';
 import { MOCK_VENUES, CURRENT_USER } from '../data/mockData';
 import {
   seedAllTurkeyVenues,
@@ -79,6 +79,10 @@ interface AppContextType {
   checkInToVenue: (venue: Venue) => void;
   checkOutVenue: () => void;
   useCoffeeCredit: () => boolean;
+  // Reception & Partner Desk Check-in (Multinet/Edenred model)
+  activeVenueCheckIns: ActiveVenueCheckIn[];
+  checkInMemberByPartner: (venueId: string, member: { name: string; company?: string; planTier: string; avatarUrl?: string; deskNumber?: string }) => void;
+  checkOutMemberByPartner: (checkInId: string) => void;
   // Mobile UI state
   mobileMenuOpen: boolean;
   setMobileMenuOpen: (open: boolean) => void;
@@ -110,6 +114,61 @@ const initialFilters: FilterState = {
   radiusExpanded: false
 };
 
+const INITIAL_ACTIVE_CHECKINS: ActiveVenueCheckIn[] = [
+  {
+    id: 'chk_init_1',
+    userId: 'user_emre',
+    userName: 'Emre Yılmaz',
+    userCompany: 'Trendyol A.Ş.',
+    userAvatarUrl: 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=200&q=80',
+    venueId: 'venue_workinton_levent_199',
+    venueName: 'Workinton Levent 199',
+    planTier: 'Premium Pass',
+    deskNumber: 'Hot-Desk #14',
+    checkInTime: new Date(Date.now() - 2 * 3600 * 1000 - 18 * 60 * 1000).toISOString(),
+    checkInTimestamp: Date.now() - 2 * 3600 * 1000 - 18 * 60 * 1000
+  },
+  {
+    id: 'chk_init_2',
+    userId: 'user_zeynep',
+    userName: 'Zeynep Aktaş',
+    userCompany: 'Getir',
+    userAvatarUrl: 'https://images.unsplash.com/photo-1517841905240-472988babdf9?auto=format&fit=crop&w=200&q=80',
+    venueId: 'venue_workinton_levent_199',
+    venueName: 'Workinton Levent 199',
+    planTier: 'Standart Listco Pass',
+    deskNumber: 'Hot-Desk #08',
+    checkInTime: new Date(Date.now() - 1 * 3600 * 1000 - 45 * 60 * 1000).toISOString(),
+    checkInTimestamp: Date.now() - 1 * 3600 * 1000 - 45 * 60 * 1000
+  },
+  {
+    id: 'chk_init_3',
+    userId: 'user_selin',
+    userName: 'Selin Demir',
+    userCompany: 'Studio Mono (Freelance)',
+    userAvatarUrl: 'https://images.unsplash.com/photo-1544005313-94ddf0286df2?auto=format&fit=crop&w=200&q=80',
+    venueId: 'venue_workinton_levent_199',
+    venueName: 'Workinton Levent 199',
+    planTier: 'Flexi Pass',
+    deskNumber: 'Sessiz Bölge #03',
+    checkInTime: new Date(Date.now() - 48 * 60 * 1000).toISOString(),
+    checkInTimestamp: Date.now() - 48 * 60 * 1000
+  },
+  {
+    id: 'chk_init_4',
+    userId: 'user_murat',
+    userName: 'Murat Can',
+    userCompany: 'Peak Games',
+    userAvatarUrl: 'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?auto=format&fit=crop&w=200&q=80',
+    venueId: 'venue_kolektif_levent',
+    venueName: 'Kolektif House Levent',
+    planTier: 'Nomad Weekly Pass',
+    deskNumber: 'Hot-Desk #21',
+    checkInTime: new Date(Date.now() - 34 * 60 * 1000).toISOString(),
+    checkInTimestamp: Date.now() - 34 * 60 * 1000
+  }
+];
+
 const AppContext = createContext<AppContextType | undefined>(undefined);
 
 export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
@@ -127,6 +186,24 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const [mobileMenuOpen, setMobileMenuOpen] = useState<boolean>(false);
   const [savedVenueIds, setSavedVenueIds] = useState<string[]>([MOCK_VENUES[0].id]);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
+
+  // Active Reception & Partner in-house check-ins
+  const [activeVenueCheckIns, setActiveVenueCheckIns] = useState<ActiveVenueCheckIn[]>(() => {
+    try {
+      const saved = localStorage.getItem('listco_venue_checkins');
+      if (saved) {
+        const parsed = JSON.parse(saved);
+        if (Array.isArray(parsed) && parsed.length > 0) return parsed;
+      }
+    } catch (e) {}
+    return INITIAL_ACTIVE_CHECKINS;
+  });
+
+  useEffect(() => {
+    try {
+      localStorage.setItem('listco_venue_checkins', JSON.stringify(activeVenueCheckIns));
+    } catch (e) {}
+  }, [activeVenueCheckIns]);
 
   // i18n language state
   const [lang, setLangState] = useState<Language>(() => {
@@ -441,10 +518,31 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       } catch (e) {}
     }
 
+    // 4. Add to active in-house members list for reception portal
+    const inHouseRecord: ActiveVenueCheckIn = {
+      id: newCheckInId || 'chk_' + Date.now(),
+      userId: user.id,
+      userName: user.name,
+      userCompany: user.company || 'Bireysel Listco Üyesi',
+      userAvatarUrl: user.avatarUrl,
+      venueId: venue.id,
+      venueName: venue.name,
+      planTier:
+        user.membershipTier === 'premium'
+          ? 'Premium All-Access Pass'
+          : user.membershipTier === 'standard'
+          ? 'Standart Listco Pass'
+          : 'Flexi Pass',
+      deskNumber: `Hot-Desk #${Math.floor(Math.random() * 25 + 1)}`,
+      checkInTime: now.toISOString(),
+      checkInTimestamp: now.getTime()
+    };
+    setActiveVenueCheckIns((prev) => [inHouseRecord, ...prev.filter((c) => c.userId !== user.id)]);
+
     showToast(
       lang === 'tr'
-        ? `Turnike onaylandı! ${venue.name} şubesine giriş yaptınız. İyi çalışmalar! 🚀`
-        : `Turnstile approved! Checked in to ${venue.name}. Have a great work session! 🚀`
+        ? `Danışma QR onaylandı! ${venue.name} şubesine giriş yaptınız. İyi çalışmalar! 🚀`
+        : `QR approved! Checked in to ${venue.name}. Have a great work session! 🚀`
     );
   };
 
@@ -467,6 +565,10 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       await completeCheckIn(checkInIdToClose, venueToExit.id);
     }
 
+    if (user) {
+      setActiveVenueCheckIns((prev) => prev.filter((c) => c.userId !== user.id));
+    }
+
     setCheckedInVenue(null);
     setCheckedInSince(null);
     setActiveCheckInId(null);
@@ -478,6 +580,60 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       lang === 'tr'
         ? `${venueToExit?.name || 'Mekandan'} çıkış yapıldı. Günlük pass geçmişinize kaydedildi.`
         : `Checked out of ${venueToExit?.name || 'venue'}. Saved to your daily pass history.`
+    );
+  };
+
+  // Partner Reception QR check-in & duration tracking
+  const checkInMemberByPartner = (
+    venueId: string,
+    member: { name: string; company?: string; planTier: string; avatarUrl?: string; deskNumber?: string }
+  ) => {
+    const venue = venues.find((v) => v.id === venueId);
+    const now = new Date();
+    const newId = 'chk_rep_' + Date.now();
+    const newRecord: ActiveVenueCheckIn = {
+      id: newId,
+      userId: 'user_rep_' + Date.now(),
+      userName: member.name,
+      userCompany: member.company || 'Bireysel Listco Üyesi',
+      userAvatarUrl:
+        member.avatarUrl ||
+        'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=200&q=80',
+      venueId,
+      venueName: venue?.name || 'Seçili Şube',
+      planTier: member.planTier || 'Standart Listco Pass',
+      deskNumber: member.deskNumber || `Hot-Desk #${Math.floor(Math.random() * 25 + 1)}`,
+      checkInTime: now.toISOString(),
+      checkInTimestamp: now.getTime()
+    };
+
+    setActiveVenueCheckIns((prev) => [newRecord, ...prev]);
+
+    setVenues((prevList) =>
+      prevList.map((v) =>
+        v.id === venueId ? { ...v, availableHotDesks: Math.max(0, v.availableHotDesks - 1) } : v
+      )
+    );
+
+    showToast(
+      lang === 'tr'
+        ? `✓ Danışma QR Okutuldu: ${member.name} (${member.company || 'Üye'}) girişi başarıyla onaylandı.`
+        : `✓ Reception QR Verified: ${member.name} checked in.`
+    );
+  };
+
+  const checkOutMemberByPartner = (checkInId: string) => {
+    const target = activeVenueCheckIns.find((c) => c.id === checkInId);
+    if (target) {
+      setVenues((prevList) =>
+        prevList.map((v) => (v.id === target.venueId ? { ...v, availableHotDesks: v.availableHotDesks + 1 } : v))
+      );
+    }
+    setActiveVenueCheckIns((prev) => prev.filter((c) => c.id !== checkInId));
+    showToast(
+      lang === 'tr'
+        ? `✓ ${target?.userName || 'Üye'} çıkışı onaylandı. Masa serbest bırakıldı.`
+        : `✓ Checked out ${target?.userName || 'member'}. Desk released.`
     );
   };
 
@@ -738,6 +894,9 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         checkInToVenue,
         checkOutVenue,
         useCoffeeCredit,
+        activeVenueCheckIns,
+        checkInMemberByPartner,
+        checkOutMemberByPartner,
         mobileMenuOpen,
         setMobileMenuOpen,
         savedVenueIds,

@@ -67,7 +67,7 @@ export const PassTurnstilePage: React.FC = () => {
                 <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-brand-orange" />
               </span>
               <span className="font-display text-[11px] font-bold tracking-wider uppercase text-slate-200">
-                CANLI TURNİKE KODU AKTİF
+                CANLI DANIŞMA & GEÇİŞ QR KODU
               </span>
             </div>
             <div className="flex items-center gap-1.5 font-mono text-xs font-bold text-orange-400">
@@ -99,7 +99,7 @@ export const PassTurnstilePage: React.FC = () => {
               <p className="text-xs text-slate-500">{selectedVenue.shortLocation}</p>
             </div>
             <span className="text-[11px] font-bold text-emerald-700 bg-emerald-50 px-2.5 py-1 rounded-full border border-emerald-200/60">
-              Turnike Açık
+              Danışma QR Aktif
             </span>
           </div>
 
@@ -166,9 +166,9 @@ export const PassTurnstilePage: React.FC = () => {
               </div>
             </div>
 
-            <p className="text-xs text-slate-500 mt-3 flex items-center gap-1.5 font-medium">
-              <Zap className="w-3.5 h-3.5 text-brand-orange" />
-              Turnike okuyucusuna 10-15 cm mesafeden tutun
+            <p className="text-xs text-slate-500 mt-3 flex items-center gap-1.5 font-medium text-center">
+              <Zap className="w-3.5 h-3.5 text-brand-orange shrink-0" />
+              <span>Banko / Danışma görevlisine gösterin veya kamerayla okutun (Multinet Modeli)</span>
             </p>
 
             {/* Refresh Timer Action */}
@@ -218,7 +218,7 @@ export const PassTurnstilePage: React.FC = () => {
                 className="w-full py-4 rounded-xl bg-slate-900 hover:bg-black text-white font-display text-sm font-bold flex items-center justify-center gap-2 shadow-lg hover:shadow-xl transition-all min-h-[44px]"
               >
                 <Zap className="w-4 h-4 text-brand-orange fill-brand-orange" />
-                <span>Turnikeden Geçtim & Masama Oturdum</span>
+                <span>QR Kodumu Danışmaya Okuttum & Masama Oturdum</span>
               </button>
             ) : (
               <div className="p-4 bg-emerald-50 rounded-2xl border border-emerald-200 space-y-3 text-center">
@@ -394,7 +394,7 @@ export const PassTurnstilePage: React.FC = () => {
                 </div>
                 <div>
                   <span className="text-slate-400 block text-[10px]">GÜVENLİ PAROLA</span>
-                  <span className="font-bold text-brand-orange">multipass_fiber_2026</span>
+                  <span className="font-bold text-brand-orange">listco_fiber_2026</span>
                 </div>
                 <div>
                   <span className="text-slate-400 block text-[10px]">GÜVENLİK TÜRÜ</span>
@@ -404,7 +404,7 @@ export const PassTurnstilePage: React.FC = () => {
 
               <button
                 onClick={() => {
-                  navigator.clipboard?.writeText('multipass_fiber_2026');
+                  navigator.clipboard?.writeText('listco_fiber_2026');
                   showToast('Wi-Fi parolası panoya kopyalandı!');
                   setWifiModalOpen(false);
                 }}

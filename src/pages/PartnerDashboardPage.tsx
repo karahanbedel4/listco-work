@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import {
   Building2,
   Zap,
@@ -20,22 +20,65 @@ import {
   Coffee,
   Check,
   PhoneCall,
-  Gift
+  Gift,
+  Camera,
+  QrCode,
+  Play,
+  StopCircle,
+  Search,
+  LogOut,
+  UserCheck,
+  ArrowRight,
+  Maximize2
 } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 import { Venue } from '../types';
 
 export const PartnerDashboardPage: React.FC = () => {
-  const { venues, user, updateVenueData, loginAsOperator, showToast, navigateTo } = useApp();
+  const {
+    venues,
+    user,
+    updateVenueData,
+    loginAsOperator,
+    showToast,
+    navigateTo,
+    activeVenueCheckIns,
+    checkInMemberByPartner,
+    checkOutMemberByPartner
+  } = useApp();
 
-  // Find default branch (Workinton Levent 199 or first branch)
+  // Find default branch
   const defaultVenue =
     venues.find((v) => v.id === 'venue_workinton_levent_199') ||
     venues.find((v) => v.name.toLowerCase().includes('workinton')) ||
     venues[0];
 
   const [selectedBranchId, setSelectedBranchId] = useState<string>(defaultVenue ? defaultVenue.id : '');
+  const [activeTab, setActiveTab] = useState<'terminal' | 'editor'>('terminal');
   const [isSaving, setIsSaving] = useState(false);
+
+  // Live timer tick for accurate second-by-second in-house duration counter
+  const [currentTime, setCurrentTime] = useState<number>(Date.now());
+  useEffect(() => {
+    const timer = setInterval(() => setCurrentTime(Date.now()), 1000);
+    return () => clearInterval(timer);
+  }, []);
+
+  // Camera QR Scanner State
+  const videoRef = useRef<HTMLVideoElement | null>(null);
+  const [isCameraActive, setIsCameraActive] = useState<boolean>(false);
+  const [cameraError, setCameraError] = useState<string | null>(null);
+  const [manualPinInput, setManualPinInput] = useState('');
+  const [lastScannedResult, setLastScannedResult] = useState<{
+    name: string;
+    company: string;
+    tier: string;
+    time: string;
+    desk: string;
+  } | null>(null);
+
+  // Search filter for in-house members
+  const [memberSearchQuery, setMemberSearchQuery] = useState('');
 
   // Editable Form State
   const [name, setName] = useState('');
@@ -44,6 +87,7 @@ export const PartnerDashboardPage: React.FC = () => {
   const [availableHotDesks, setAvailableHotDesks] = useState<number>(14);
   const [totalHotDesks, setTotalHotDesks] = useState<number>(45);
   const [instantTurnstileAccess, setInstantTurnstileAccess] = useState<boolean>(true);
+  const [autoCloseThreshold, setAutoCloseThreshold] = useState<number>(85);
   const [hourlyMeetingPrice, setHourlyMeetingPrice] = useState<number>(450);
   const [dailyGuestPrice, setDailyGuestPrice] = useState<number>(550);
   const [speedtestMbps, setSpeedtestMbps] = useState<number>(960);
@@ -104,6 +148,102 @@ export const PartnerDashboardPage: React.FC = () => {
     }
   }, [selectedBranchId, venues]);
 
+  // Clean camera up on unmount or tab switch
+  useEffect(() => {
+    return () => {
+      stopCamera();
+    };
+  }, []);
+
+  const playSuccessChime = () => {
+    try {
+      const audioCtx = new (window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext)();
+      const osc = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(587.33, audioCtx.currentTime); // D5
+      osc.frequency.setValueAtTime(880, audioCtx.currentTime + 0.1); // A5
+      gain.gain.setValueAtTime(0.2, audioCtx.currentTime);
+      gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + 0.35);
+      osc.connect(gain);
+      gain.connect(audioCtx.destination);
+      osc.start();
+      osc.stop(audioCtx.currentTime + 0.35);
+    } catch (e) {}
+  };
+
+  const startCamera = async () => {
+    setCameraError(null);
+    try {
+      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+        setCameraError('Bu tarayıcı veya cihaz kamera akışını desteklemiyor. Hızlı Test butonunu kullanabilirsiniz.');
+        return;
+      }
+      const stream = await navigator.mediaDevices.getUserMedia({
+        video: { facingMode: 'environment', width: { ideal: 640 }, height: { ideal: 480 } }
+      });
+      if (videoRef.current) {
+        videoRef.current.srcObject = stream;
+        videoRef.current.play();
+      }
+      setIsCameraActive(true);
+      showToast('Kamera açıldı! Üyenin Listco Pass QR kodunu vizörün içine tutun.');
+    } catch (err) {
+      console.warn('Camera stream error:', err);
+      setCameraError('Kamera izni verilmedi veya cihazda kamera bulunamadı. Hızlı Test veya Manuel PIN ile onaylayabilirsiniz.');
+    }
+  };
+
+  const stopCamera = () => {
+    if (videoRef.current && videoRef.current.srcObject) {
+      const stream = videoRef.current.srcObject as MediaStream;
+      stream.getTracks().forEach((track) => track.stop());
+      videoRef.current.srcObject = null;
+    }
+    setIsCameraActive(false);
+  };
+
+  const handleSimulateMemberScan = (
+    memberName: string = 'Emre Yılmaz',
+    companyName: string = 'Trendyol A.Ş.',
+    tier: string = 'Premium Pass'
+  ) => {
+    playSuccessChime();
+    const desk = `Hot-Desk #${Math.floor(Math.random() * 20 + 1)}`;
+    checkInMemberByPartner(selectedBranchId, {
+      name: memberName,
+      company: companyName,
+      planTier: tier,
+      deskNumber: desk
+    });
+
+    setLastScannedResult({
+      name: memberName,
+      company: companyName,
+      tier,
+      time: new Date().toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit' }),
+      desk
+    });
+  };
+
+  const handleManualPinSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!manualPinInput.trim()) return;
+    handleSimulateMemberScan(`Üye (PIN: ${manualPinInput.trim()})`, 'Kurumsal Üye', 'Standart Listco Pass');
+    setManualPinInput('');
+  };
+
+  const formatDuration = (startTimestamp: number) => {
+    const diffSec = Math.max(0, Math.floor((currentTime - startTimestamp) / 1000));
+    const hours = Math.floor(diffSec / 3600);
+    const minutes = Math.floor((diffSec % 3600) / 60);
+    const seconds = diffSec % 60;
+    if (hours > 0) {
+      return `${hours} sa ${minutes} dk ${seconds < 10 ? '0' : ''}${seconds} sn`;
+    }
+    return `${minutes} dk ${seconds < 10 ? '0' : ''}${seconds} sn`;
+  };
+
   const handleSaveToFirestore = async (e: React.FormEvent) => {
     e.preventDefault();
     setIsSaving(true);
@@ -114,7 +254,9 @@ export const PartnerDashboardPage: React.FC = () => {
       openHours,
       availableHotDesks: Number(availableHotDesks),
       totalHotDesks: Number(totalHotDesks),
-      currentOccupancyRate: Math.round(((Number(totalHotDesks) - Number(availableHotDesks)) / Math.max(1, Number(totalHotDesks))) * 100),
+      currentOccupancyRate: Math.round(
+        ((Number(totalHotDesks) - Number(availableHotDesks)) / Math.max(1, Number(totalHotDesks))) * 100
+      ),
       instantTurnstileAccess,
       hourlyMeetingPrice: Number(hourlyMeetingPrice),
       dailyGuestPrice: Number(dailyGuestPrice),
@@ -158,10 +300,10 @@ export const PartnerDashboardPage: React.FC = () => {
             🏢
           </div>
           <h2 className="font-display text-2xl font-bold text-slate-900">
-            Şube Yönetim Portalı
+            İş Ortağı & Şube Yönetim Portalı
           </h2>
           <p className="text-slate-600 text-sm">
-            Bu alana yalnızca yetkili ortak çalışma alanı işletmecileri ve şube müdürleri erişebilir.
+            Bu alana yalnızca yetkili ortak çalışma alanı işletmecileri ve danışma görevlileri erişebilir.
           </p>
           <div className="pt-2 flex flex-col gap-2">
             <button
@@ -174,7 +316,7 @@ export const PartnerDashboardPage: React.FC = () => {
               onClick={() => navigateTo('onboarding')}
               className="w-full py-3 bg-white border border-slate-200 text-slate-700 font-semibold text-xs rounded-xl hover:bg-slate-50 transition-colors"
             >
-              Yeni Mekan & Şube Başvurusu Yap
+              Yeni Mekan Başvurusu Yap
             </button>
           </div>
         </div>
@@ -182,107 +324,59 @@ export const PartnerDashboardPage: React.FC = () => {
     );
   }
 
+  // Filter in-house members for selected branch
+  const currentBranchCheckIns = activeVenueCheckIns.filter(
+    (c) =>
+      c.venueId === selectedBranchId ||
+      c.venueName.toLowerCase().includes(name.toLowerCase().split(' ')[0])
+  );
+
+  const filteredInHouseMembers = currentBranchCheckIns.filter(
+    (m) =>
+      m.userName.toLowerCase().includes(memberSearchQuery.toLowerCase()) ||
+      (m.userCompany && m.userCompany.toLowerCase().includes(memberSearchQuery.toLowerCase()))
+  );
+
+  const selectedVenueObj = venues.find((v) => v.id === selectedBranchId) || defaultVenue;
+  const inHouseCount = currentBranchCheckIns.length;
+  const currentAvailableDesks = selectedVenueObj ? selectedVenueObj.availableHotDesks : availableHotDesks;
+  const currentTotalDesks = selectedVenueObj ? selectedVenueObj.totalHotDesks : totalHotDesks;
+  const currentOccupancyPercent = Math.min(
+    100,
+    Math.round(((currentTotalDesks - currentAvailableDesks) / Math.max(1, currentTotalDesks)) * 100)
+  );
+
   return (
     <div className="min-h-screen bg-slate-50 pt-24 pb-16">
-      <div className="max-w-[1240px] mx-auto px-4 sm:px-6 lg:px-8 space-y-8">
+      <div className="max-w-[1240px] mx-auto px-4 sm:px-6 lg:px-8 space-y-6">
         {/* Top Header & Operator Profile Status */}
         <div className="bg-white rounded-3xl border border-slate-200/90 p-6 sm:p-8 shadow-xs flex flex-col md:flex-row md:items-center justify-between gap-6">
           <div className="space-y-2">
             <div className="flex items-center gap-2">
               <span className="w-2.5 h-2.5 rounded-full bg-emerald-500 animate-ping" />
               <span className="text-xs font-bold text-brand-orange uppercase tracking-wider">
-                ŞİRKET & MEKAN YÖNETİM PORTALI
+                DANIŞMA QR TERMİNALİ & İŞLETMECİ PORTALI
               </span>
               <span className="text-[11px] font-mono text-emerald-700 bg-emerald-50 px-2.5 py-0.5 rounded-full border border-emerald-200">
-                Firestore Canlı Senkronize
+                Multinet / Edenred Modeli Aktif
               </span>
             </div>
             <h1 className="font-display text-2xl sm:text-3xl font-extrabold text-slate-900">
-              {user.company || 'Ortak Çalışma Alanı'} Şube Yönetimi
+              {user.company || 'Ortak Çalışma Alanı'} Danışma Terminali
             </h1>
             <p className="text-xs text-slate-500">
-              Yetkili Profil:{' '}
-              <span className="font-bold text-slate-800">{user.email}</span> ({user.name})
+              Yetkili Banko Görevlisi: <span className="font-bold text-slate-800">{user.email}</span> ({user.name})
             </p>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2.5 shrink-0">
-            <div className="px-4 py-2 rounded-xl bg-emerald-50 border border-emerald-200 text-xs font-bold text-emerald-800 flex items-center gap-2">
-              <ShieldCheck className="w-4 h-4 text-emerald-600" />
-              <span>İş Ortağı Yetkisi Doğrulandı</span>
-            </div>
-
-            <button
-              type="button"
-              onClick={() => navigateTo('discovery')}
-              className="px-4 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold transition-colors"
-            >
-              Vitrin / Mekanları Gör
-            </button>
-          </div>
-        </div>
-
-        {/* Financial & Operational KPI Cards */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-          <div className="bg-white p-5 rounded-2xl border border-slate-200 shadow-xs">
-            <div className="flex items-center justify-between text-xs text-slate-500 mb-1">
-              <span>Bu Ayki Hak Ediş</span>
-              <DollarSign className="w-4 h-4 text-emerald-600" />
-            </div>
-            <div className="font-display text-2xl font-black text-slate-900">₺148.600</div>
-            <p className="text-[11px] text-emerald-600 font-semibold mt-1 flex items-center gap-1">
-              <TrendingUp className="w-3 h-3" />
-              <span>Geçen aya göre +%18 artış</span>
-            </p>
-          </div>
-
-          <div className="bg-white p-5 rounded-2xl border border-slate-200 shadow-xs">
-            <div className="flex items-center justify-between text-xs text-slate-500 mb-1">
-              <span>Listco Pass Girişleri</span>
-              <Users className="w-4 h-4 text-blue-600" />
-            </div>
-            <div className="font-display text-2xl font-black text-slate-900">1.284</div>
-            <p className="text-[11px] text-slate-500 mt-1">Giriş başına sabit ₺115 net</p>
-          </div>
-
-          <div className="bg-white p-5 rounded-2xl border border-slate-200 shadow-xs">
-            <div className="flex items-center justify-between text-xs text-slate-500 mb-1">
-              <span>Ortalama Doluluk</span>
-              <TrendingUp className="w-4 h-4 text-brand-orange" />
-            </div>
-            <div className="font-display text-2xl font-black text-slate-900">%68.4</div>
-            <p className="text-[11px] text-slate-500 mt-1">Oto kapatma eşiği: %85</p>
-          </div>
-
-          <div className="bg-white p-5 rounded-2xl border border-slate-200 shadow-xs">
-            <div className="flex items-center justify-between text-xs text-slate-500 mb-1">
-              <span>Üye Memnuniyet Puanı</span>
-              <Sparkles className="w-4 h-4 text-amber-500" />
-            </div>
-            <div className="font-display text-2xl font-black text-slate-900">4.92 / 5</div>
-            <p className="text-[11px] text-slate-500 mt-1">324 doğrulanmış turnike oyu</p>
-          </div>
-        </div>
-
-        {/* Dynamic Branch Editor Card (Firestore Sync) */}
-        <div className="bg-white rounded-3xl border border-slate-200 p-6 sm:p-8 shadow-xs space-y-6">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-slate-100 pb-5">
-            <div>
-              <span className="text-xs font-bold text-slate-400 uppercase tracking-wider block mb-1">
-                ŞUBE VERİ DÜZENLEME (CANLI & PERSISTENT)
-              </span>
-              <h2 className="font-display text-xl font-extrabold text-slate-900">
-                Şube Bilgilerini ve Kapasitesini Güncelle
-              </h2>
-            </div>
-
-            {/* Branch Selector */}
-            <div className="flex items-center gap-2">
-              <label className="text-xs font-bold text-slate-500 shrink-0">Yönetilen Şube:</label>
+          {/* Branch Switcher & Quick Navigation */}
+          <div className="flex flex-wrap items-center gap-3 shrink-0">
+            <div className="flex items-center gap-2 bg-slate-100 p-1.5 rounded-2xl">
+              <label className="text-[11px] font-bold text-slate-500 pl-2">Şube:</label>
               <select
                 value={selectedBranchId}
                 onChange={(e) => setSelectedBranchId(e.target.value)}
-                className="bg-slate-50 border border-slate-300 px-3.5 py-2 rounded-xl text-xs font-bold text-slate-900 focus:outline-none focus:ring-2 focus:ring-brand-orange cursor-pointer"
+                className="bg-white border border-slate-200 px-3 py-1.5 rounded-xl text-xs font-bold text-slate-900 focus:outline-none focus:ring-2 focus:ring-brand-orange cursor-pointer"
               >
                 {venues.map((v) => (
                   <option key={v.id} value={v.id}>
@@ -291,353 +385,490 @@ export const PartnerDashboardPage: React.FC = () => {
                 ))}
               </select>
             </div>
+
+            <button
+              type="button"
+              onClick={() => navigateTo('discovery')}
+              className="px-4 py-2 rounded-xl bg-slate-900 hover:bg-black text-white text-xs font-bold transition-colors"
+            >
+              Mekan Vitrinini Gör
+            </button>
           </div>
-
-          {/* Form */}
-          <form onSubmit={handleSaveToFirestore} className="space-y-6">
-            {/* Section 1: Name, Location & Hours */}
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-              <div>
-                <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1">
-                  Şube Adı
-                </label>
-                <input
-                  type="text"
-                  required
-                  value={name}
-                  onChange={(e) => setName(e.target.value)}
-                  className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-xs font-semibold focus:outline-none focus:ring-2 focus:ring-brand-orange"
-                />
-              </div>
-
-              <div>
-                <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1">
-                  Kısa Konum / Metro Mesafesi
-                </label>
-                <input
-                  type="text"
-                  value={shortLocation}
-                  onChange={(e) => setShortLocation(e.target.value)}
-                  placeholder="Örn: Levent · M2 Metro 1 dk"
-                  className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-xs font-semibold focus:outline-none focus:ring-2 focus:ring-brand-orange"
-                />
-              </div>
-
-              <div>
-                <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1">
-                  Çalışma Saatleri
-                </label>
-                <input
-                  type="text"
-                  value={openHours}
-                  onChange={(e) => setOpenHours(e.target.value)}
-                  placeholder="08:00 - 22:00"
-                  className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-xs font-semibold focus:outline-none focus:ring-2 focus:ring-brand-orange"
-                />
-              </div>
-            </div>
-
-            {/* Section 2: Capacity & Turnstile Status */}
-            <div className="bg-slate-50 p-5 rounded-2xl border border-slate-200/80 grid grid-cols-1 md:grid-cols-4 gap-4 items-center">
-              <div>
-                <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1">
-                  Anlık Boş Masa (Hot-Desk)
-                </label>
-                <input
-                  type="number"
-                  min="0"
-                  max="150"
-                  value={availableHotDesks}
-                  onChange={(e) => setAvailableHotDesks(Number(e.target.value))}
-                  className="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-sm font-bold text-emerald-700 focus:outline-none focus:ring-2 focus:ring-brand-orange"
-                />
-              </div>
-
-              <div>
-                <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1">
-                  Toplam Masa Kapasitesi
-                </label>
-                <input
-                  type="number"
-                  min="1"
-                  max="250"
-                  value={totalHotDesks}
-                  onChange={(e) => setTotalHotDesks(Number(e.target.value))}
-                  className="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-sm font-bold text-slate-900 focus:outline-none focus:ring-2 focus:ring-brand-orange"
-                />
-              </div>
-
-              <div>
-                <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1">
-                  Saatlik Toplantı Odası (₺)
-                </label>
-                <input
-                  type="number"
-                  value={hourlyMeetingPrice}
-                  onChange={(e) => setHourlyMeetingPrice(Number(e.target.value))}
-                  className="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-sm font-bold text-slate-900 focus:outline-none focus:ring-2 focus:ring-brand-orange"
-                />
-              </div>
-
-              <div className="flex items-center pt-5">
-                <label className="flex items-center gap-2 cursor-pointer text-xs font-bold text-slate-800">
-                  <input
-                    type="checkbox"
-                    checked={instantTurnstileAccess}
-                    onChange={(e) => setInstantTurnstileAccess(e.target.checked)}
-                    className="w-4 h-4 accent-brand-orange rounded"
-                  />
-                  <span>Turnike Anında Geçiş Açık</span>
-                </label>
-              </div>
-            </div>
-
-            {/* Section 3: Telemetry: Wi-Fi Speed & Noise dB */}
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              <div>
-                <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1 flex items-center gap-1.5">
-                  <Wifi className="w-3.5 h-3.5 text-blue-600" />
-                  <span>Fiber Hız Testi (Mbps Simetrik)</span>
-                </label>
-                <input
-                  type="number"
-                  value={speedtestMbps}
-                  onChange={(e) => setSpeedtestMbps(Number(e.target.value))}
-                  className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-xs font-bold text-blue-700 focus:outline-none focus:ring-2 focus:ring-brand-orange"
-                />
-              </div>
-
-              <div>
-                <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1 flex items-center gap-1.5">
-                  <Volume2 className="w-3.5 h-3.5 text-emerald-600" />
-                  <span>Gürültü Seviyesi (dB)</span>
-                </label>
-                <input
-                  type="number"
-                  value={noiseLevelDb}
-                  onChange={(e) => setNoiseLevelDb(Number(e.target.value))}
-                  className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-xs font-bold text-emerald-700 focus:outline-none focus:ring-2 focus:ring-brand-orange"
-                />
-              </div>
-            </div>
-
-            {/* Section 4: Host Contact Person */}
-            <div className="bg-slate-50 p-5 rounded-2xl border border-slate-200/80 space-y-3">
-              <h3 className="font-display text-xs font-bold uppercase tracking-wider text-slate-700 flex items-center gap-1.5">
-                <Users className="w-3.5 h-3.5 text-brand-orange" />
-                <span>Kat Sorumlusu & Topluluk Yöneticisi</span>
-              </h3>
-              <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
-                <input
-                  type="text"
-                  placeholder="Host Adı (Örn: Melis Yılmaz)"
-                  value={contactName}
-                  onChange={(e) => setContactName(e.target.value)}
-                  className="px-3.5 py-2 rounded-xl border border-slate-300 text-xs font-semibold focus:outline-none focus:ring-2 focus:ring-brand-orange"
-                />
-                <input
-                  type="text"
-                  placeholder="Görevi (Örn: Şube Yöneticisi)"
-                  value={contactTitle}
-                  onChange={(e) => setContactTitle(e.target.value)}
-                  className="px-3.5 py-2 rounded-xl border border-slate-300 text-xs font-semibold focus:outline-none focus:ring-2 focus:ring-brand-orange"
-                />
-                <input
-                  type="text"
-                  placeholder="Telefon / Dahili (Örn: Dahili: 104)"
-                  value={contactPhone}
-                  onChange={(e) => setContactPhone(e.target.value)}
-                  className="px-3.5 py-2 rounded-xl border border-slate-300 text-xs font-semibold focus:outline-none focus:ring-2 focus:ring-brand-orange"
-                />
-              </div>
-            </div>
-
-            {/* Section 5: Active Campaign / Announcement */}
-            <div className="bg-orange-50/60 p-5 rounded-2xl border border-orange-200/80 space-y-3">
-              <h3 className="font-display text-xs font-bold uppercase tracking-wider text-orange-950 flex items-center gap-1.5">
-                <Gift className="w-3.5 h-3.5 text-brand-orange" />
-                <span>Aktif Şube Kampanyası / İndirim Duyurusu</span>
-              </h3>
-              <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
-                <input
-                  type="text"
-                  placeholder="Etiket (Örn: %30 İndirim)"
-                  value={campaignBadge}
-                  onChange={(e) => setCampaignBadge(e.target.value)}
-                  className="px-3.5 py-2 rounded-xl border border-orange-300 bg-white text-xs font-bold focus:outline-none focus:ring-2 focus:ring-brand-orange"
-                />
-                <input
-                  type="text"
-                  placeholder="Kampanya Başlığı"
-                  value={campaignTitle}
-                  onChange={(e) => setCampaignTitle(e.target.value)}
-                  className="md:col-span-2 px-3.5 py-2 rounded-xl border border-orange-300 bg-white text-xs font-bold focus:outline-none focus:ring-2 focus:ring-brand-orange"
-                />
-                <input
-                  type="text"
-                  placeholder="Kampanya Detay Açıklaması"
-                  value={campaignDesc}
-                  onChange={(e) => setCampaignDesc(e.target.value)}
-                  className="md:col-span-2 px-3.5 py-2 rounded-xl border border-orange-300 bg-white text-xs font-semibold focus:outline-none focus:ring-2 focus:ring-brand-orange"
-                />
-                <input
-                  type="text"
-                  placeholder="Geçerlilik (Örn: Bugün 18:00'e kadar)"
-                  value={campaignUntil}
-                  onChange={(e) => setCampaignUntil(e.target.value)}
-                  className="px-3.5 py-2 rounded-xl border border-orange-300 bg-white text-xs font-semibold focus:outline-none focus:ring-2 focus:ring-brand-orange"
-                />
-              </div>
-            </div>
-
-            {/* Section 6: Features Checkbox Matrix */}
-            <div className="p-4 bg-slate-50 rounded-2xl border border-slate-200/80">
-              <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-2">
-                Şube Olanakları & İkramlar
-              </label>
-              <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 text-xs">
-                <label className="flex items-center gap-2 cursor-pointer font-medium text-slate-800">
-                  <input
-                    type="checkbox"
-                    checked={baristaCoffee}
-                    onChange={(e) => setBaristaCoffee(e.target.checked)}
-                    className="w-4 h-4 accent-brand-orange rounded"
-                  />
-                  <span>Barista & Nespresso Kahve</span>
-                </label>
-                <label className="flex items-center gap-2 cursor-pointer font-medium text-slate-800">
-                  <input
-                    type="checkbox"
-                    checked={highSpeedFiber}
-                    onChange={(e) => setHighSpeedFiber(e.target.checked)}
-                    className="w-4 h-4 accent-brand-orange rounded"
-                  />
-                  <span>1000 Mbps Simetrik Fiber</span>
-                </label>
-                <label className="flex items-center gap-2 cursor-pointer font-medium text-slate-800">
-                  <input
-                    type="checkbox"
-                    checked={quietBooths}
-                    onChange={(e) => setQuietBooths(e.target.checked)}
-                    className="w-4 h-4 accent-brand-orange rounded"
-                  />
-                  <span>Sessiz Telefon Kabinleri</span>
-                </label>
-                <label className="flex items-center gap-2 cursor-pointer font-medium text-slate-800">
-                  <input
-                    type="checkbox"
-                    checked={parking}
-                    onChange={(e) => setParking(e.target.checked)}
-                    className="w-4 h-4 accent-brand-orange rounded"
-                  />
-                  <span>Otopark & Vale Hizmeti</span>
-                </label>
-                <label className="flex items-center gap-2 cursor-pointer font-medium text-slate-800">
-                  <input
-                    type="checkbox"
-                    checked={terrace}
-                    onChange={(e) => setTerrace(e.target.checked)}
-                    className="w-4 h-4 accent-brand-orange rounded"
-                  />
-                  <span>Açık Teras & Sigara Alanı</span>
-                </label>
-                <label className="flex items-center gap-2 cursor-pointer font-medium text-slate-800">
-                  <input
-                    type="checkbox"
-                    checked={lounge}
-                    onChange={(e) => setLounge(e.target.checked)}
-                    className="w-4 h-4 accent-brand-orange rounded"
-                  />
-                  <span>Lounge & Mutfak Alanı</span>
-                </label>
-              </div>
-            </div>
-
-            {/* Submit Action */}
-            <div className="flex items-center justify-between pt-4 border-t border-slate-100">
-              <span className="text-xs text-slate-500">
-                Kaydettiğinizde veriler anında hem Firestore veritabanına yazılır hem de sitede güncellenir.
-              </span>
-              <button
-                type="submit"
-                disabled={isSaving}
-                className="px-6 py-3.5 rounded-xl bg-brand-orange hover:bg-orange-600 active:scale-[0.99] text-white font-display text-xs font-extrabold flex items-center gap-2 shadow-md hover:shadow-lg transition-all disabled:opacity-50 min-h-[46px]"
-              >
-                <Save className={`w-4 h-4 ${isSaving ? 'animate-spin' : ''}`} />
-                <span>{isSaving ? 'Firestore Kaydediliyor...' : 'Değişiklikleri Canlıya Al & Firestore\'a Kaydet'}</span>
-              </button>
-            </div>
-          </form>
         </div>
 
-        {/* Live Turnstile Stream & Check-ins */}
-        <div className="bg-white rounded-3xl border border-slate-200 p-6 sm:p-8 shadow-xs space-y-4">
-          <div className="flex items-center justify-between border-b border-slate-100 pb-4">
-            <div className="flex items-center gap-2">
-              <span className="w-2.5 h-2.5 rounded-full bg-emerald-500 animate-pulse" />
-              <h3 className="font-display text-lg font-bold text-slate-900">
-                Canlı Turnike Geçiş Akışı (Realtime Logs)
-              </h3>
+        {/* Tab Switcher */}
+        <div className="flex items-center gap-2 border-b border-slate-200 pb-2">
+          <button
+            type="button"
+            onClick={() => setActiveTab('terminal')}
+            className={`px-5 py-2.5 rounded-xl font-display text-xs font-bold flex items-center gap-2 transition-all ${
+              activeTab === 'terminal'
+                ? 'bg-brand-orange text-white shadow-md'
+                : 'bg-white text-slate-600 hover:bg-slate-100 border border-slate-200'
+            }`}
+          >
+            <Camera className="w-4 h-4" />
+            <span>Danışma QR Terminali & Canlı Üyeler ({inHouseCount})</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => {
+              setActiveTab('editor');
+              stopCamera();
+            }}
+            className={`px-5 py-2.5 rounded-xl font-display text-xs font-bold flex items-center gap-2 transition-all ${
+              activeTab === 'editor'
+                ? 'bg-slate-900 text-white shadow-md'
+                : 'bg-white text-slate-600 hover:bg-slate-100 border border-slate-200'
+            }`}
+          >
+            <Sliders className="w-4 h-4" />
+            <span>Şube & Kapasite Bilgilerini Düzenle</span>
+          </button>
+        </div>
+
+        {/* Financial & Operational KPI Cards */}
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+          <div className="bg-white p-5 rounded-2xl border border-slate-200 shadow-xs">
+            <div className="flex items-center justify-between text-xs text-slate-500 mb-1">
+              <span>Şu An Alanda Bulunan</span>
+              <Users className="w-4 h-4 text-brand-orange" />
             </div>
-            <span className="text-xs font-mono text-slate-400">Canlı Bağlantı: SSE OK</span>
+            <div className="font-display text-2xl font-black text-slate-900 flex items-baseline gap-2">
+              <span>{inHouseCount}</span>
+              <span className="text-xs text-slate-500 font-medium">aktif üye</span>
+            </div>
+            <p className="text-[11px] text-emerald-600 font-semibold mt-1">
+              {currentAvailableDesks} boş masa mevcut
+            </p>
           </div>
 
-          <div className="divide-y divide-slate-100 text-xs">
-            {[
-              {
-                name: 'Emre Yılmaz',
-                company: 'TechVentures A.Ş.',
-                time: '12 sn önce',
-                gate: 'Turnike 01 (Ana Giriş)',
-                status: 'Geçiş İzni Verildi',
-                type: 'Premium Pass'
-              },
-              {
-                name: 'Zeynep Aktaş',
-                company: 'Getir',
-                time: '4 dk önce',
-                gate: 'Turnike 02',
-                status: 'Geçiş İzni Verildi',
-                type: 'Standart Pass'
-              },
-              {
-                name: 'Canberk Öz',
-                company: 'Bireysel Freelancer',
-                time: '18 dk önce',
-                gate: 'Turnike 01',
-                status: 'Geçiş İzni Verildi',
-                type: 'Flexi Pass'
-              },
-              {
-                name: 'Murat Yalçın',
-                company: 'Peak Games',
-                time: '34 dk önce',
-                gate: 'Toplantı Odası B',
-                status: 'Rezervasyon Girişi',
-                type: 'Saatlik Oda'
-              }
-            ].map((log, idx) => (
-              <div key={idx} className="py-3 flex items-center justify-between gap-4">
-                <div className="flex items-center gap-3">
-                  <div className="w-8 h-8 rounded-full bg-slate-900 text-white font-bold text-xs flex items-center justify-center">
-                    {log.name.charAt(0)}
+          <div className="bg-white p-5 rounded-2xl border border-slate-200 shadow-xs">
+            <div className="flex items-center justify-between text-xs text-slate-500 mb-1">
+              <span>Bu Ayki Hak Ediş</span>
+              <DollarSign className="w-4 h-4 text-emerald-600" />
+            </div>
+            <div className="font-display text-2xl font-black text-slate-900">₺148.600</div>
+            <p className="text-[11px] text-emerald-600 font-semibold mt-1 flex items-center gap-1">
+              <TrendingUp className="w-3 h-3" />
+              <span>Giriş başına ₺115 net hak ediş</span>
+            </p>
+          </div>
+
+          <div className="bg-white p-5 rounded-2xl border border-slate-200 shadow-xs">
+            <div className="flex items-center justify-between text-xs text-slate-500 mb-1">
+              <span>Anlık Doluluk Oranı</span>
+              <TrendingUp className="w-4 h-4 text-blue-600" />
+            </div>
+            <div className="font-display text-2xl font-black text-slate-900">%{currentOccupancyPercent}</div>
+            <p className="text-[11px] text-slate-500 mt-1">Oto kapatma eşiği: %{autoCloseThreshold}</p>
+          </div>
+
+          <div className="bg-white p-5 rounded-2xl border border-slate-200 shadow-xs">
+            <div className="flex items-center justify-between text-xs text-slate-500 mb-1">
+              <span>QR Geçiş Onay Oranı</span>
+              <Sparkles className="w-4 h-4 text-amber-500" />
+            </div>
+            <div className="font-display text-2xl font-black text-slate-900">%99.8</div>
+            <p className="text-[11px] text-slate-500 mt-1">Ortalama 1.2 sn banko doğrulama</p>
+          </div>
+        </div>
+
+        {/* TAB 1: RECEPTION QR SCANNER TERMINAL & LIVE IN-HOUSE MEMBERS */}
+        {activeTab === 'terminal' && (
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
+            {/* LEFT: QR Camera Scanner & Fast Simulation (5 cols) */}
+            <div className="lg:col-span-5 bg-white rounded-3xl border border-slate-200 p-6 shadow-xs space-y-5">
+              <div className="flex items-center justify-between border-b border-slate-100 pb-3">
+                <div className="flex items-center gap-2">
+                  <div className="w-8 h-8 rounded-lg bg-orange-100 text-brand-orange flex items-center justify-center">
+                    <Camera className="w-4 h-4" />
                   </div>
                   <div>
-                    <h4 className="font-display font-bold text-slate-900">{log.name}</h4>
-                    <p className="text-slate-500 text-[11px]">{log.company} · {log.gate}</p>
+                    <h3 className="font-display text-sm font-bold text-slate-900">
+                      Danışma QR Okuyucu
+                    </h3>
+                    <p className="text-[11px] text-slate-400">Multinet / Edenred Modeli Kamera</p>
                   </div>
                 </div>
 
-                <div className="flex items-center gap-4 text-right">
-                  <span className="text-slate-400 font-mono text-[11px]">{log.time}</span>
-                  <span className="px-2.5 py-1 rounded-full font-bold text-[11px] bg-emerald-50 text-emerald-800">
-                    {log.status}
-                  </span>
+                {isCameraActive ? (
+                  <button
+                    type="button"
+                    onClick={stopCamera}
+                    className="px-3 py-1 rounded-full bg-red-50 text-red-700 hover:bg-red-100 text-xs font-bold flex items-center gap-1 transition-colors"
+                  >
+                    <StopCircle className="w-3.5 h-3.5" />
+                    <span>Durdur</span>
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={startCamera}
+                    className="px-3.5 py-1.5 rounded-full bg-slate-900 text-white hover:bg-brand-navy text-xs font-bold flex items-center gap-1.5 shadow-xs transition-colors"
+                  >
+                    <Camera className="w-3.5 h-3.5" />
+                    <span>Kamerayı Aç</span>
+                  </button>
+                )}
+              </div>
+
+              {/* Viewfinder / Video Stream Container */}
+              <div className="relative aspect-square bg-slate-950 rounded-2xl overflow-hidden border-2 border-slate-800 flex items-center justify-center">
+                {isCameraActive ? (
+                  <>
+                    <video
+                      ref={videoRef}
+                      playsInline
+                      muted
+                      className="w-full h-full object-cover"
+                    />
+                    {/* Laser Scanner Line Animation */}
+                    <div className="absolute inset-x-8 top-1/2 -translate-y-1/2 h-0.5 bg-brand-orange shadow-[0_0_12px_#ff6b00] animate-pulse" />
+                    {/* Scanner HUD Corners */}
+                    <div className="absolute inset-10 border-2 border-dashed border-white/40 rounded-xl pointer-events-none flex flex-col justify-between p-2">
+                      <div className="flex justify-between text-[10px] font-mono text-brand-orange font-bold">
+                        <span>[QR VİZÖR]</span>
+                        <span>TARANIYOR...</span>
+                      </div>
+                      <div className="text-center text-[11px] text-white/80 font-medium bg-black/60 backdrop-blur-xs py-1 rounded-lg">
+                        Üyenin QR kodunu çerçeveye hizalayın
+                      </div>
+                    </div>
+                  </>
+                ) : (
+                  <div className="text-center p-6 space-y-3">
+                    <div className="w-16 h-16 rounded-2xl bg-white/10 flex items-center justify-center mx-auto text-slate-300">
+                      <QrCode className="w-8 h-8 text-brand-orange" />
+                    </div>
+                    <div>
+                      <p className="text-white font-bold text-sm">Kamera Kapalı</p>
+                      <p className="text-slate-400 text-xs mt-1 max-w-[240px] mx-auto">
+                        Alana gelen Listco Pass üyesinin QR kodunu okutmak için kamerayı başlatın.
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={startCamera}
+                      className="px-5 py-2.5 rounded-xl bg-brand-orange hover:bg-orange-600 text-white font-display text-xs font-bold shadow-md transition-all inline-flex items-center gap-2"
+                    >
+                      <Camera className="w-4 h-4" />
+                      <span>Kameraya Bağlan</span>
+                    </button>
+                  </div>
+                )}
+              </div>
+
+              {cameraError && (
+                <div className="p-3 bg-amber-50 border border-amber-200 rounded-xl text-amber-900 text-xs flex items-start gap-2">
+                  <AlertCircle className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
+                  <p>{cameraError}</p>
+                </div>
+              )}
+
+              {/* 1-Click Fast Member Scan Simulators for Testing */}
+              <div className="space-y-2 pt-2">
+                <span className="text-[11px] font-bold text-slate-400 uppercase tracking-wider block">
+                  Hızlı Banko Girişi Simüle Et (1-Tık Test)
+                </span>
+                <div className="grid grid-cols-2 gap-2">
+                  <button
+                    type="button"
+                    onClick={() => handleSimulateMemberScan('Canberk Öz', 'Insider', 'Premium Pass')}
+                    className="p-2.5 bg-slate-50 hover:bg-orange-50 border border-slate-200 hover:border-brand-orange rounded-xl text-left transition-all"
+                  >
+                    <p className="font-bold text-xs text-slate-900">Canberk Öz</p>
+                    <p className="text-[10px] text-slate-500">Insider · Premium Pass</p>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => handleSimulateMemberScan('Selin Kaya', 'Dream Games', 'Standart Listco Pass')}
+                    className="p-2.5 bg-slate-50 hover:bg-orange-50 border border-slate-200 hover:border-brand-orange rounded-xl text-left transition-all"
+                  >
+                    <p className="font-bold text-xs text-slate-900">Selin Kaya</p>
+                    <p className="text-[10px] text-slate-500">Dream Games · Standart</p>
+                  </button>
                 </div>
               </div>
-            ))}
+
+              {/* Manual PIN / Code Entry */}
+              <form onSubmit={handleManualPinSubmit} className="pt-2 border-t border-slate-100 flex gap-2">
+                <input
+                  type="text"
+                  value={manualPinInput}
+                  onChange={(e) => setManualPinInput(e.target.value)}
+                  placeholder="Üye 6 haneli Pass PIN veya ID"
+                  className="flex-1 px-3.5 py-2.5 rounded-xl border border-slate-300 text-xs font-semibold focus:outline-none focus:ring-2 focus:ring-brand-orange"
+                />
+                <button
+                  type="submit"
+                  className="px-4 py-2.5 rounded-xl bg-slate-900 hover:bg-black text-white text-xs font-bold transition-colors"
+                >
+                  Onayla
+                </button>
+              </form>
+
+              {/* Last Successful Check-in Notification Banner */}
+              {lastScannedResult && (
+                <div className="p-4 rounded-2xl bg-emerald-50 border border-emerald-200 space-y-1.5 animate-in fade-in duration-300">
+                  <div className="flex items-center justify-between">
+                    <span className="text-[10px] font-bold text-emerald-800 uppercase tracking-wider flex items-center gap-1">
+                      <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" />
+                      Giriş Başarıyla Onaylandı
+                    </span>
+                    <span className="text-[11px] font-mono text-emerald-700">{lastScannedResult.time}</span>
+                  </div>
+                  <h4 className="font-display font-extrabold text-sm text-slate-900">
+                    {lastScannedResult.name} ({lastScannedResult.company})
+                  </h4>
+                  <div className="flex items-center gap-2 text-xs text-emerald-900">
+                    <span className="bg-emerald-100 px-2 py-0.5 rounded-md font-bold text-[10px]">
+                      {lastScannedResult.tier}
+                    </span>
+                    <span>·</span>
+                    <span className="font-semibold">{lastScannedResult.desk}</span>
+                  </div>
+                </div>
+              )}
+            </div>
+
+            {/* RIGHT: Live In-House Members & Duration Tracker (7 cols) */}
+            <div className="lg:col-span-7 bg-white rounded-3xl border border-slate-200 p-6 sm:p-8 shadow-xs space-y-5">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-100 pb-4">
+                <div>
+                  <div className="flex items-center gap-2">
+                    <span className="w-2.5 h-2.5 rounded-full bg-emerald-500 animate-pulse" />
+                    <h3 className="font-display text-lg font-bold text-slate-900">
+                      Canlı İçerideki Üyeler & Süre Takibi
+                    </h3>
+                  </div>
+                  <p className="text-xs text-slate-500 mt-0.5">
+                    Şu anda alanda oturan üyeler, giriş saatleri ve canlı süre sayaçları.
+                  </p>
+                </div>
+
+                {/* Search Bar */}
+                <div className="relative">
+                  <input
+                    type="text"
+                    value={memberSearchQuery}
+                    onChange={(e) => setMemberSearchQuery(e.target.value)}
+                    placeholder="Üye veya firma ara..."
+                    className="pl-8 pr-3 py-1.5 rounded-xl border border-slate-200 text-xs focus:outline-none focus:ring-2 focus:ring-brand-orange w-full sm:w-48 bg-slate-50"
+                  />
+                  <Search className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2" />
+                </div>
+              </div>
+
+              {/* Members List */}
+              {filteredInHouseMembers.length === 0 ? (
+                <div className="p-8 text-center space-y-2 border border-dashed border-slate-200 rounded-2xl">
+                  <p className="text-sm font-bold text-slate-700">Şu an kayıtlı aktif üye yok</p>
+                  <p className="text-xs text-slate-400">
+                    Kameradan QR okutarak veya sol taraftaki hızlı simülasyonla ilk üye girişini yapabilirsiniz.
+                  </p>
+                </div>
+              ) : (
+                <div className="divide-y divide-slate-100 space-y-2">
+                  {filteredInHouseMembers.map((member) => (
+                    <div
+                      key={member.id}
+                      className="pt-3 pb-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-white hover:bg-slate-50/70 p-3 rounded-2xl transition-all border border-transparent hover:border-slate-100"
+                    >
+                      {/* Avatar & Info */}
+                      <div className="flex items-center gap-3">
+                        <img
+                          src={
+                            member.userAvatarUrl ||
+                            'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=200&q=80'
+                          }
+                          alt={member.userName}
+                          className="w-10 h-10 rounded-full object-cover ring-2 ring-slate-100"
+                        />
+                        <div>
+                          <div className="flex items-center gap-2">
+                            <h4 className="font-display font-bold text-sm text-slate-900">
+                              {member.userName}
+                            </h4>
+                            <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-orange-50 text-brand-orange border border-orange-200/50">
+                              {member.planTier}
+                            </span>
+                          </div>
+                          <p className="text-xs text-slate-500">
+                            {member.userCompany || 'Bireysel'} ·{' '}
+                            <span className="text-slate-700 font-semibold">{member.deskNumber || 'Hot-Desk'}</span>
+                          </p>
+                        </div>
+                      </div>
+
+                      {/* Live Timer Counter & Check-Out Button */}
+                      <div className="flex items-center justify-between sm:justify-end gap-4 shrink-0">
+                        <div className="text-left sm:text-right">
+                          <span className="text-[10px] uppercase tracking-wider text-slate-400 font-bold block">
+                            İÇERİDEKİ SÜRE
+                          </span>
+                          <span className="font-mono text-xs font-bold text-emerald-600 flex items-center sm:justify-end gap-1">
+                            <Clock className="w-3 h-3 text-emerald-500 animate-spin" style={{ animationDuration: '6s' }} />
+                            {formatDuration(member.checkInTimestamp)}
+                          </span>
+                        </div>
+
+                        <button
+                          type="button"
+                          onClick={() => checkOutMemberByPartner(member.id)}
+                          className="px-3.5 py-2 rounded-xl bg-red-50 hover:bg-red-100 text-red-700 text-xs font-bold flex items-center gap-1.5 transition-colors shadow-2xs"
+                          title="Üyenin çıkışını onayla ve masayı serbest bırak"
+                        >
+                          <LogOut className="w-3.5 h-3.5" />
+                          <span>Çıkış Yap</span>
+                        </button>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+
+              {/* Reception Model Explanation Box */}
+              <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200/90 text-xs text-slate-600 space-y-1.5">
+                <p className="font-bold text-slate-900 flex items-center gap-1.5">
+                  <CheckCircle2 className="w-4 h-4 text-brand-orange" />
+                  <span>Danışma & Banko Geçiş Modeli Nasıl Çalışır?</span>
+                </p>
+                <p className="leading-relaxed">
+                  Listco Pass; Multinet, Ticket ve Edenred mantığında çalışır. Üye alana girdiğinde bankodaki görevliye telefonundaki QR kodunu gösterir. Danışmadaki görevli kamerayla okuttuğu anda üyenin paketi doğrulanır, masa kontenjanı düşer ve sayaç başlatılır. Çıkarken tek tıkla çıkışı verilir.
+                </p>
+              </div>
+            </div>
           </div>
-        </div>
+        )}
+
+        {/* TAB 2: BRANCH & CAPACITY EDITOR (FIRESTORE SYNC) */}
+        {activeTab === 'editor' && (
+          <div className="bg-white rounded-3xl border border-slate-200 p-6 sm:p-8 shadow-xs space-y-6">
+            <div className="border-b border-slate-100 pb-5">
+              <span className="text-xs font-bold text-slate-400 uppercase tracking-wider block mb-1">
+                ŞUBE VERİ DÜZENLEME (CANLI & PERSISTENT)
+              </span>
+              <h2 className="font-display text-xl font-extrabold text-slate-900">
+                Şube Bilgilerini, Çalışma Saatlerini ve Kapasitesini Güncelle
+              </h2>
+            </div>
+
+            {/* Form */}
+            <form onSubmit={handleSaveToFirestore} className="space-y-6">
+              {/* Section 1: Name, Location & Hours */}
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                <div>
+                  <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1">
+                    Şube Adı
+                  </label>
+                  <input
+                    type="text"
+                    required
+                    value={name}
+                    onChange={(e) => setName(e.target.value)}
+                    className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-xs font-semibold focus:outline-none focus:ring-2 focus:ring-brand-orange"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1">
+                    Kısa Konum / Metro Mesafesi
+                  </label>
+                  <input
+                    type="text"
+                    value={shortLocation}
+                    onChange={(e) => setShortLocation(e.target.value)}
+                    className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-xs font-semibold focus:outline-none focus:ring-2 focus:ring-brand-orange"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1">
+                    Çalışma Saatleri
+                  </label>
+                  <input
+                    type="text"
+                    value={openHours}
+                    onChange={(e) => setOpenHours(e.target.value)}
+                    className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-xs font-semibold focus:outline-none focus:ring-2 focus:ring-brand-orange"
+                  />
+                </div>
+              </div>
+
+              {/* Section 2: Capacity & Real-Time Desk Numbers */}
+              <div className="grid grid-cols-1 md:grid-cols-4 gap-4 p-4 rounded-2xl bg-slate-50 border border-slate-200">
+                <div>
+                  <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1">
+                    Mevcut Boş Hot-Desk
+                  </label>
+                  <input
+                    type="number"
+                    min="0"
+                    max={totalHotDesks}
+                    value={availableHotDesks}
+                    onChange={(e) => setAvailableHotDesks(Number(e.target.value))}
+                    className="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-xs font-bold text-brand-orange bg-white focus:outline-none focus:ring-2 focus:ring-brand-orange"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1">
+                    Toplam Masa Kapasitesi
+                  </label>
+                  <input
+                    type="number"
+                    min="1"
+                    value={totalHotDesks}
+                    onChange={(e) => setTotalHotDesks(Number(e.target.value))}
+                    className="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-xs font-bold text-slate-900 bg-white focus:outline-none focus:ring-2 focus:ring-brand-orange"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1">
+                    Saatlik Toplantı Odası (TL)
+                  </label>
+                  <input
+                    type="number"
+                    value={hourlyMeetingPrice}
+                    onChange={(e) => setHourlyMeetingPrice(Number(e.target.value))}
+                    className="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-xs font-bold text-slate-900 bg-white focus:outline-none focus:ring-2 focus:ring-brand-orange"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1">
+                    Speedtest WiFi (Mbps)
+                  </label>
+                  <input
+                    type="number"
+                    value={speedtestMbps}
+                    onChange={(e) => setSpeedtestMbps(Number(e.target.value))}
+                    className="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-xs font-bold text-blue-600 bg-white focus:outline-none focus:ring-2 focus:ring-brand-orange"
+                  />
+                </div>
+              </div>
+
+              {/* Submit Action */}
+              <div className="flex items-center justify-between pt-4 border-t border-slate-100">
+                <span className="text-xs text-slate-500">
+                  Değişiklikler kaydedildiğinde anında Firestore veritabanına ve web sitesine yansıtılır.
+                </span>
+                <button
+                  type="submit"
+                  disabled={isSaving}
+                  className="px-6 py-3 rounded-xl bg-brand-orange hover:bg-orange-600 text-white font-display text-xs font-extrabold flex items-center gap-2 shadow-md hover:shadow-lg transition-all disabled:opacity-50 min-h-[46px]"
+                >
+                  <Save className={`w-4 h-4 ${isSaving ? 'animate-spin' : ''}`} />
+                  <span>{isSaving ? 'Kaydediliyor...' : 'Değişiklikleri Canlıya Al & Firestore\'a Kaydet'}</span>
+                </button>
+              </div>
+            </form>
+          </div>
+        )}
       </div>
     </div>
   );
