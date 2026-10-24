@@ -1,6 +1,8 @@
 export type UserRole = 'member' | 'partner';
 
-export type PassTier = 'starter' | 'standard' | 'premium';
+export type PassTier = 'starter' | 'standard' | 'premium' | 'nomad';
+
+export type Currency = 'TRY' | 'USD' | 'EUR';
 
 export interface UserProfile {
   id: string;
@@ -79,6 +81,7 @@ export interface Venue {
     xPercent: number; // For interactive styled map mockups
     yPercent: number;
   };
+  distanceKm?: number;
   subUnits: SubUnit[];
   reviews: Review[];
   openHours: string;
@@ -152,6 +155,10 @@ export interface PricingPlan {
   badge: string;
   highlighted?: boolean;
   monthlyPrice: number;
+  usdPrice?: number;
+  eurPrice?: number;
+  billingPeriodText?: string;
+  isWeekly?: boolean;
   targetAudience: string;
   description: string;
   features: string[];

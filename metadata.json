@@ -1,6 +1,6 @@
 {
   "name": "listco.work - Ortak Çalışma & Coworking Pazar Yeri",
-  "description": "Türkiye genelinde 250+ prestijli coworking, hazır ofis ve otel lobi alanlarına anında turnike ve QR erişim sunan esnek çalışma platformu.",
+  "description": "Tek abonelikle tüm Türkiye'de coworking alanlarına, saatlik toplantı odalarına ve hazır ofislere anında QR turnikeyle erişin. Şirketler için tek faturalı kurumsal hibrit çalışma çözümü.",
   "requestFramePermissions": [],
   "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
 }

@@ -1,5 +1,5 @@
 import React, { createContext, useContext, useState, useEffect } from 'react';
-import { Venue, UserProfile, FilterState, PassTier } from '../types';
+import { Venue, UserProfile, FilterState, PassTier, Currency } from '../types';
 import { MOCK_VENUES, CURRENT_USER } from '../data/mockData';
 import {
   seedAllTurkeyVenues,
@@ -36,14 +36,25 @@ interface AppContextType {
   venues: Venue[];
   selectedVenue: Venue;
   setSelectedVenueId: (id: string) => void;
-  user: UserProfile;
-  setUser: React.Dispatch<React.SetStateAction<UserProfile>>;
+  user: UserProfile | null;
+  setUser: React.Dispatch<React.SetStateAction<UserProfile | null>>;
   firebaseUser: FirebaseUser | null;
   signOutUser: () => Promise<void>;
   // Language & i18n
   lang: Language;
   setLang: (lang: Language) => void;
   t: (key: keyof (typeof translations)['tr']) => string;
+  // Currency
+  currency: Currency;
+  setCurrency: (currency: Currency) => void;
+  formatPrice: (amountInTRY: number) => string;
+  convertPrice: (amountInTRY: number) => number;
+  // Geolocation
+  userLocation: { lat: number; lng: number } | null;
+  isLocating: boolean;
+  requestLocation: () => Promise<boolean>;
+  clearLocation: () => void;
+  formatDistance: (km: number) => string;
   filters: FilterState;
   setFilters: React.Dispatch<React.SetStateAction<FilterState>>;
   resetFilters: () => void;
@@ -105,7 +116,9 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const [currentScreen, setCurrentScreen] = useState<ScreenName>('home');
   const [venues, setVenues] = useState<Venue[]>(MOCK_VENUES);
   const [selectedVenueId, setSelectedVenueIdState] = useState<string>(MOCK_VENUES[0].id);
-  const [user, setUser] = useState<UserProfile>(CURRENT_USER);
+  const [user, setUser] = useState<UserProfile | null>(null);
+  const [userLocation, setUserLocation] = useState<{ lat: number; lng: number } | null>(null);
+  const [isLocating, setIsLocating] = useState<boolean>(false);
   const [firebaseUser, setFirebaseUser] = useState<FirebaseUser | null>(null);
   const [filters, setFilters] = useState<FilterState>(initialFilters);
   const [b2bSeats, setB2bSeats] = useState<number>(12);
@@ -128,6 +141,46 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const t = (key: keyof (typeof translations)['tr']): string => {
     const dict = translations[lang] || translations.tr;
     return dict[key] || translations.tr[key] || (key as string);
+  };
+
+  // Currency state (TRY / USD / EUR)
+  const [currency, setCurrencyState] = useState<Currency>(() => {
+    return (localStorage.getItem('listco_currency') as Currency) || 'TRY';
+  });
+
+  const setCurrency = (newCurrency: Currency) => {
+    setCurrencyState(newCurrency);
+    localStorage.setItem('listco_currency', newCurrency);
+    showToast(
+      lang === 'tr'
+        ? `Para birimi ${newCurrency === 'TRY' ? '₺ Türk Lirası' : newCurrency === 'USD' ? '$ US Dollar' : '€ Euro'} olarak güncellendi.`
+        : `Currency set to ${newCurrency}.`
+    );
+  };
+
+  const convertPrice = (amountInTRY: number): number => {
+    if (currency === 'USD') {
+      if (amountInTRY === 3850) return 115;
+      if (amountInTRY === 1250) return 39;
+      if (amountInTRY === 1650) return 49;
+      if (amountInTRY === 6200) return 185;
+      return Math.max(1, Math.round(amountInTRY / 33.5));
+    }
+    if (currency === 'EUR') {
+      if (amountInTRY === 3850) return 105;
+      if (amountInTRY === 1250) return 35;
+      if (amountInTRY === 1650) return 45;
+      if (amountInTRY === 6200) return 170;
+      return Math.max(1, Math.round(amountInTRY / 36.5));
+    }
+    return amountInTRY;
+  };
+
+  const formatPrice = (amountInTRY: number): string => {
+    const converted = convertPrice(amountInTRY);
+    if (currency === 'USD') return `$${converted.toLocaleString('en-US')}`;
+    if (currency === 'EUR') return `€${converted.toLocaleString('de-DE')}`;
+    return `₺${converted.toLocaleString('tr-TR')}`;
   };
 
   // Digital Pass & Turnstile State
@@ -227,12 +280,19 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const signOutUser = async () => {
     try {
       await signOut(auth);
-      setFirebaseUser(null);
-      showToast(lang === 'tr' ? 'Oturum kapatıldı.' : 'Signed out successfully.');
-      navigateTo('home');
     } catch (err) {
       console.warn('Sign out error:', err);
     }
+    setUser(null);
+    setFirebaseUser(null);
+    setCheckedInVenue(null);
+    setCheckedInSince(null);
+    setActiveCheckInId(null);
+    try {
+      localStorage.removeItem('listco_active_checkin');
+    } catch (e) {}
+    showToast(lang === 'tr' ? 'Oturum kapatıldı. Misafir moduna geçildi.' : 'Signed out. You are now in guest mode.');
+    navigateTo('home');
   };
 
   // Elapsed session timer calculation
@@ -330,15 +390,24 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
   // Live Check-in & Capacity Synchronization
   const checkInToVenue = async (venue: Venue) => {
+    if (!user) {
+      showToast(lang === 'tr' ? 'Turnikeden geçiş yapabilmek için lütfen giriş yapın.' : 'Please sign in to access turnstile.');
+      navigateTo('auth');
+      return;
+    }
     const now = new Date();
     setCheckedInVenue(venue);
     setCheckedInSince(now);
 
     // 1. Local optimistic user daily pass decrement
-    setUser((prev) => ({
-      ...prev,
-      dailyPassRemaining: Math.max(0, prev.dailyPassRemaining - 1)
-    }));
+    setUser((prev) =>
+      prev
+        ? {
+            ...prev,
+            dailyPassRemaining: Math.max(0, prev.dailyPassRemaining - 1)
+          }
+        : null
+    );
 
     // 2. Local optimistic venue capacity decrement
     setVenues((prevList) =>
@@ -413,11 +482,20 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   };
 
   const useCoffeeCredit = (): boolean => {
+    if (!user) {
+      showToast(lang === 'tr' ? 'Barista ikramı için lütfen giriş yapın.' : 'Please sign in to redeem barista coffee.');
+      navigateTo('auth');
+      return false;
+    }
     if (user.coffeeQuotaToday > 0) {
-      setUser((prev) => ({
-        ...prev,
-        coffeeQuotaToday: prev.coffeeQuotaToday - 1
-      }));
+      setUser((prev) =>
+        prev
+          ? {
+              ...prev,
+              coffeeQuotaToday: prev.coffeeQuotaToday - 1
+            }
+          : null
+      );
       showToast(lang === 'tr' ? 'Barista kuponu onaylandı! Afiyet olsun ☕' : 'Barista coupon redeemed! Enjoy your coffee ☕');
       return true;
     } else {
@@ -466,9 +544,65 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     return ok;
   };
 
+  // Geolocation & Distance Calculation Helpers
+  const requestLocation = (): Promise<boolean> => {
+    return new Promise((resolve) => {
+      if (!navigator.geolocation) {
+        showToast(
+          lang === 'tr'
+            ? 'Tarayıcınız konum servisini desteklemiyor. Şehir listesinden seçim yapabilirsiniz.'
+            : 'Geolocation is not supported by your browser. Please select from the city list.'
+        );
+        resolve(false);
+        return;
+      }
+
+      setIsLocating(true);
+      navigator.geolocation.getCurrentPosition(
+        (pos) => {
+          setIsLocating(false);
+          const coords = { lat: pos.coords.latitude, lng: pos.coords.longitude };
+          setUserLocation(coords);
+          // When location is given, expand to all cities so nearby spaces in adjacent districts are visible
+          setFilters((prev) => ({ ...prev, city: 'Tümü' }));
+          showToast(
+            lang === 'tr'
+              ? '📍 Konumunuz alındı! Size en yakın coworking alanları sıralandı.'
+              : '📍 Location detected! Workspaces sorted by distance.'
+          );
+          resolve(true);
+        },
+        (err) => {
+          setIsLocating(false);
+          console.warn('Geolocation permission error or unavailable:', err);
+          showToast(
+            lang === 'tr'
+              ? 'Konum izni alınamadı, şehir listesinden seçim yapabilirsiniz.'
+              : 'Location permission was not granted. Please select a city.'
+          );
+          resolve(false);
+        },
+        { timeout: 9000, enableHighAccuracy: true }
+      );
+    });
+  };
+
+  const clearLocation = () => {
+    setUserLocation(null);
+    showToast(lang === 'tr' ? 'Konum filtrelemesi kaldırıldı.' : 'Location filter cleared.');
+  };
+
+  const formatDistance = (km: number): string => {
+    if (km < 1) {
+      const meters = Math.round(km * 1000);
+      return `${meters}m`;
+    }
+    return `${km.toFixed(1)} km`;
+  };
+
   // Filtered venues calculation
-  const filteredVenues = venues.filter((venue) => {
-    if (!filters.radiusExpanded && filters.city && filters.city !== 'Tümü' && filters.city !== 'All') {
+  const baseFilteredVenues = venues.filter((venue) => {
+    if (!filters.radiusExpanded && !userLocation && filters.city && filters.city !== 'Tümü' && filters.city !== 'All') {
       if (venue.city.toLowerCase() !== filters.city.toLowerCase()) {
         return false;
       }
@@ -531,6 +665,30 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     return true;
   });
 
+  // Calculate distance for all matching venues when location is active
+  const venuesWithDistances: Venue[] = baseFilteredVenues.map((v) => {
+    if (userLocation && v.coordinates && v.coordinates.lat && v.coordinates.lng) {
+      const R = 6371; // km
+      const dLat = ((v.coordinates.lat - userLocation.lat) * Math.PI) / 180;
+      const dLon = ((v.coordinates.lng - userLocation.lng) * Math.PI) / 180;
+      const a =
+        Math.sin(dLat / 2) * Math.sin(dLat / 2) +
+        Math.cos((userLocation.lat * Math.PI) / 180) *
+          Math.cos((v.coordinates.lat * Math.PI) / 180) *
+          Math.sin(dLon / 2) *
+          Math.sin(dLon / 2);
+      const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+      const dist = R * c;
+      return { ...v, distanceKm: dist };
+    }
+    return { ...v, distanceKm: undefined };
+  });
+
+  // Sort by nearest distance if userLocation is active
+  const filteredVenues = userLocation
+    ? [...venuesWithDistances].sort((a, b) => (a.distanceKm ?? 999999) - (b.distanceKm ?? 999999))
+    : venuesWithDistances;
+
   const selectedVenue =
     venues.find((v) => v.id === selectedVenueId) || venues[0];
 
@@ -549,6 +707,15 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         lang,
         setLang,
         t,
+        currency,
+        setCurrency,
+        formatPrice,
+        convertPrice,
+        userLocation,
+        isLocating,
+        requestLocation,
+        clearLocation,
+        formatDistance,
         filters,
         setFilters,
         resetFilters,

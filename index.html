@@ -3,15 +3,99 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0" />
-    <title>listco.work - Ortak Çalışma &amp; Coworking Pazar Yeri</title>
-    <meta name="description" content="Türkiye genelinde 250+ prestijli coworking, hazır ofis ve otel lobi alanlarına anında turnike ve QR erişim sunan esnek çalışma platformu." />
-    <meta property="og:title" content="listco.work - Ortak Çalışma &amp; Coworking Pazar Yeri" />
-    <meta property="og:description" content="Türkiye genelinde 250+ prestijli coworking, hazır ofis ve otel lobi alanlarına anında turnike ve QR erişim sunan esnek çalışma platformu." />
+    <title>listco.work | Türkiye Genelinde 250+ Coworking, Toplantı Odası &amp; Listco Pass</title>
+    <meta name="description" content="Tek abonelikle tüm Türkiye'de coworking alanlarına, saatlik toplantı odalarına ve hazır ofislere anında QR turnikeyle erişin. Şirketler için tek faturalı kurumsal hibrit çalışma çözümü." />
+    <meta name="keywords" content="coworking, ortak çalışma alanı, listco pass, toplantı odası kiralama, hazır ofis, sanal ofis, dijital göçebe, digital nomad turkey, b2b hibrit ofis" />
+    <meta property="og:title" content="listco.work | Türkiye Genelinde 250+ Coworking, Toplantı Odası &amp; Listco Pass" />
+    <meta property="og:description" content="Tek abonelikle tüm Türkiye'de coworking alanlarına, saatlik toplantı odalarına ve hazır ofislere anında QR turnikeyle erişin. Şirketler için tek faturalı kurumsal hibrit çalışma çözümü." />
     <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="listco.work" />
     <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="listco.work | Türkiye Genelinde 250+ Coworking, Toplantı Odası &amp; Listco Pass" />
+    <meta name="twitter:description" content="Tek abonelikle tüm Türkiye'de coworking alanlarına, saatlik toplantı odalarına ve hazır ofislere anında QR turnikeyle erişin. Şirketler için tek faturalı kurumsal hibrit çalışma çözümü." />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
+    <!-- Semantic Schema.org Structured Data (JSON-LD) for SEO & AI Search Engines -->
+    <script type="application/ld+json">
+    {
+      "@context": "https://schema.org",
+      "@graph": [
+        {
+          "@type": "WebSite",
+          "@id": "https://listco.work/#website",
+          "url": "https://listco.work",
+          "name": "listco.work",
+          "description": "Türkiye Genelinde 250+ Coworking, Toplantı Odası ve Listco Pass Ağı",
+          "potentialAction": {
+            "@type": "SearchAction",
+            "target": {
+              "@type": "EntryPoint",
+              "urlTemplate": "https://listco.work/kesfet?q={search_term_string}"
+            },
+            "query-input": "required name=search_term_string"
+          }
+        },
+        {
+          "@type": "Organization",
+          "@id": "https://listco.work/#organization",
+          "name": "listco.work Teknoloji A.Ş.",
+          "url": "https://listco.work",
+          "logo": "https://listco.work/favicon.ico",
+          "description": "Türkiye'nin lider kurumsal coworking pazar yeri ve dijital turnike geçiş ağı platformu.",
+          "address": {
+            "@type": "PostalAddress",
+            "streetAddress": "Büyükdere Cad. No:199",
+            "addressLocality": "Levent, İstanbul",
+            "addressCountry": "TR"
+          },
+          "contactPoint": {
+            "@type": "ContactPoint",
+            "contactType": "Customer Support",
+            "email": "destek@listco.work",
+            "availableLanguage": ["Turkish", "English"]
+          }
+        },
+        {
+          "@type": "SoftwareApplication",
+          "@id": "https://listco.work/#app",
+          "name": "Listco Pass",
+          "applicationCategory": "BusinessApplication",
+          "operatingSystem": "Web, iOS, Android",
+          "offers": [
+            {
+              "@type": "Offer",
+              "name": "Nomad Weekly Pass",
+              "price": "1250",
+              "priceCurrency": "TRY",
+              "description": "7 gün geçerli dijital göçebe haftalık sınırsız coworking pass"
+            },
+            {
+              "@type": "Offer",
+              "name": "Flexi Pass",
+              "price": "1650",
+              "priceCurrency": "TRY",
+              "description": "Ayda 5 gün esnek coworking ve toplantı alanı erişimi"
+            },
+            {
+              "@type": "Offer",
+              "name": "Standart Listco Pass",
+              "price": "3850",
+              "priceCurrency": "TRY",
+              "description": "Ayda 15 gün coworking + 2 barista kahvesi"
+            },
+            {
+              "@type": "Offer",
+              "name": "Premium All-Access Pass",
+              "price": "6200",
+              "priceCurrency": "TRY",
+              "description": "Sınırsız 30 gün prestijli çalışma alanı ve 5 yıldızlı lounge erişimi"
+            }
+          ]
+        }
+      ]
+    }
+    </script>
   </head>
   <body class="bg-slate-50 text-slate-900 font-sans antialiased selection:bg-orange-100 selection:text-orange-900 min-h-screen">
     <div id="root"></div>

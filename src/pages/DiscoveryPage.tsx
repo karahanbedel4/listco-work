@@ -21,7 +21,8 @@ import {
   Eye,
   X,
   Database,
-  RefreshCw
+  RefreshCw,
+  Compass
 } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 import { ImageWithFallback } from '../components/common/ImageWithFallback';
@@ -39,7 +40,12 @@ export const DiscoveryPage: React.FC = () => {
     toggleSaveVenue,
     isVenueSaved,
     t,
-    seedDatabase
+    seedDatabase,
+    requestLocation,
+    isLocating,
+    userLocation,
+    clearLocation,
+    formatDistance
   } = useApp();
 
   const [isSeeding, setIsSeeding] = useState(false);
@@ -82,7 +88,10 @@ export const DiscoveryPage: React.FC = () => {
                 <MapPin className="w-3.5 h-3.5 text-brand-orange" />
                 <select
                   value={filters.city}
-                  onChange={(e) => setFilters({ ...filters, city: e.target.value })}
+                  onChange={(e) => {
+                    if (userLocation) clearLocation();
+                    setFilters({ ...filters, city: e.target.value });
+                  }}
                   aria-label="Şehir Seçimi"
                   className="bg-transparent border-none text-slate-900 font-semibold focus:outline-none cursor-pointer text-xs"
                 >
@@ -95,6 +104,45 @@ export const DiscoveryPage: React.FC = () => {
                   <option value="Tümü">Tüm Şehirler</option>
                 </select>
               </div>
+
+              {/* Geolocation Button */}
+              <button
+                type="button"
+                onClick={async () => {
+                  if (userLocation) {
+                    clearLocation();
+                  } else {
+                    await requestLocation();
+                  }
+                }}
+                disabled={isLocating}
+                className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold transition-all min-h-[44px] cursor-pointer ${
+                  userLocation
+                    ? 'bg-emerald-600 text-white shadow-sm ring-2 ring-emerald-300'
+                    : 'bg-emerald-50 text-emerald-900 hover:bg-emerald-100 border border-emerald-200'
+                }`}
+              >
+                <Compass className={`w-3.5 h-3.5 ${isLocating ? 'animate-spin' : ''}`} />
+                <span>
+                  {isLocating
+                    ? 'Konum Alınıyor...'
+                    : userLocation
+                    ? '📍 Size Göre Sıralı'
+                    : '📍 Yakınımdaki Ofisleri Bul'}
+                </span>
+                {userLocation && (
+                  <span
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      clearLocation();
+                    }}
+                    className="ml-1 text-white/80 hover:text-white px-1 font-bold"
+                    title="Konumu Sıfırla"
+                  >
+                    ✕
+                  </span>
+                )}
+              </button>
 
               {/* Instant Pass toggle pill */}
               <button
@@ -273,7 +321,7 @@ export const DiscoveryPage: React.FC = () => {
                 </button>
               </div>
             ) : (
-              filteredVenues.map((venue) => {
+              filteredVenues.map((venue, index) => {
                 const imgIdx = activeImageIndexes[venue.id] || 0;
                 const images = venue.galleryImages.length > 0 ? venue.galleryImages : [venue.coverImage];
                 const currentImg = images[imgIdx] || venue.coverImage;
@@ -380,6 +428,22 @@ export const DiscoveryPage: React.FC = () => {
                             <span className="text-slate-400 font-normal">({venue.reviewCount})</span>
                           </div>
                         </div>
+
+                        {/* Geolocation Distance Badge */}
+                        {venue.distanceKm !== undefined && (
+                          <div className="mb-2">
+                            {index === 0 ? (
+                              <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-emerald-50 text-emerald-800 text-[11px] font-bold border border-emerald-300 shadow-2xs">
+                                <span className="w-2 h-2 rounded-full bg-emerald-500 animate-ping" />
+                                <span>📍 Size {formatDistance(venue.distanceKm)} mesafede (En Yakın Şube)</span>
+                              </span>
+                            ) : (
+                              <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-slate-100 text-slate-700 text-[11px] font-semibold">
+                                <span>📍 Size {formatDistance(venue.distanceKm)}</span>
+                              </span>
+                            )}
+                          </div>
+                        )}
 
                         {/* Venue Title */}
                         <h3 className="font-display text-lg font-bold text-slate-900 leading-snug group-hover:text-brand-orange transition-colors">
@@ -572,6 +636,12 @@ export const DiscoveryPage: React.FC = () => {
                       <div className="flex-1 min-w-0">
                         <div className="flex items-center gap-1.5 text-xs text-slate-500">
                           <span>{selectedMapPin.shortLocation}</span>
+                          {selectedMapPin.distanceKm !== undefined && (
+                            <>
+                              <span>·</span>
+                              <span className="text-emerald-700 font-bold">📍 {formatDistance(selectedMapPin.distanceKm)}</span>
+                            </>
+                          )}
                           <span>·</span>
                           <span className="text-amber-600 font-bold flex items-center">
                             ★ {selectedMapPin.rating}

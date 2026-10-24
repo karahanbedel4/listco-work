@@ -65,10 +65,39 @@ export const MOCK_HOT_DEALS: HotDeal[] = [
 
 export const MOCK_PRICING_PLANS: PricingPlan[] = [
   {
+    id: 'plan_nomad',
+    name: 'Nomad Weekly Pass',
+    badge: 'DIGITAL NOMAD',
+    monthlyPrice: 1250,
+    usdPrice: 39,
+    eurPrice: 35,
+    isWeekly: true,
+    billingPeriodText: '7 gün geçerli',
+    targetAudience: 'Global Gezginler, Dijital Göçebeler ve Şehre Kısa Süreli Gelenler',
+    description: '7 gün boyunca kesintisiz geçerli, Türkiye genelinde 250+ anlaşmalı şubede sınırsız turnike geçişi.',
+    features: [
+      '7 gün boyunca tüm şubelere sınırsız giriş',
+      'Tüm Türkiye genelinde 250+ prestijli ortak alan',
+      'Anında taranabilir mobil turnike QR ve PIN kodu',
+      'Her gün 2 adet ücretsiz taze barista kahvesi',
+      '1000 Mbps simetrik gigabit fiber internet',
+      'İngilizce & Türkçe 7/24 concierge desteği',
+      'Sıfır depozito, taahhütsüz tek seferlik ödeme'
+    ],
+    excludedFeatures: [
+      'Toplantı odası rezervasyon kredisi',
+      'Yasal şirket adresi tescili'
+    ],
+    ctaText: 'Nomad Pass Satın Al'
+  },
+  {
     id: 'plan_starter',
     name: 'Flexi Pass (Hafif Çalışan)',
     badge: 'AYDA 5 GÜN',
     monthlyPrice: 1650,
+    usdPrice: 49,
+    eurPrice: 45,
+    billingPeriodText: 'aylık',
     targetAudience: 'Freelancerlar ve haftada 1-2 gün evden kaçmak isteyenler',
     description: 'Türkiye genelinde standart ortak çalışma alanlarında ayda 5 tam gün serbest masa hakkı.',
     features: [
@@ -87,10 +116,13 @@ export const MOCK_PRICING_PLANS: PricingPlan[] = [
   },
   {
     id: 'plan_standard',
-    name: 'Standart MultiPass™',
+    name: 'Standart Listco Pass',
     badge: 'EN POPÜLER',
     highlighted: true,
     monthlyPrice: 3850,
+    usdPrice: 115,
+    eurPrice: 105,
+    billingPeriodText: 'aylık',
     targetAudience: 'Hibrit çalışan profesyoneller ve dinamik saha ekipleri',
     description: 'Ayda 15 gün boyunca yüzlerce coworking lokasyonunda dilediğiniz masaya geçin ve çalışın.',
     features: [
@@ -111,6 +143,9 @@ export const MOCK_PRICING_PLANS: PricingPlan[] = [
     name: 'Premium All-Access Pass',
     badge: 'SINIRSIZ ERİŞİM',
     monthlyPrice: 6200,
+    usdPrice: 185,
+    eurPrice: 170,
+    billingPeriodText: 'aylık',
     targetAudience: 'C-Level yöneticiler, kurucular ve yoğun seyahat eden ekipler',
     description: 'Sınırsız gün! 5 yıldızlı otel loungeları, plazalar ve VIP toplantı odaları dahil tam yetki.',
     features: [

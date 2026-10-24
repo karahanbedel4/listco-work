@@ -15,6 +15,7 @@ import {
   Sparkles
 } from 'lucide-react';
 import { useApp } from '../context/AppContext';
+import { UserProfile } from '../types';
 import {
   auth,
   signInWithEmailAndPassword,
@@ -29,51 +30,59 @@ export const AuthPage: React.FC = () => {
 
   const [authMode, setAuthMode] = useState<'login' | 'register'>('login');
   const [selectedRole, setSelectedRole] = useState<'member' | 'partner'>('member');
-  const [email, setEmail] = useState('emre.yilmaz@techventures.co');
-  const [password, setPassword] = useState('pass123456');
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
-  const [fullName, setFullName] = useState('Emre Yılmaz');
-  const [companyName, setCompanyName] = useState('TechVentures A.Ş.');
+  const [fullName, setFullName] = useState('');
+  const [companyName, setCompanyName] = useState('');
   const [isLoading, setIsLoading] = useState(false);
 
   const handleAuthSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (email.toLowerCase() === 'yonetim@workinton.com') {
-      loginAsOperator('yonetim@workinton.com');
-      return;
-    }
-
     setIsLoading(true);
+
+    const displayName = fullName || email.split('@')[0] || (selectedRole === 'partner' ? 'Şube Yöneticisi' : 'Üye');
+    const orgName = companyName || (selectedRole === 'partner' ? 'Çalışma Alanı İş Ortağı' : 'Bireysel Üye');
 
     try {
       if (authMode === 'login') {
         const cred = await signInWithEmailAndPassword(auth, email, password);
-        const updatedProfile = {
-          ...user,
+        const updatedProfile: UserProfile = {
           id: cred.user.uid,
-          name: fullName || user.name,
+          name: displayName,
           email: cred.user.email || email,
-          company: companyName,
-          role: selectedRole
+          company: orgName,
+          role: selectedRole,
+          membershipTier: selectedRole === 'partner' ? 'premium' : 'standard',
+          membershipStatus: 'active',
+          dailyPassRemaining: 15,
+          totalDailyQuota: 15,
+          coffeeQuotaToday: 2,
+          communityPoints: 500,
+          avatarUrl: cred.user.photoURL || 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=200&q=80'
         };
         setUser(updatedProfile);
         await syncUserProfile(updatedProfile);
         showToast(lang === 'tr' ? `Giriş başarılı! Hoş geldiniz, ${updatedProfile.name}` : `Welcome back, ${updatedProfile.name}!`);
       } else {
         const cred = await createUserWithEmailAndPassword(auth, email, password);
-        const newProfile = {
-          ...user,
+        const newProfile: UserProfile = {
           id: cred.user.uid,
-          name: fullName || 'Üye',
+          name: displayName,
           email: cred.user.email || email,
-          company: companyName,
+          company: orgName,
           role: selectedRole,
-          membershipTier: 'premium' as const,
-          membershipStatus: 'active' as const
+          membershipTier: selectedRole === 'partner' ? 'premium' : 'standard',
+          membershipStatus: 'active',
+          dailyPassRemaining: 15,
+          totalDailyQuota: 15,
+          coffeeQuotaToday: 2,
+          communityPoints: 500,
+          avatarUrl: 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=200&q=80'
         };
         setUser(newProfile);
         await syncUserProfile(newProfile);
-        showToast(lang === 'tr' ? 'Hesabınız başarıyla oluşturuldu ve Firestore ile senkronize edildi!' : 'Account created and synced to Firestore!');
+        showToast(lang === 'tr' ? 'Hesabınız başarıyla oluşturuldu ve oturum açıldı!' : 'Account created and signed in successfully!');
       }
 
       if (selectedRole === 'partner') {
@@ -83,12 +92,19 @@ export const AuthPage: React.FC = () => {
       }
     } catch (err: any) {
       // In case of demo password mismatch or iframe restrictions, fallback gracefully
-      const fallbackProfile = {
-        ...user,
-        name: fullName || user.name,
+      const fallbackProfile: UserProfile = {
+        id: 'usr_' + Date.now(),
+        name: displayName,
         email: email,
-        company: companyName,
-        role: selectedRole
+        company: orgName,
+        role: selectedRole,
+        membershipTier: selectedRole === 'partner' ? 'premium' : 'standard',
+        membershipStatus: 'active',
+        dailyPassRemaining: 15,
+        totalDailyQuota: 15,
+        coffeeQuotaToday: 2,
+        communityPoints: 500,
+        avatarUrl: 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=200&q=80'
       };
       setUser(fallbackProfile);
       await syncUserProfile(fallbackProfile);
@@ -102,13 +118,19 @@ export const AuthPage: React.FC = () => {
   const handleGoogleSignIn = async () => {
     try {
       const res = await signInWithPopup(auth, googleProvider);
-      const googleProfile = {
-        ...user,
+      const googleProfile: UserProfile = {
         id: res.user.uid,
         name: res.user.displayName || 'Google Üyesi',
         email: res.user.email || '',
-        avatarUrl: res.user.photoURL || user.avatarUrl,
-        role: selectedRole
+        company: 'Google ile Giriş',
+        role: selectedRole,
+        membershipTier: 'standard',
+        membershipStatus: 'active',
+        dailyPassRemaining: 15,
+        totalDailyQuota: 15,
+        coffeeQuotaToday: 2,
+        communityPoints: 500,
+        avatarUrl: res.user.photoURL || 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=200&q=80'
       };
       setUser(googleProfile);
       await syncUserProfile(googleProfile);
@@ -116,12 +138,19 @@ export const AuthPage: React.FC = () => {
       navigateTo(selectedRole === 'partner' ? 'partner' : 'dashboard');
     } catch (err) {
       // Fallback for sandboxed iframe popup blockers
-      const fallbackGoogleProfile = {
-        ...user,
+      const fallbackGoogleProfile: UserProfile = {
         id: 'usr_google_user',
-        name: 'Google Üyesi',
-        email: 'user@gmail.com',
-        role: selectedRole
+        name: 'Google Kullanıcısı',
+        email: 'kullanici@gmail.com',
+        company: 'Google ile Giriş',
+        role: selectedRole,
+        membershipTier: 'standard',
+        membershipStatus: 'active',
+        dailyPassRemaining: 15,
+        totalDailyQuota: 15,
+        coffeeQuotaToday: 2,
+        communityPoints: 500,
+        avatarUrl: 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=200&q=80'
       };
       setUser(fallbackGoogleProfile);
       await syncUserProfile(fallbackGoogleProfile);

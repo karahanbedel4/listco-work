@@ -23,7 +23,7 @@ import { useApp } from '../context/AppContext';
 import { ImageWithFallback } from '../components/common/ImageWithFallback';
 
 export const VenueDetailPage: React.FC = () => {
-  const { selectedVenue, navigateTo, toggleSaveVenue, isVenueSaved, showToast } = useApp();
+  const { selectedVenue, navigateTo, toggleSaveVenue, isVenueSaved, showToast, formatPrice } = useApp();
 
   const [activePhotoIndex, setActivePhotoIndex] = useState(0);
 
@@ -207,7 +207,7 @@ export const VenueDetailPage: React.FC = () => {
                     <div className="text-right shrink-0">
                       {unit.hourlyPrice ? (
                         <p className="font-display text-base font-bold text-slate-900">
-                          ₺{unit.hourlyPrice} <span className="text-xs font-normal text-slate-500">/saat</span>
+                          {formatPrice(unit.hourlyPrice)} <span className="text-xs font-normal text-slate-500">/saat</span>
                         </p>
                       ) : (
                         <p className="text-xs font-bold text-emerald-600">Üyelik Hakkıyla Ücretsiz</p>

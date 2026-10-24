@@ -150,7 +150,37 @@ export const PartnerDashboardPage: React.FC = () => {
     }
   };
 
-  const isOperator = user.role === 'partner' || user.email === 'yonetim@workinton.com';
+  if (!user || user.role !== 'partner') {
+    return (
+      <div className="min-h-screen bg-slate-50 pt-32 pb-16 flex items-center justify-center">
+        <div className="max-w-md w-full mx-auto px-4 text-center space-y-4">
+          <div className="w-16 h-16 rounded-2xl bg-blue-100 text-blue-600 flex items-center justify-center mx-auto text-2xl font-black">
+            🏢
+          </div>
+          <h2 className="font-display text-2xl font-bold text-slate-900">
+            Şube Yönetim Portalı
+          </h2>
+          <p className="text-slate-600 text-sm">
+            Bu alana yalnızca yetkili ortak çalışma alanı işletmecileri ve şube müdürleri erişebilir.
+          </p>
+          <div className="pt-2 flex flex-col gap-2">
+            <button
+              onClick={() => navigateTo('auth')}
+              className="w-full py-3.5 bg-slate-900 hover:bg-black text-white font-bold text-sm rounded-xl transition-colors shadow-md"
+            >
+              İş Ortağı Girişi Yap
+            </button>
+            <button
+              onClick={() => navigateTo('onboarding')}
+              className="w-full py-3 bg-white border border-slate-200 text-slate-700 font-semibold text-xs rounded-xl hover:bg-slate-50 transition-colors"
+            >
+              Yeni Mekan & Şube Başvurusu Yap
+            </button>
+          </div>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="min-h-screen bg-slate-50 pt-24 pb-16">
@@ -168,32 +198,19 @@ export const PartnerDashboardPage: React.FC = () => {
               </span>
             </div>
             <h1 className="font-display text-2xl sm:text-3xl font-extrabold text-slate-900">
-              Workinton Coworking & Şube Yönetimi
+              {user.company || 'Ortak Çalışma Alanı'} Şube Yönetimi
             </h1>
             <p className="text-xs text-slate-500">
-              Aktif Profil:{' '}
-              <span className="font-bold text-slate-800">{user.email}</span> ({user.name} · {user.company})
+              Yetkili Profil:{' '}
+              <span className="font-bold text-slate-800">{user.email}</span> ({user.name})
             </p>
           </div>
 
           <div className="flex flex-wrap items-center gap-2.5 shrink-0">
-            {!isOperator || user.email !== 'yonetim@workinton.com' ? (
-              <button
-                type="button"
-                onClick={() => loginAsOperator('yonetim@workinton.com')}
-                className="px-4 py-2.5 rounded-xl bg-slate-900 hover:bg-black text-white text-xs font-bold flex items-center gap-2 transition-all shadow-sm"
-              >
-                <span>🏢 Demo Şirket Girişi Yap</span>
-                <span className="text-[10px] bg-brand-orange text-white px-2 py-0.5 rounded font-mono">
-                  yonetim@workinton.com
-                </span>
-              </button>
-            ) : (
-              <div className="px-4 py-2 rounded-xl bg-emerald-50 border border-emerald-200 text-xs font-bold text-emerald-800 flex items-center gap-2">
-                <ShieldCheck className="w-4 h-4 text-emerald-600" />
-                <span>Yönetici Oturumu Aktif</span>
-              </div>
-            )}
+            <div className="px-4 py-2 rounded-xl bg-emerald-50 border border-emerald-200 text-xs font-bold text-emerald-800 flex items-center gap-2">
+              <ShieldCheck className="w-4 h-4 text-emerald-600" />
+              <span>İş Ortağı Yetkisi Doğrulandı</span>
+            </div>
 
             <button
               type="button"

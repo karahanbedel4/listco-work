@@ -261,13 +261,16 @@ export async function recordOrder(orderData: {
   totalAmount: number;
   companyTitle?: string;
   paymentMethod: string;
+  proformaNo?: string;
+  taxNumber?: string;
+  taxOffice?: string;
 }) {
   try {
     const orderId = 'ord_' + Date.now();
     await setDoc(doc(db, 'orders', orderId), {
       id: orderId,
       ...orderData,
-      status: 'paid',
+      status: orderData.paymentMethod === 'bank_transfer' ? 'pending_wire' : 'paid',
       createdAt: new Date().toISOString()
     });
     return orderId;

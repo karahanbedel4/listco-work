@@ -19,6 +19,38 @@ import { useApp } from '../context/AppContext';
 export const UserDashboardPage: React.FC = () => {
   const { user, navigateTo, checkedInVenue } = useApp();
 
+  if (!user) {
+    return (
+      <div className="min-h-screen bg-slate-50 pt-32 pb-16 flex items-center justify-center">
+        <div className="max-w-md w-full mx-auto px-4 text-center space-y-4">
+          <div className="w-16 h-16 rounded-2xl bg-orange-100 text-brand-orange flex items-center justify-center mx-auto text-2xl font-black">
+            L
+          </div>
+          <h2 className="font-display text-2xl font-bold text-slate-900">
+            Üye Paneline Erişmek İçin Giriş Yapın
+          </h2>
+          <p className="text-slate-600 text-sm">
+            Kalan günlük geçiş haklarınızı, faturalarınızı ve turnike kullanım geçmişinizi görüntülemek için oturum açın.
+          </p>
+          <div className="pt-2 flex flex-col gap-2">
+            <button
+              onClick={() => navigateTo('auth')}
+              className="w-full py-3.5 bg-slate-900 hover:bg-black text-white font-bold text-sm rounded-xl transition-colors shadow-md"
+            >
+              Giriş Yap / Üye Ol
+            </button>
+            <button
+              onClick={() => navigateTo('pricing')}
+              className="w-full py-3 bg-white border border-slate-200 text-slate-700 font-semibold text-xs rounded-xl hover:bg-slate-50 transition-colors"
+            >
+              Listco Pass Paketlerini İncele
+            </button>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div className="min-h-screen bg-slate-50 pt-24 pb-16">
       <div className="max-w-[1240px] mx-auto px-4 sm:px-6 lg:px-8 space-y-8">

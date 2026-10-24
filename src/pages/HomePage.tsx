@@ -16,14 +16,25 @@ import {
   ArrowRight,
   CheckCircle2,
   Building2,
-  QrCode
+  QrCode,
+  Compass
 } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 import { ImageWithFallback } from '../components/common/ImageWithFallback';
 import { MOCK_VENUES, MOCK_HOT_DEALS } from '../data/mockData';
 
 export const HomePage: React.FC = () => {
-  const { navigateTo, setSelectedVenueId, setFilters, filters, t } = useApp();
+  const {
+    navigateTo,
+    setSelectedVenueId,
+    setFilters,
+    filters,
+    t,
+    formatPrice,
+    requestLocation,
+    isLocating,
+    userLocation
+  } = useApp();
 
   const [activeTab, setActiveTab] = useState<'pass' | 'meeting' | 'ready_office' | 'virtual_office'>('pass');
   const [searchCity, setSearchCity] = useState('İstanbul');
@@ -246,6 +257,27 @@ export const HomePage: React.FC = () => {
                 </div>
               </div>
 
+              {/* Geolocation Quick Trigger */}
+              <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
+                <button
+                  type="button"
+                  onClick={async () => {
+                    const ok = await requestLocation();
+                    if (ok) {
+                      navigateTo('discovery');
+                    }
+                  }}
+                  disabled={isLocating}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-emerald-50 hover:bg-emerald-100 text-emerald-900 font-bold text-xs border border-emerald-200 transition-all shadow-2xs cursor-pointer"
+                >
+                  <Compass className={`w-3.5 h-3.5 text-emerald-600 ${isLocating ? 'animate-spin' : ''}`} />
+                  <span>{isLocating ? 'Konum Alınıyor...' : userLocation ? '📍 Konumunuza Göre Sıralı' : '📍 Yakınımdaki Ofisleri Bul'}</span>
+                </button>
+                <span className="text-[11px] text-slate-400 hidden sm:inline">
+                  {userLocation ? 'Mekanlar mesafeye göre listeleniyor' : 'Tek tıkla konumunuza en yakın coworking alanlarını listeleyin'}
+                </span>
+              </div>
+
               {/* Dynamic Feature Sub-bar & Subscription Boost Callout */}
               <div className="pt-2 border-t border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs">
                 {activeTab === 'pass' && (
@@ -435,10 +467,10 @@ export const HomePage: React.FC = () => {
                 <div className="flex items-baseline justify-between pt-2 border-t border-slate-100">
                   <div>
                     <span className="text-xs text-slate-400 line-through">
-                      ₺{deal.originalPrice}
+                      {formatPrice(deal.originalPrice)}
                     </span>
                     <span className="font-display text-xl font-black text-brand-orange ml-2">
-                      ₺{deal.discountedPrice}
+                      {formatPrice(deal.discountedPrice)}
                     </span>
                     <span className="text-[11px] text-slate-400"> /{deal.unit}</span>
                   </div>

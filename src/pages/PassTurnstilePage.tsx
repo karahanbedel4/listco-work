@@ -31,7 +31,8 @@ export const PassTurnstilePage: React.FC = () => {
     checkInToVenue,
     checkOutVenue,
     useCoffeeCredit,
-    showToast
+    showToast,
+    navigateTo
   } = useApp();
 
   const [copiedPin, setCopiedPin] = useState(false);
@@ -104,23 +105,41 @@ export const PassTurnstilePage: React.FC = () => {
 
           {/* Member Identity Strip */}
           <div className="px-6 py-4 flex items-center justify-between border-b border-slate-100">
-            <div className="flex items-center gap-3">
-              <img
-                src={user.avatarUrl}
-                alt={user.name}
-                className="w-10 h-10 rounded-full object-cover ring-2 ring-orange-200"
-              />
-              <div>
-                <h3 className="font-display text-sm font-bold text-slate-900">{user.name}</h3>
-                <p className="text-[11px] text-slate-500">{user.company || 'Bireysel Üye'}</p>
+            {user ? (
+              <>
+                <div className="flex items-center gap-3">
+                  <img
+                    src={user.avatarUrl}
+                    alt={user.name}
+                    className="w-10 h-10 rounded-full object-cover ring-2 ring-orange-200"
+                  />
+                  <div>
+                    <h3 className="font-display text-sm font-bold text-slate-900">{user.name}</h3>
+                    <p className="text-[11px] text-slate-500">{user.company || 'Bireysel Üye'}</p>
+                  </div>
+                </div>
+                <div className="text-right">
+                  <span className="font-display text-xs font-black text-brand-orange bg-orange-50 px-2.5 py-1 rounded-lg uppercase">
+                    {user.membershipTier} ÜYE
+                  </span>
+                  <p className="text-[10px] text-slate-400 mt-0.5">{user.dailyPassRemaining} Giriş Kaldı</p>
+                </div>
+              </>
+            ) : (
+              <div className="w-full flex items-center justify-between">
+                <div>
+                  <h3 className="font-display text-sm font-bold text-slate-900">Misafir Kullanıcı</h3>
+                  <p className="text-[11px] text-slate-500">Turnikeyi kullanmak için oturum açın</p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => navigateTo('auth')}
+                  className="px-3.5 py-2 rounded-xl bg-slate-900 hover:bg-black text-white text-xs font-bold transition-colors"
+                >
+                  Giriş Yap
+                </button>
               </div>
-            </div>
-            <div className="text-right">
-              <span className="font-display text-xs font-black text-brand-orange bg-orange-50 px-2.5 py-1 rounded-lg">
-                PREMIUM ÜYE
-              </span>
-              <p className="text-[10px] text-slate-400 mt-0.5">{user.dailyPassRemaining} Giriş Kaldı</p>
-            </div>
+            )}
           </div>
 
           {/* Dynamic Laser Animated Real QR Code Centerpiece */}
@@ -134,7 +153,7 @@ export const PassTurnstilePage: React.FC = () => {
               <div className="w-52 h-52 flex items-center justify-center bg-white p-3 rounded-xl shadow-xs">
                 <QRCodeSVG
                   value={JSON.stringify({
-                    userId: user.id,
+                    userId: user?.id || 'guest',
                     venueId: selectedVenue.id,
                     timestamp: qrTimestamp,
                     pin: passPin
@@ -322,7 +341,7 @@ export const PassTurnstilePage: React.FC = () => {
                 <div className="flex items-center justify-between">
                   <Coffee className="w-4 h-4 text-amber-700" />
                   <span className="text-[10px] font-bold text-amber-800 bg-amber-200/60 px-1.5 py-0.5 rounded">
-                    {user.coffeeQuotaToday} Adet
+                    {user ? user.coffeeQuotaToday : 0} Adet
                   </span>
                 </div>
                 <p className="font-bold text-xs text-amber-950 mt-1">Barista Kahvesi</p>
