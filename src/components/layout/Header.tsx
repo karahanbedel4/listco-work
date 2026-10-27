@@ -15,7 +15,8 @@ import {
   Globe,
   LogIn,
   Heart,
-  Settings
+  Settings,
+  Mail
 } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
 
@@ -105,6 +106,17 @@ export const Header: React.FC = () => {
             >
               <CreditCard className="w-4 h-4 text-brand-blue" />
               <span>{t('b2bCheckout')}</span>
+            </button>
+            <button
+              onClick={() => navigateTo('gmail-center')}
+              className={`px-3.5 py-2 font-display text-sm font-semibold rounded-lg transition-all min-h-[44px] flex items-center gap-1.5 ${
+                currentScreen === 'gmail-center'
+                  ? 'bg-slate-100 text-slate-900 font-bold'
+                  : 'text-slate-600 hover:text-slate-900 hover:bg-slate-50'
+              }`}
+            >
+              <Mail className="w-4 h-4 text-emerald-600" />
+              <span>Gmail & Mail Merkezi</span>
             </button>
             {user && user.role === 'partner' && (
               <button

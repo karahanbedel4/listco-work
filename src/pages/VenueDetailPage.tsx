@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import {
   MapPin,
   Wifi,
@@ -21,9 +21,27 @@ import {
 } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 import { ImageWithFallback } from '../components/common/ImageWithFallback';
+import { updatePageSEO, getVenueSEOData } from '../utils/seo';
 
 export const VenueDetailPage: React.FC = () => {
-  const { selectedVenue, navigateTo, toggleSaveVenue, isVenueSaved, showToast, formatPrice } = useApp();
+  const {
+    selectedVenue,
+    navigateTo,
+    toggleSaveVenue,
+    isVenueSaved,
+    showToast,
+    formatPrice,
+    userLocation,
+    formatDistance,
+    requestLocation
+  } = useApp();
+
+  useEffect(() => {
+    if (selectedVenue) {
+      const seo = getVenueSEOData(selectedVenue);
+      updatePageSEO(seo);
+    }
+  }, [selectedVenue]);
 
   const [activePhotoIndex, setActivePhotoIndex] = useState(0);
 
@@ -364,6 +382,119 @@ export const VenueDetailPage: React.FC = () => {
                 <div className="flex items-center gap-2">
                   <CheckCircle2 className="w-4 h-4 text-emerald-500 shrink-0" />
                   <span>Ergonomik Herman Miller Aeron Masalar</span>
+                </div>
+              </div>
+            </div>
+
+            {/* GOOGLE MAPS & LOCATION / DIRECTIONS SECTION */}
+            <div className="bg-white p-6 sm:p-8 rounded-3xl border border-slate-200 shadow-xs space-y-5">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-100 pb-4">
+                <div>
+                  <div className="flex items-center gap-2">
+                    <span className="w-2.5 h-2.5 rounded-full bg-brand-orange animate-pulse" />
+                    <span className="text-[11px] font-bold text-brand-orange uppercase tracking-wider">
+                      GOOGLE HARİTALAR & KONUM
+                    </span>
+                  </div>
+                  <h3 className="font-display text-xl font-extrabold text-slate-900 mt-1">
+                    Şube Konumu ve Canlı Harita
+                  </h3>
+                  <p className="text-xs text-slate-500 mt-0.5">
+                    {selectedVenue.address}
+                  </p>
+                </div>
+
+                {/* Distance Badge if user location is active, or trigger button if not */}
+                {selectedVenue.distanceKm !== undefined ? (
+                  <div className="px-3.5 py-2 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs font-bold flex items-center gap-1.5 shrink-0">
+                    <Compass className="w-4 h-4 text-emerald-600" />
+                    <span>Bulunduğunuz yere {formatDistance(selectedVenue.distanceKm)}</span>
+                  </div>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      await requestLocation();
+                    }}
+                    className="px-3.5 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-bold flex items-center gap-1.5 transition-colors shrink-0 cursor-pointer"
+                  >
+                    <Compass className="w-4 h-4 text-brand-orange" />
+                    <span>Bana Olan Mesafeyi Hesapla</span>
+                  </button>
+                )}
+              </div>
+
+              {/* Interactive Google Maps Embed with Venue Coordinates */}
+              <div className="relative rounded-2xl overflow-hidden border border-slate-200 shadow-inner bg-slate-100 aspect-[16/9] sm:aspect-[21/9] min-h-[300px]">
+                <iframe
+                  title={`${selectedVenue.name} Google Haritası`}
+                  src={`https://maps.google.com/maps?q=${selectedVenue.coordinates.lat},${selectedVenue.coordinates.lng}&hl=tr&z=16&output=embed`}
+                  className="w-full h-full border-0"
+                  loading="lazy"
+                  allowFullScreen
+                />
+              </div>
+
+              {/* Action Buttons for External Maps & Directions */}
+              <div className="flex flex-wrap items-center gap-3 pt-1">
+                <a
+                  href={`https://www.google.com/maps/dir/?api=1&destination=${selectedVenue.coordinates.lat},${selectedVenue.coordinates.lng}`}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="px-5 py-3 rounded-xl bg-slate-900 hover:bg-brand-navy text-white text-xs font-bold flex items-center gap-2 shadow-xs transition-colors"
+                >
+                  <MapPin className="w-4 h-4 text-brand-orange" />
+                  <span>Google Haritalar'da Yol Tarifi Al</span>
+                </a>
+
+                <a
+                  href={`https://maps.apple.com/?daddr=${selectedVenue.coordinates.lat},${selectedVenue.coordinates.lng}`}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="px-4 py-3 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-bold flex items-center gap-2 transition-colors"
+                >
+                  <span> Apple Haritalar</span>
+                </a>
+
+                <button
+                  type="button"
+                  onClick={() => {
+                    navigator.clipboard?.writeText(selectedVenue.address);
+                    showToast('Adres panoya kopyalandı! 📋');
+                  }}
+                  className="px-4 py-3 rounded-xl bg-white border border-slate-200 hover:bg-slate-50 text-slate-700 text-xs font-semibold flex items-center gap-1.5 transition-colors"
+                >
+                  <span>Adresi Kopyala</span>
+                </button>
+              </div>
+
+              {/* Transit & Parking Details Bento */}
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-2">
+                <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-200/80 space-y-1">
+                  <span className="text-[10px] uppercase font-bold text-slate-400 block tracking-wider">
+                    METRO & TOPLU TAŞIMA
+                  </span>
+                  <p className="text-xs font-bold text-slate-800">
+                    {selectedVenue.metroDistanceText || `${selectedVenue.district} Merkez 2 dk`}
+                  </p>
+                </div>
+
+                <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-200/80 space-y-1">
+                  <span className="text-[10px] uppercase font-bold text-slate-400 block tracking-wider">
+                    OTOPARK & VALE
+                  </span>
+                  <p className="text-xs font-bold text-slate-800">
+                    {selectedVenue.features.parking ? 'Kapalı Otopark & Vale Mevcut' : 'Cadde Üzeri / Çevre Otoparklar'}
+                  </p>
+                </div>
+
+                <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-200/80 space-y-1">
+                  <span className="text-[10px] uppercase font-bold text-slate-400 block tracking-wider">
+                    GPS KOORDİNATLARI
+                  </span>
+                  <p className="text-xs font-mono font-bold text-slate-700">
+                    {selectedVenue.coordinates.lat.toFixed(4)}° N, {selectedVenue.coordinates.lng.toFixed(4)}° E
+                  </p>
                 </div>
               </div>
             </div>

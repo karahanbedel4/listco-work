@@ -1,0 +1,6 @@
+{
+  "summary":  "Complete implementation plan for Gmail integration covering Google Sign-In, membership registration & approvals, monthly billing tracking emails, QR check-in notifications, and active events/announcements inbox in listco.work.",
+  "updatedAt":  "2026-10-25T16:44:08.569571977Z",
+  "requestFeedback":  true,
+  "userFacing":  true
+}

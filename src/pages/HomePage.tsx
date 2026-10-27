@@ -22,8 +22,16 @@ import {
 import { useApp } from '../context/AppContext';
 import { ImageWithFallback } from '../components/common/ImageWithFallback';
 import { MOCK_VENUES, MOCK_HOT_DEALS } from '../data/mockData';
+import { updatePageSEO } from '../utils/seo';
 
 export const HomePage: React.FC = () => {
+  useEffect(() => {
+    updatePageSEO({
+      title: 'listco.work | Türkiye Genelinde 250+ Coworking, Toplantı Odası & Listco Pass',
+      description: 'Tek abonelikle tüm Türkiye\'de coworking alanlarına, saatlik toplantı odalarına ve hazır ofislere anında QR turnikeyle erişin. Şirketler için tek faturalı kurumsal hibrit çalışma çözümü.',
+      canonicalPath: '/'
+    });
+  }, []);
   const {
     navigateTo,
     setSelectedVenueId,
@@ -32,8 +40,11 @@ export const HomePage: React.FC = () => {
     t,
     formatPrice,
     requestLocation,
+    setUserLocationManual,
+    clearLocation,
     isLocating,
-    userLocation
+    userLocation,
+    filteredVenues
   } = useApp();
 
   const [activeTab, setActiveTab] = useState<'pass' | 'meeting' | 'ready_office' | 'virtual_office'>('pass');
@@ -108,9 +119,72 @@ export const HomePage: React.FC = () => {
           </p>
 
           {/* Floating Glassmorphic Smart Search & Booking Bar */}
-          <div className="max-w-4xl mx-auto bg-white/95 backdrop-blur-xl rounded-2xl p-4 sm:p-5 shadow-2xl text-left border border-white/30 mt-6">
+          <div className="max-w-4xl mx-auto bg-white/95 backdrop-blur-xl rounded-2xl p-4 sm:p-5 shadow-2xl text-left border border-white/30 mt-6 space-y-3.5">
+            {/* Proactive Geolocation Prompt Banner */}
+            {!userLocation ? (
+              <div className="p-3 sm:p-3.5 bg-gradient-to-r from-emerald-50 via-teal-50 to-orange-50 rounded-xl border border-emerald-200/90 flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-2xs">
+                <div className="flex items-center gap-3">
+                  <div className="w-9 h-9 rounded-xl bg-emerald-600 text-white flex items-center justify-center shrink-0 shadow-xs">
+                    <Compass className={`w-5 h-5 ${isLocating ? 'animate-spin' : ''}`} />
+                  </div>
+                  <div>
+                    <p className="text-xs font-bold text-slate-900 flex items-center gap-1.5">
+                      <span>📍 Size En Yakın Çalışma Alanını Önerelim</span>
+                      <span className="text-[10px] font-bold bg-emerald-100 text-emerald-800 px-2 py-0.5 rounded-full border border-emerald-200">
+                        Otomatik Mesafe
+                      </span>
+                    </p>
+                    <p className="text-[11px] text-slate-600 mt-0.5">
+                      Tarayıcınızdan konum izni vererek 250+ şubeyi size olan yürüme ve metro mesafesine göre listeleyin.
+                    </p>
+                  </div>
+                </div>
+
+                <button
+                  type="button"
+                  onClick={async () => {
+                    const ok = await requestLocation();
+                    if (ok) {
+                      navigateTo('discovery');
+                    }
+                  }}
+                  disabled={isLocating}
+                  className="px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 active:scale-98 text-white font-display text-xs font-bold transition-all shadow-sm hover:shadow-md flex items-center justify-center gap-1.5 shrink-0 cursor-pointer"
+                >
+                  <Compass className={`w-3.5 h-3.5 ${isLocating ? 'animate-spin' : ''}`} />
+                  <span>{isLocating ? 'Konum Alınıyor...' : 'Konum İznini Aç & En Yakınları Listele'}</span>
+                </button>
+              </div>
+            ) : (
+              <div className="p-3 bg-emerald-50/90 rounded-xl border border-emerald-200 flex items-center justify-between gap-3 shadow-2xs">
+                <div className="flex items-center gap-2">
+                  <span className="w-2.5 h-2.5 rounded-full bg-emerald-500 animate-pulse" />
+                  <p className="text-xs font-bold text-emerald-950">
+                    📍 Konumunuz aktif! Mekanlar size olan mesafesine göre en yakından en uzağa sıralandı.
+                  </p>
+                </div>
+                <div className="flex items-center gap-2 shrink-0">
+                  <button
+                    type="button"
+                    onClick={() => navigateTo('discovery')}
+                    className="px-3 py-1.5 rounded-lg bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-bold transition-colors"
+                  >
+                    En Yakınları Gör ({filteredVenues.length}) →
+                  </button>
+                  <button
+                    type="button"
+                    onClick={clearLocation}
+                    className="text-emerald-700 hover:text-emerald-900 text-xs font-semibold px-2 py-1 cursor-pointer"
+                    title="Konumu Sıfırla"
+                  >
+                    ✕ Sıfırla
+                  </button>
+                </div>
+              </div>
+            )}
+
             {/* Search Category Tabs (Natural Filtering) */}
-            <div className="flex flex-wrap items-center gap-2 mb-3.5 pb-3 border-b border-slate-100">
+            <div className="flex flex-wrap items-center gap-2 pb-3 border-b border-slate-100">
               <button
                 type="button"
                 onClick={() => setActiveTab('pass')}
@@ -164,10 +238,10 @@ export const HomePage: React.FC = () => {
             {/* Smart Search Inputs Form Grid */}
             <form onSubmit={handleSearchSubmit} className="space-y-3">
               <div className="grid grid-cols-1 md:grid-cols-12 gap-3 items-center">
-                {/* Real-time Text Search Input */}
+                {/* Real-time Text Search Input: Branch Name, Neighborhood or Metro */}
                 <div className={`${activeTab === 'ready_office' || activeTab === 'meeting' ? 'md:col-span-4' : 'md:col-span-6'} bg-slate-50 hover:bg-slate-100/90 focus-within:bg-white focus-within:ring-2 focus-within:ring-brand-orange/40 rounded-xl p-2.5 px-3.5 transition-all border border-slate-200/70`}>
                   <label className="block text-[10px] font-bold uppercase tracking-wider text-slate-400">
-                    Şube, Semt veya Metro
+                    Şube Adı, Semt veya Metro
                   </label>
                   <div className="flex items-center gap-2 mt-0.5">
                     <Search className="w-4 h-4 text-brand-orange shrink-0" />
@@ -175,7 +249,7 @@ export const HomePage: React.FC = () => {
                       type="text"
                       value={searchQuery}
                       onChange={(e) => setSearchQuery(e.target.value)}
-                      placeholder="Örn: Levent, Maslak, Kadıköy, ODTÜ..."
+                      placeholder="Örn: Workinton, Kolektif, Levent, Kadıköy, ODTÜ..."
                       className="w-full bg-transparent border-none text-xs font-semibold text-slate-900 placeholder:text-slate-400 focus:outline-none"
                     />
                     {searchQuery && (
@@ -191,16 +265,17 @@ export const HomePage: React.FC = () => {
                   </div>
                 </div>
 
-                {/* Şehir Seçimi */}
+                {/* Şehir Seçimi (Right Dropdown strictly for City selection) */}
                 <div className={`${activeTab === 'ready_office' || activeTab === 'meeting' ? 'md:col-span-3' : 'md:col-span-3'} bg-slate-50 hover:bg-slate-100/90 rounded-xl p-2.5 px-3.5 transition-colors border border-slate-200/70`}>
                   <label className="block text-[10px] font-bold uppercase tracking-wider text-slate-400">
-                    {t('locationLabel')}
+                    Şehir Seçimi
                   </label>
                   <div className="flex items-center gap-1.5 mt-0.5">
                     <MapPin className="w-3.5 h-3.5 text-brand-orange shrink-0" />
                     <select
                       value={searchCity}
                       onChange={(e) => setSearchCity(e.target.value)}
+                      aria-label="Şehir Seçimi"
                       className="w-full bg-transparent border-none text-xs font-bold text-slate-900 focus:outline-none cursor-pointer"
                     >
                       <option value="İstanbul">İstanbul (Tümü)</option>
@@ -257,24 +332,48 @@ export const HomePage: React.FC = () => {
                 </div>
               </div>
 
-              {/* Geolocation Quick Trigger */}
+              {/* Geolocation Quick Trigger & Popular District Fallbacks */}
               <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
-                <button
-                  type="button"
-                  onClick={async () => {
-                    const ok = await requestLocation();
-                    if (ok) {
-                      navigateTo('discovery');
-                    }
-                  }}
-                  disabled={isLocating}
-                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-emerald-50 hover:bg-emerald-100 text-emerald-900 font-bold text-xs border border-emerald-200 transition-all shadow-2xs cursor-pointer"
-                >
-                  <Compass className={`w-3.5 h-3.5 text-emerald-600 ${isLocating ? 'animate-spin' : ''}`} />
-                  <span>{isLocating ? 'Konum Alınıyor...' : userLocation ? '📍 Konumunuza Göre Sıralı' : '📍 Yakınımdaki Ofisleri Bul'}</span>
-                </button>
-                <span className="text-[11px] text-slate-400 hidden sm:inline">
-                  {userLocation ? 'Mekanlar mesafeye göre listeleniyor' : 'Tek tıkla konumunuza en yakın coworking alanlarını listeleyin'}
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      const ok = await requestLocation();
+                      if (ok) {
+                        navigateTo('discovery');
+                      }
+                    }}
+                    disabled={isLocating}
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-emerald-50 hover:bg-emerald-100 text-emerald-900 font-bold text-xs border border-emerald-200 transition-all shadow-2xs cursor-pointer"
+                  >
+                    <Compass className={`w-3.5 h-3.5 text-emerald-600 ${isLocating ? 'animate-spin' : ''}`} />
+                    <span>{isLocating ? 'Konum Alınıyor...' : userLocation ? '📍 Konumunuza Göre Sıralı' : '📍 Yakınımdaki Ofisleri Bul'}</span>
+                  </button>
+
+                  <span className="text-[11px] text-slate-400 mx-1">veya hızlı semt:</span>
+                  {[
+                    { label: 'Levent', lat: 41.0782, lng: 29.0125 },
+                    { label: 'Maslak', lat: 41.1124, lng: 29.0212 },
+                    { label: 'Kadıköy', lat: 40.9901, lng: 29.0289 },
+                    { label: 'Ataşehir', lat: 40.9833, lng: 29.1167 },
+                    { label: 'Çankaya', lat: 39.8912, lng: 32.8541 }
+                  ].map((dst) => (
+                    <button
+                      key={dst.label}
+                      type="button"
+                      onClick={() => {
+                        setUserLocationManual({ lat: dst.lat, lng: dst.lng }, dst.label);
+                        navigateTo('discovery');
+                      }}
+                      className="px-2 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-[11px] font-semibold transition-colors cursor-pointer"
+                    >
+                      {dst.label}
+                    </button>
+                  ))}
+                </div>
+
+                <span className="text-[11px] text-slate-400 hidden lg:inline">
+                  {userLocation ? 'Mekanlar mesafeye göre listeleniyor' : 'Tek tıkla konumunuza en yakın alanları listeleyin'}
                 </span>
               </div>
 

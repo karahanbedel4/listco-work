@@ -15,6 +15,16 @@ import {
   FirebaseUser,
   getUserProfileFromFirestore
 } from '../services/firebase';
+import {
+  initGmailAuth,
+  gmailSignIn,
+  getGmailAccessToken,
+  gmailSignOut,
+  fetchUserGmailMessages,
+  sendGmailNotification,
+  GmailMessageItem
+} from '../services/gmailService';
+import { User as FirebaseUserType } from 'firebase/auth';
 import { Language, translations } from '../i18n/translations';
 
 export type ScreenName =
@@ -28,7 +38,8 @@ export type ScreenName =
   | 'notfound'
   | 'pricing'
   | 'dashboard'
-  | 'partner';
+  | 'partner'
+  | 'gmail-center';
 
 interface AppContextType {
   currentScreen: ScreenName;
@@ -53,6 +64,7 @@ interface AppContextType {
   userLocation: { lat: number; lng: number } | null;
   isLocating: boolean;
   requestLocation: () => Promise<boolean>;
+  setUserLocationManual: (coords: { lat: number; lng: number }, label?: string) => void;
   clearLocation: () => void;
   formatDistance: (km: number) => string;
   filters: FilterState;
@@ -96,6 +108,16 @@ interface AppContextType {
   seedDatabase: (force?: boolean) => Promise<void>;
   updateVenueData: (venueId: string, updatedData: Partial<Venue>) => Promise<boolean>;
   loginAsOperator: (operatorEmail?: string) => void;
+  // Gmail & Notification Center
+  gmailUser: FirebaseUserType | null;
+  gmailAccessToken: string | null;
+  isGmailAuthenticated: boolean;
+  gmailMessages: GmailMessageItem[];
+  isGmailLoading: boolean;
+  loginToGmail: () => Promise<void>;
+  logoutFromGmail: () => Promise<void>;
+  loadGmailInbox: () => Promise<void>;
+  sendAutomatedEmail: (to: string, subject: string, body: string) => Promise<boolean>;
 }
 
 const initialFilters: FilterState = {
@@ -187,6 +209,70 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const [savedVenueIds, setSavedVenueIds] = useState<string[]>([MOCK_VENUES[0].id]);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
 
+  // Gmail & Notification Center state
+  const [gmailUser, setGmailUser] = useState<FirebaseUserType | null>(null);
+  const [gmailAccessToken, setGmailAccessToken] = useState<string | null>(null);
+  const [isGmailAuthenticated, setIsGmailAuthenticated] = useState(false);
+  const [gmailMessages, setGmailMessages] = useState<GmailMessageItem[]>([]);
+  const [isGmailLoading, setIsGmailLoading] = useState(false);
+
+  useEffect(() => {
+    const unsubscribe = initGmailAuth(
+      (user, token) => {
+        setGmailUser(user);
+        setGmailAccessToken(token);
+        setIsGmailAuthenticated(true);
+      },
+      () => {
+        setGmailUser(null);
+        setGmailAccessToken(null);
+        setIsGmailAuthenticated(false);
+      }
+    );
+    return () => unsubscribe();
+  }, []);
+
+  const loginToGmail = async () => {
+    const res = await gmailSignIn();
+    if (res) {
+      setGmailUser(res.user);
+      setGmailAccessToken(res.accessToken);
+      setIsGmailAuthenticated(true);
+      await loadGmailInbox();
+    }
+  };
+
+  const logoutFromGmail = async () => {
+    await gmailSignOut();
+    setGmailUser(null);
+    setGmailAccessToken(null);
+    setIsGmailAuthenticated(false);
+    setGmailMessages([]);
+    showToast('Gmail oturumu kapatıldı.');
+  };
+
+  const loadGmailInbox = async () => {
+    const token = gmailAccessToken || (await getGmailAccessToken());
+    if (!token) return;
+    setIsGmailLoading(true);
+    try {
+      const msgs = await fetchUserGmailMessages(token, 15);
+      setGmailMessages(msgs);
+    } catch (err: any) {
+      showToast(`Mailler yüklenemedi: ${err.message}`);
+    } finally {
+      setIsGmailLoading(false);
+    }
+  };
+
+  const sendAutomatedEmail = async (to: string, subject: string, body: string): Promise<boolean> => {
+    const token = gmailAccessToken || (await getGmailAccessToken());
+    if (!token) {
+      throw new Error('Gmail yetki token bulunamadı. Lütfen giriş yapın.');
+    }
+    return await sendGmailNotification(token, to, subject, body);
+  };
+
   // Active Reception & Partner in-house check-ins
   const [activeVenueCheckIns, setActiveVenueCheckIns] = useState<ActiveVenueCheckIn[]>(() => {
     try {
@@ -204,6 +290,37 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       localStorage.setItem('listco_venue_checkins', JSON.stringify(activeVenueCheckIns));
     } catch (e) {}
   }, [activeVenueCheckIns]);
+
+  // Restore cached user geolocation or check granted permissions
+  useEffect(() => {
+    try {
+      const savedLoc = localStorage.getItem('listco_user_coords');
+      if (savedLoc) {
+        const parsed = JSON.parse(savedLoc);
+        if (parsed && typeof parsed.lat === 'number' && typeof parsed.lng === 'number') {
+          setUserLocation(parsed);
+        }
+      }
+    } catch (e) {}
+
+    if (typeof navigator !== 'undefined' && 'permissions' in navigator && navigator.permissions?.query) {
+      navigator.permissions.query({ name: 'geolocation' as PermissionName }).then((res) => {
+        if (res.state === 'granted') {
+          navigator.geolocation.getCurrentPosition(
+            (pos) => {
+              const coords = { lat: pos.coords.latitude, lng: pos.coords.longitude };
+              setUserLocation(coords);
+              try {
+                localStorage.setItem('listco_user_coords', JSON.stringify(coords));
+              } catch (e) {}
+            },
+            () => {},
+            { enableHighAccuracy: false, timeout: 6000, maximumAge: 300000 }
+          );
+        }
+      }).catch(() => {});
+    }
+  }, []);
 
   // i18n language state
   const [lang, setLangState] = useState<Language>(() => {
@@ -714,37 +831,75 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       }
 
       setIsLocating(true);
+
+      const onSuccess = (pos: GeolocationPosition) => {
+        setIsLocating(false);
+        const coords = { lat: pos.coords.latitude, lng: pos.coords.longitude };
+        setUserLocation(coords);
+        try {
+          localStorage.setItem('listco_user_coords', JSON.stringify(coords));
+        } catch (e) {}
+        setFilters((prev) => ({ ...prev, city: 'Tümü' }));
+        showToast(
+          lang === 'tr'
+            ? '📍 Konumunuz alındı! Size en yakın coworking şubeleri sıralandı.'
+            : '📍 Location detected! Workspaces sorted by distance.'
+        );
+        resolve(true);
+      };
+
+      const onError = (err: GeolocationPositionError) => {
+        console.warn('Geolocation error code:', err.code, err.message);
+        // If high accuracy or initial request timed out, try once with low accuracy (IP/wifi network)
+        if (err.code === err.TIMEOUT || err.code === err.POSITION_UNAVAILABLE) {
+          navigator.geolocation.getCurrentPosition(
+            onSuccess,
+            (fallbackErr) => {
+              setIsLocating(false);
+              showToast(
+                lang === 'tr'
+                  ? 'Konum servisine erişilemedi. Tarayıcı izinlerinden konumu açabilir veya semt seçebilirsiniz.'
+                  : 'Unable to access location. Please check browser permissions.'
+              );
+              resolve(false);
+            },
+            { enableHighAccuracy: false, timeout: 8000, maximumAge: 600000 }
+          );
+          return;
+        }
+
+        setIsLocating(false);
+        showToast(
+          lang === 'tr'
+            ? 'Konum izni alınamadı. Şehir ve semt listesinden seçim yapabilirsiniz.'
+            : 'Location permission was not granted. Please select a city.'
+        );
+        resolve(false);
+      };
+
+      // Call standard geolocation with low accuracy first to prevent 9-second timeout on PCs/laptops
       navigator.geolocation.getCurrentPosition(
-        (pos) => {
-          setIsLocating(false);
-          const coords = { lat: pos.coords.latitude, lng: pos.coords.longitude };
-          setUserLocation(coords);
-          // When location is given, expand to all cities so nearby spaces in adjacent districts are visible
-          setFilters((prev) => ({ ...prev, city: 'Tümü' }));
-          showToast(
-            lang === 'tr'
-              ? '📍 Konumunuz alındı! Size en yakın coworking alanları sıralandı.'
-              : '📍 Location detected! Workspaces sorted by distance.'
-          );
-          resolve(true);
-        },
-        (err) => {
-          setIsLocating(false);
-          console.warn('Geolocation permission error or unavailable:', err);
-          showToast(
-            lang === 'tr'
-              ? 'Konum izni alınamadı, şehir listesinden seçim yapabilirsiniz.'
-              : 'Location permission was not granted. Please select a city.'
-          );
-          resolve(false);
-        },
-        { timeout: 9000, enableHighAccuracy: true }
+        onSuccess,
+        onError,
+        { enableHighAccuracy: false, timeout: 6000, maximumAge: 60000 }
       );
     });
   };
 
+  const setUserLocationManual = (coords: { lat: number; lng: number }, label?: string) => {
+    setUserLocation(coords);
+    try {
+      localStorage.setItem('listco_user_coords', JSON.stringify(coords));
+    } catch (e) {}
+    setFilters((prev) => ({ ...prev, city: 'Tümü' }));
+    showToast(`📍 Konum ${label || 'seçili bölgeye'} göre ayarlandı! En yakın mekanlar listelendi.`);
+  };
+
   const clearLocation = () => {
     setUserLocation(null);
+    try {
+      localStorage.removeItem('listco_user_coords');
+    } catch (e) {}
     showToast(lang === 'tr' ? 'Konum filtrelemesi kaldırıldı.' : 'Location filter cleared.');
   };
 
@@ -870,6 +1025,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         userLocation,
         isLocating,
         requestLocation,
+        setUserLocationManual,
         clearLocation,
         formatDistance,
         filters,
@@ -906,7 +1062,16 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         showToast,
         seedDatabase,
         updateVenueData,
-        loginAsOperator
+        loginAsOperator,
+        gmailUser,
+        gmailAccessToken,
+        isGmailAuthenticated,
+        gmailMessages,
+        isGmailLoading,
+        loginToGmail,
+        logoutFromGmail,
+        loadGmailInbox,
+        sendAutomatedEmail
       }}
     >
       {children}

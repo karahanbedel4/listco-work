@@ -20,6 +20,7 @@ import { VenueDetailPage } from './pages/VenueDetailPage';
 import { SubscriptionsPage } from './pages/SubscriptionsPage';
 import { UserDashboardPage } from './pages/UserDashboardPage';
 import { PartnerDashboardPage } from './pages/PartnerDashboardPage';
+import { GmailCenterPage } from './pages/GmailCenterPage';
 
 import { CheckCircle2 } from 'lucide-react';
 
@@ -87,6 +88,7 @@ const ScreenRouter: React.FC = () => {
         {currentScreen === 'pricing' && <SubscriptionsPage />}
         {currentScreen === 'dashboard' && <UserDashboardPage />}
         {currentScreen === 'partner' && <PartnerDashboardPage />}
+        {currentScreen === 'gmail-center' && <GmailCenterPage />}
       </main>
 
       <Footer />

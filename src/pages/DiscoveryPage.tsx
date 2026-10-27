@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import {
   MapPin,
   Wifi,
@@ -27,8 +27,16 @@ import {
 import { useApp } from '../context/AppContext';
 import { ImageWithFallback } from '../components/common/ImageWithFallback';
 import { Venue } from '../types';
+import { updatePageSEO } from '../utils/seo';
 
 export const DiscoveryPage: React.FC = () => {
+  useEffect(() => {
+    updatePageSEO({
+      title: 'Türkiye Geneli Coworking Alanları & Toplantı Odaları | listco.work Keşfet',
+      description: 'İstanbul, Ankara, İzmir ve tüm Türkiye\'de 250+ prestijli ortak çalışma alanını, hızlı fiber internetli masaları ve saatlik toplantı odalarını keşfedin.',
+      canonicalPath: '/kesfet'
+    });
+  }, []);
   const {
     filteredVenues,
     selectedVenue,
@@ -42,6 +50,7 @@ export const DiscoveryPage: React.FC = () => {
     t,
     seedDatabase,
     requestLocation,
+    setUserLocationManual,
     isLocating,
     userLocation,
     clearLocation,
@@ -282,6 +291,71 @@ export const DiscoveryPage: React.FC = () => {
               mobileView === 'map' ? 'hidden lg:flex' : 'flex'
             }`}
           >
+            {/* Location Consent & Recommendation Callout */}
+            {!userLocation ? (
+              <div className="bg-gradient-to-r from-emerald-50 via-teal-50 to-orange-50 border border-emerald-200/90 rounded-2xl p-4 shadow-2xs flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs">
+                <div className="flex items-center gap-3">
+                  <div className="w-9 h-9 rounded-xl bg-emerald-600 text-white flex items-center justify-center shrink-0 shadow-xs">
+                    <Compass className={`w-5 h-5 ${isLocating ? 'animate-spin' : ''}`} />
+                  </div>
+                  <div>
+                    <p className="font-bold text-slate-900 flex items-center gap-1.5">
+                      <span>📍 Size En Yakın Şubeleri Önerelim mi?</span>
+                      <span className="text-[10px] font-bold bg-emerald-100 text-emerald-800 px-2 py-0.5 rounded-full border border-emerald-200">
+                        Otomatik Sıralama
+                      </span>
+                    </p>
+                    <p className="text-[11px] text-slate-600 mt-0.5">
+                      Konum izni vererek ofisleri yürüme ve metro mesafesine göre otomatik sıralayın.
+                    </p>
+                  </div>
+                </div>
+
+                <div className="flex flex-wrap items-center gap-2 shrink-0">
+                  <button
+                    type="button"
+                    onClick={requestLocation}
+                    disabled={isLocating}
+                    className="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs flex items-center gap-1.5 shadow-xs cursor-pointer transition-colors"
+                  >
+                    <Compass className={`w-3.5 h-3.5 ${isLocating ? 'animate-spin' : ''}`} />
+                    <span>{isLocating ? 'Alınıyor...' : 'Konum İzni Ver'}</span>
+                  </button>
+                  <div className="flex items-center gap-1">
+                    {[
+                      { label: 'Levent', lat: 41.0782, lng: 29.0125 },
+                      { label: 'Kadıköy', lat: 40.9901, lng: 29.0289 }
+                    ].map((d) => (
+                      <button
+                        key={d.label}
+                        type="button"
+                        onClick={() => setUserLocationManual({ lat: d.lat, lng: d.lng }, d.label)}
+                        className="px-2.5 py-1.5 bg-white border border-slate-200 hover:bg-slate-50 text-slate-700 font-semibold rounded-lg text-[11px] cursor-pointer"
+                      >
+                        {d.label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              </div>
+            ) : (
+              <div className="bg-emerald-50 border border-emerald-200/90 rounded-2xl p-3.5 shadow-2xs flex items-center justify-between gap-3 text-xs">
+                <div className="flex items-center gap-2">
+                  <span className="w-2.5 h-2.5 rounded-full bg-emerald-500 animate-pulse" />
+                  <p className="font-bold text-emerald-950">
+                    📍 Konumunuz aktif! Mekanlar size en yakın şubeden uzağa doğru sıralandı.
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={clearLocation}
+                  className="px-3 py-1 bg-white border border-emerald-300 hover:bg-emerald-100 text-emerald-900 font-bold rounded-lg text-xs cursor-pointer transition-colors"
+                >
+                  ✕ Sıfırla
+                </button>
+              </div>
+            )}
+
             {/* Listco Pass Subscription Boost Banner */}
             <div className="bg-gradient-to-r from-orange-500 via-amber-500 to-orange-600 rounded-2xl p-4 text-white shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs">
               <div className="flex items-center gap-3">
