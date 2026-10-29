@@ -22,16 +22,14 @@ import {
 import { useApp } from '../context/AppContext';
 import { ImageWithFallback } from '../components/common/ImageWithFallback';
 import { MOCK_VENUES, MOCK_HOT_DEALS } from '../data/mockData';
-import { updatePageSEO } from '../utils/seo';
+import { useSEO } from '../hooks/useSEO';
 
 export const HomePage: React.FC = () => {
-  useEffect(() => {
-    updatePageSEO({
-      title: 'listco.work | Türkiye Genelinde 250+ Coworking, Toplantı Odası & Listco Pass',
-      description: 'Tek abonelikle tüm Türkiye\'de coworking alanlarına, saatlik toplantı odalarına ve hazır ofislere anında QR turnikeyle erişin. Şirketler için tek faturalı kurumsal hibrit çalışma çözümü.',
-      canonicalPath: '/'
-    });
-  }, []);
+  useSEO({
+    title: 'listco.work | Türkiye Genelinde 250+ Coworking, Toplantı Odası & Listco Pass',
+    description: 'Tek abonelikle tüm Türkiye\'de coworking alanlarına, saatlik toplantı odalarına ve hazır ofislere anında QR turnikeyle erişin. Şirketler için tek faturalı kurumsal hibrit çalışma çözümü.',
+    canonicalPath: '/'
+  });
   const {
     navigateTo,
     setSelectedVenueId,

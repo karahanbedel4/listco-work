@@ -21,7 +21,7 @@ import {
 } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 import { ImageWithFallback } from '../components/common/ImageWithFallback';
-import { updatePageSEO, getVenueSEOData } from '../utils/seo';
+import { useVenueSEO } from '../hooks/useVenueSEO';
 
 export const VenueDetailPage: React.FC = () => {
   const {
@@ -36,12 +36,7 @@ export const VenueDetailPage: React.FC = () => {
     requestLocation
   } = useApp();
 
-  useEffect(() => {
-    if (selectedVenue) {
-      const seo = getVenueSEOData(selectedVenue);
-      updatePageSEO(seo);
-    }
-  }, [selectedVenue]);
+  useVenueSEO(selectedVenue);
 
   const [activePhotoIndex, setActivePhotoIndex] = useState(0);
 

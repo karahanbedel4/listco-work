@@ -27,16 +27,14 @@ import {
 import { useApp } from '../context/AppContext';
 import { ImageWithFallback } from '../components/common/ImageWithFallback';
 import { Venue } from '../types';
-import { updatePageSEO } from '../utils/seo';
+import { useSEO } from '../hooks/useSEO';
 
 export const DiscoveryPage: React.FC = () => {
-  useEffect(() => {
-    updatePageSEO({
-      title: 'Türkiye Geneli Coworking Alanları & Toplantı Odaları | listco.work Keşfet',
-      description: 'İstanbul, Ankara, İzmir ve tüm Türkiye\'de 250+ prestijli ortak çalışma alanını, hızlı fiber internetli masaları ve saatlik toplantı odalarını keşfedin.',
-      canonicalPath: '/kesfet'
-    });
-  }, []);
+  useSEO({
+    title: 'Türkiye Geneli Coworking Alanları & Toplantı Odaları | listco.work Keşfet',
+    description: 'İstanbul, Ankara, İzmir ve tüm Türkiye\'de 250+ prestijli ortak çalışma alanını, hızlı fiber internetli masaları ve saatlik toplantı odalarını keşfedin.',
+    canonicalPath: '/kesfet'
+  });
   const {
     filteredVenues,
     selectedVenue,

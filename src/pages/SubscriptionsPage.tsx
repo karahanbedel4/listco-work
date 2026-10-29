@@ -15,16 +15,14 @@ import {
 import { useApp } from '../context/AppContext';
 import { MOCK_PRICING_PLANS } from '../data/mockData';
 import { PassTier } from '../types';
-import { updatePageSEO } from '../utils/seo';
+import { useSEO } from '../hooks/useSEO';
 
 export const SubscriptionsPage: React.FC = () => {
-  useEffect(() => {
-    updatePageSEO({
-      title: 'Listco Pass Üyelik Paketleri & Fiyatlandırma | listco.work',
-      description: 'Tek abonelikle tüm Türkiye\'de sınırsız coworking, saatlik toplantı odası ve kurumsal hibrit ofis pass paketlerini keşfedin.',
-      canonicalPath: '/fiyatlar'
-    });
-  }, []);
+  useSEO({
+    title: 'Listco Pass Üyelik Paketleri & Fiyatlandırma | listco.work',
+    description: 'Tek abonelikle tüm Türkiye\'de sınırsız coworking, saatlik toplantı odası ve kurumsal hibrit ofis pass paketlerini keşfedin.',
+    canonicalPath: '/fiyatlar'
+  });
   const {
     navigateTo,
     setSelectedPlanTier,
