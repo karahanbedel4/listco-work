@@ -847,11 +847,39 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         try {
           localStorage.setItem('listco_user_coords', JSON.stringify(coords));
         } catch (e) {}
-        setFilters((prev) => ({ ...prev, city: 'Tümü' }));
+
+        // Find nearest venue to automatically match user's city/location
+        let nearestCity = 'İstanbul';
+        let nearestVenueName = '';
+        let minDistance = Infinity;
+
+        venues.forEach((v) => {
+          if (v.coordinates && v.coordinates.lat && v.coordinates.lng) {
+            const R = 6371;
+            const dLat = ((v.coordinates.lat - coords.lat) * Math.PI) / 180;
+            const dLon = ((v.coordinates.lng - coords.lng) * Math.PI) / 180;
+            const a =
+              Math.sin(dLat / 2) * Math.sin(dLat / 2) +
+              Math.cos((coords.lat * Math.PI) / 180) *
+                Math.cos((v.coordinates.lat * Math.PI) / 180) *
+                Math.sin(dLon / 2) *
+                Math.sin(dLon / 2);
+            const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+            const dist = R * c;
+            if (dist < minDistance) {
+              minDistance = dist;
+              nearestCity = v.city;
+              nearestVenueName = v.name;
+            }
+          }
+        });
+
+        setFilters((prev) => ({ ...prev, city: nearestCity, radiusExpanded: true }));
+        const distStr = minDistance < 1 ? `${Math.round(minDistance * 1000)}m` : `${minDistance.toFixed(1)} km`;
         showToast(
           lang === 'tr'
-            ? '📍 Konumunuz alındı! Size en yakın coworking şubeleri sıralandı.'
-            : '📍 Location detected! Workspaces sorted by distance.'
+            ? `📍 Konumunuz algılandı! En yakın şehir (${nearestCity}) ve şube (${nearestVenueName} - ${distStr}) otomatik seçildi.`
+            : `📍 Location detected! Automatically matched nearest city (${nearestCity}) and venue (${nearestVenueName}).`
         );
         resolve(true);
       };
