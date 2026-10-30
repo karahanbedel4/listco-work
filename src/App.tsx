@@ -21,6 +21,7 @@ import { SubscriptionsPage } from './pages/SubscriptionsPage';
 import { UserDashboardPage } from './pages/UserDashboardPage';
 import { PartnerDashboardPage } from './pages/PartnerDashboardPage';
 import { GmailCenterPage } from './pages/GmailCenterPage';
+import { SuperAdminCRMPage } from './pages/SuperAdminCRMPage';
 
 import { CheckCircle2 } from 'lucide-react';
 
@@ -89,6 +90,7 @@ const ScreenRouter: React.FC = () => {
         {currentScreen === 'dashboard' && <UserDashboardPage />}
         {currentScreen === 'partner' && <PartnerDashboardPage />}
         {currentScreen === 'gmail-center' && <GmailCenterPage />}
+        {currentScreen === 'admin-crm' && <SuperAdminCRMPage />}
       </main>
 
       <Footer />

@@ -118,6 +118,17 @@ export const Header: React.FC = () => {
               <Mail className="w-4 h-4 text-emerald-600" />
               <span>Gmail & Mail Merkezi</span>
             </button>
+            <button
+              onClick={() => navigateTo('admin-crm')}
+              className={`px-3.5 py-2 font-display text-sm font-semibold rounded-lg transition-all min-h-[44px] flex items-center gap-1.5 ${
+                currentScreen === 'admin-crm'
+                  ? 'bg-orange-600 text-white font-bold'
+                  : 'text-orange-700 bg-orange-50 hover:bg-orange-100'
+              }`}
+            >
+              <ShieldCheck className="w-4 h-4 text-orange-600" />
+              <span>Super Admin CRM</span>
+            </button>
             {user && user.role === 'partner' && (
               <button
                 onClick={() => navigateTo('partner')}

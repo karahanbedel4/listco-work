@@ -23,6 +23,7 @@ import { useApp } from '../context/AppContext';
 import { ImageWithFallback } from '../components/common/ImageWithFallback';
 import { MOCK_VENUES, MOCK_HOT_DEALS } from '../data/mockData';
 import { useSEO } from '../hooks/useSEO';
+import { LocationPermissionModal } from '../components/common/LocationPermissionModal';
 
 export const HomePage: React.FC = () => {
   useSEO({
@@ -46,10 +47,11 @@ export const HomePage: React.FC = () => {
   } = useApp();
 
   const [activeTab, setActiveTab] = useState<'pass' | 'meeting' | 'ready_office' | 'virtual_office'>('pass');
-  const [searchCity, setSearchCity] = useState('İstanbul');
+  const [searchCity, setSearchCity] = useState('Tüm Türkiye');
   const [searchQuery, setSearchQuery] = useState('');
   const [teamCapacity, setTeamCapacity] = useState('all');
   const [dealSeconds, setDealSeconds] = useState<number>(4320);
+  const [isLocationModalOpen, setIsLocationModalOpen] = useState(false);
 
   // Countdown for hot deals
   useEffect(() => {
@@ -118,68 +120,6 @@ export const HomePage: React.FC = () => {
 
           {/* Floating Glassmorphic Smart Search & Booking Bar */}
           <div className="max-w-4xl mx-auto bg-white/95 backdrop-blur-xl rounded-2xl p-4 sm:p-5 shadow-2xl text-left border border-white/30 mt-6 space-y-3.5">
-            {/* Proactive Geolocation Prompt Banner */}
-            {!userLocation ? (
-              <div className="p-3 sm:p-3.5 bg-gradient-to-r from-emerald-50 via-teal-50 to-orange-50 rounded-xl border border-emerald-200/90 flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-2xs">
-                <div className="flex items-center gap-3">
-                  <div className="w-9 h-9 rounded-xl bg-emerald-600 text-white flex items-center justify-center shrink-0 shadow-xs">
-                    <Compass className={`w-5 h-5 ${isLocating ? 'animate-spin' : ''}`} />
-                  </div>
-                  <div>
-                    <p className="text-xs font-bold text-slate-900 flex items-center gap-1.5">
-                      <span>📍 Size En Yakın Çalışma Alanını Önerelim</span>
-                      <span className="text-[10px] font-bold bg-emerald-100 text-emerald-800 px-2 py-0.5 rounded-full border border-emerald-200">
-                        Otomatik Mesafe
-                      </span>
-                    </p>
-                    <p className="text-[11px] text-slate-600 mt-0.5">
-                      Tarayıcınızdan konum izni vererek 250+ şubeyi size olan yürüme ve metro mesafesine göre listeleyin.
-                    </p>
-                  </div>
-                </div>
-
-                <button
-                  type="button"
-                  onClick={async () => {
-                    const ok = await requestLocation();
-                    if (ok) {
-                      navigateTo('discovery');
-                    }
-                  }}
-                  disabled={isLocating}
-                  className="px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 active:scale-98 text-white font-display text-xs font-bold transition-all shadow-sm hover:shadow-md flex items-center justify-center gap-1.5 shrink-0 cursor-pointer"
-                >
-                  <Compass className={`w-3.5 h-3.5 ${isLocating ? 'animate-spin' : ''}`} />
-                  <span>{isLocating ? 'Konum Alınıyor...' : 'Konum İznini Aç & En Yakınları Listele'}</span>
-                </button>
-              </div>
-            ) : (
-              <div className="p-3 bg-emerald-50/90 rounded-xl border border-emerald-200 flex items-center justify-between gap-3 shadow-2xs">
-                <div className="flex items-center gap-2">
-                  <span className="w-2.5 h-2.5 rounded-full bg-emerald-500 animate-pulse" />
-                  <p className="text-xs font-bold text-emerald-950">
-                    📍 Konumunuz aktif! Mekanlar size olan mesafesine göre en yakından en uzağa sıralandı.
-                  </p>
-                </div>
-                <div className="flex items-center gap-2 shrink-0">
-                  <button
-                    type="button"
-                    onClick={() => navigateTo('discovery')}
-                    className="px-3 py-1.5 rounded-lg bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-bold transition-colors"
-                  >
-                    En Yakınları Gör ({filteredVenues.length}) →
-                  </button>
-                  <button
-                    type="button"
-                    onClick={clearLocation}
-                    className="text-emerald-700 hover:text-emerald-900 text-xs font-semibold px-2 py-1 cursor-pointer"
-                    title="Konumu Sıfırla"
-                  >
-                    ✕ Sıfırla
-                  </button>
-                </div>
-              </div>
-            )}
 
             {/* Search Category Tabs (Natural Filtering) */}
             <div className="flex flex-wrap items-center gap-2 pb-3 border-b border-slate-100">
@@ -276,13 +216,22 @@ export const HomePage: React.FC = () => {
                       aria-label="Şehir Seçimi"
                       className="w-full bg-transparent border-none text-xs font-bold text-slate-900 focus:outline-none cursor-pointer"
                     >
+                      <option value="Tüm Türkiye">🇹🇷 Tüm Türkiye (250+ Şube)</option>
                       <option value="İstanbul">İstanbul (Tümü)</option>
                       <option value="Ankara">Ankara (ODTÜ, Çankaya)</option>
                       <option value="İzmir">İzmir (Alsancak, Çınarlı)</option>
                       <option value="Bursa">Bursa (Nilüfer)</option>
                       <option value="Antalya">Antalya (Muratpaşa)</option>
                       <option value="Eskişehir">Eskişehir (Tepebaşı)</option>
-                      <option value="Tümü">Tüm Şehirler (250+ Şube)</option>
+                      <option value="Adana">Adana (Seyhan)</option>
+                      <option value="Konya">Konya (Selçuklu)</option>
+                      <option value="Gaziantep">Gaziantep (Şehitkamil)</option>
+                      <option value="Kocaeli">Kocaeli (İzmit)</option>
+                      <option value="Mersin">Mersin (Akdeniz)</option>
+                      <option value="Samsun">Samsun (Atakum)</option>
+                      <option value="Trabzon">Trabzon (Ortahisar)</option>
+                      <option value="Kayseri">Kayseri (Melikgazi)</option>
+                      <option value="Muğla">Muğla / Bodrum</option>
                     </select>
                   </div>
                 </div>
@@ -335,12 +284,7 @@ export const HomePage: React.FC = () => {
                 <div className="flex flex-wrap items-center gap-1.5">
                   <button
                     type="button"
-                    onClick={async () => {
-                      const ok = await requestLocation();
-                      if (ok) {
-                        navigateTo('discovery');
-                      }
-                    }}
+                    onClick={() => setIsLocationModalOpen(true)}
                     disabled={isLocating}
                     className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-emerald-50 hover:bg-emerald-100 text-emerald-900 font-bold text-xs border border-emerald-200 transition-all shadow-2xs cursor-pointer"
                   >
@@ -697,6 +641,19 @@ export const HomePage: React.FC = () => {
           </div>
         </div>
       </section>
+
+      {/* Google Maps style Location Permission Modal */}
+      <LocationPermissionModal
+        isOpen={isLocationModalOpen}
+        onClose={() => setIsLocationModalOpen(false)}
+        onAllow={async () => {
+          setIsLocationModalOpen(false);
+          const ok = await requestLocation();
+          if (ok) {
+            navigateTo('discovery');
+          }
+        }}
+      />
     </div>
   );
 };

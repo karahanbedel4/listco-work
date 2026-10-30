@@ -187,7 +187,7 @@ export const AuthPage: React.FC = () => {
               </div>
 
               {/* Holographic Digital Pass Glass Card Preview */}
-              <div className="mt-8 p-6 rounded-2xl bg-white/10 backdrop-blur-xl border border-white/15 shadow-2xl relative">
+              <div className="mt-6 p-6 rounded-2xl bg-white/10 backdrop-blur-xl border border-white/15 shadow-2xl relative">
                 <div className="flex items-start justify-between">
                   <div>
                     <span className="text-[10px] uppercase tracking-widest text-orange-300 font-bold block mb-1">
@@ -200,47 +200,57 @@ export const AuthPage: React.FC = () => {
                   </div>
                 </div>
 
-                <p className="text-xs text-slate-300 mt-4 leading-relaxed">
-                  “Tek üyelikle Türkiye'nin her yerinde masanız, nitelikli kahveniz ve 1000 Mbps fiber internetiniz hazır.”
+                <p className="text-xs text-slate-300 mt-3 leading-relaxed">
+                  “Tüm Türkiye'de çalışma alanı arandığında özel masa ve toplantı odalarına erişim ve hızlı tekliflendirme hizmeti.”
                 </p>
 
-                <div className="mt-6 pt-4 border-t border-white/10 flex items-center justify-between text-xs">
+                <div className="mt-5 pt-3 border-t border-white/10 flex items-center justify-between text-xs">
                   <div>
-                    <p className="text-[10px] text-slate-400">ÜYE</p>
-                    <p className="font-bold text-white">Emre Yılmaz</p>
+                    <p className="text-[10px] text-slate-400">DURUM</p>
+                    <p className="font-bold text-emerald-400">Abonelik Aktif · QR Hazır</p>
                   </div>
                   <div className="text-right">
-                    <p className="text-[10px] text-slate-400">YETKİ</p>
-                    <p className="font-bold text-brand-orange">PREMIUM PASS</p>
+                    <p className="text-[10px] text-slate-400">AĞ</p>
+                    <p className="font-bold text-brand-orange">TÜRKİYE 250+ ŞUBE</p>
                   </div>
                 </div>
               </div>
 
-              <div className="space-y-3 pt-4">
-                <div className="flex items-center gap-2.5 text-xs text-slate-300">
-                  <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
-                  <span>Turnikelerden 3 saniyede QR ile anında temassız geçiş</span>
+              <div className="space-y-3 pt-3">
+                <div className="flex items-start gap-2.5 text-xs text-slate-300">
+                  <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0 mt-0.5" />
+                  <span><strong>1. Adım:</strong> Aboneliğini yap, çalışma planını yap, anlaşmalı coworking space ve diğer çalışma alanlarında rezervasyon yap.</span>
                 </div>
-                <div className="flex items-center gap-2.5 text-xs text-slate-300">
-                  <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
-                  <span>İstanbul, Ankara ve İzmir'de 250+ anlaşmalı prestijli alan</span>
+                <div className="flex items-start gap-2.5 text-xs text-slate-300">
+                  <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0 mt-0.5" />
+                  <span><strong>2. Adım:</strong> Dijital kartını göster ve kullanıma başla.</span>
                 </div>
-                <div className="flex items-center gap-2.5 text-xs text-slate-300">
-                  <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
-                  <span>Şirketiniz için tek fatura & dinamik kişi bazlı yönetim</span>
+                <div className="flex items-start gap-2.5 text-xs text-slate-300">
+                  <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0 mt-0.5" />
+                  <span><strong>3. Adım:</strong> Tek abonelikle lokasyon bağımsız çalış.</span>
                 </div>
               </div>
             </div>
 
             {/* Bottom B2B Help */}
-            <div className="relative z-10 pt-6 mt-6 border-t border-white/10 flex items-center justify-between text-xs text-slate-400">
+            <div className="relative z-10 pt-4 mt-4 border-t border-white/10 flex items-center justify-between text-xs text-slate-400">
               <span>Kurumsal B2B Danışmanı</span>
-              <button
-                onClick={() => navigateTo('checkout')}
-                className="text-brand-orange hover:underline font-semibold"
-              >
-                Ekip Paketi Hesapla →
-              </button>
+              <div className="flex items-center gap-3">
+                <button
+                  type="button"
+                  onClick={() => showToast('📞 B2B Danışma Hattımız arandı: 0850 555 5478 (Hızlı Teklif)')}
+                  className="text-emerald-400 hover:underline font-bold"
+                >
+                  Bizi Arayın
+                </button>
+                <span className="text-slate-600">·</span>
+                <button
+                  onClick={() => navigateTo('checkout')}
+                  className="text-brand-orange hover:underline font-semibold"
+                >
+                  Ekip Paketi Hesapla →
+                </button>
+              </div>
             </div>
           </div>
 

@@ -69,21 +69,35 @@ export const CheckoutPage: React.FC = () => {
   const isNomadPlan = selectedPlanTier === 'nomad';
   const basePricePerSeat = basePrices[selectedPlanTier];
 
-  // Volume discount % based on seats (only for corporate and non-weekly pass)
-  let volumeDiscountPercent = 0;
-  if (checkoutMode === 'corporate') {
-    if (seats >= 25) volumeDiscountPercent = 25;
-    else if (seats >= 10) volumeDiscountPercent = 15;
-    else if (seats >= 5) volumeDiscountPercent = 10;
+  const subtotalBeforeDiscount = basePricePerSeat * seats;
+
+  // Tiered Team Calculator Rule:
+  // Every 10 employees -> 1 free seat (0 TRY)
+  // Every 5 employees -> 1 half price seat (50% off)
+  let calculatedTeamSubtotal = subtotalBeforeDiscount;
+  let freeSeatsCount = 0;
+  let halfPriceSeatsCount = 0;
+
+  if (checkoutMode === 'corporate' && seats > 1 && !isNomadPlan) {
+    calculatedTeamSubtotal = 0;
+    for (let i = 1; i <= seats; i++) {
+      if (i % 10 === 0) {
+        freeSeatsCount++;
+        calculatedTeamSubtotal += 0; // 1 bedava
+      } else if (i % 5 === 0) {
+        halfPriceSeatsCount++;
+        calculatedTeamSubtotal += basePricePerSeat * 0.5; // %50 indirimli
+      } else {
+        calculatedTeamSubtotal += basePricePerSeat;
+      }
+    }
   }
 
   // Annual billing extra discount 20% (nomad pass is weekly fixed, no annual)
   const annualDiscountPercent = isAnnualBilling && !isNomadPlan ? 20 : 0;
-  const totalDiscountRate = isNomadPlan ? 0 : Math.min(40, volumeDiscountPercent + annualDiscountPercent);
-
-  const subtotalBeforeDiscount = basePricePerSeat * seats;
-  const discountAmount = Math.round((subtotalBeforeDiscount * totalDiscountRate) / 100);
-  const netSubtotal = subtotalBeforeDiscount - discountAmount;
+  const netSubtotal = Math.round(calculatedTeamSubtotal * (1 - annualDiscountPercent / 100));
+  const discountAmount = Math.max(0, subtotalBeforeDiscount - netSubtotal);
+  const totalDiscountRate = subtotalBeforeDiscount > 0 ? Math.round((discountAmount / subtotalBeforeDiscount) * 100) : 0;
   const vatAmount = Math.round(netSubtotal * 0.2); // %20 KDV
   const grandTotal = netSubtotal + vatAmount;
 
@@ -588,16 +602,34 @@ export const CheckoutPage: React.FC = () => {
                   <span className="truncate max-w-[240px]">
                     {planTitles[selectedPlanTier]} ({seats} Koltuk)
                   </span>
-                  <span className="font-semibold text-slate-900">
-                    {formatPrice(subtotalBeforeDiscount)}
-                  </span>
+                  <div className="text-right">
+                    {subtotalBeforeDiscount > netSubtotal && (
+                      <span className="line-through text-slate-400 text-[11px] mr-2 block sm:inline">
+                        {formatPrice(subtotalBeforeDiscount)}
+                      </span>
+                    )}
+                    <span className="font-semibold text-slate-900">
+                      {formatPrice(netSubtotal)}
+                    </span>
+                  </div>
                 </div>
+
+                {checkoutMode === 'corporate' && seats >= 5 && !isNomadPlan && (
+                  <div className="p-2.5 bg-orange-50 rounded-xl border border-orange-200 text-orange-900 text-[11px] space-y-1 font-medium">
+                    <p className="font-bold flex items-center gap-1">
+                      <Zap className="w-3.5 h-3.5 text-brand-orange" />
+                      <span>Kurumsal Ekip Fırsatı Aktif:</span>
+                    </p>
+                    {freeSeatsCount > 0 && <p>• {freeSeatsCount} Çalışan Ücretsiz (Her 10 kişide 1)</p>}
+                    {halfPriceSeatsCount > 0 && <p>• {halfPriceSeatsCount} Çalışan %50 İndirimli (Her 5 kişide 1)</p>}
+                  </div>
+                )}
 
                 {totalDiscountRate > 0 && (
                   <div className="flex items-center justify-between text-emerald-700 bg-emerald-50 px-2.5 py-1.5 rounded-lg font-semibold">
                     <span className="flex items-center gap-1">
                       <Percent className="w-3.5 h-3.5" />
-                      Toplam Avantaj (%{totalDiscountRate})
+                      Toplam Avantajlı İndirim (%{totalDiscountRate})
                     </span>
                     <span>-{formatPrice(discountAmount)}</span>
                   </div>

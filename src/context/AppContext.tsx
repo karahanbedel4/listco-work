@@ -39,7 +39,8 @@ export type ScreenName =
   | 'pricing'
   | 'dashboard'
   | 'partner'
-  | 'gmail-center';
+  | 'gmail-center'
+  | 'admin-crm';
 
 interface AppContextType {
   currentScreen: ScreenName;
@@ -121,7 +122,7 @@ interface AppContextType {
 }
 
 const initialFilters: FilterState = {
-  city: 'İstanbul',
+  city: 'Tüm Türkiye',
   query: '',
   workspaceType: 'all',
   teamSize: 'all',
@@ -194,7 +195,14 @@ const INITIAL_ACTIVE_CHECKINS: ActiveVenueCheckIn[] = [
 const AppContext = createContext<AppContextType | undefined>(undefined);
 
 export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
-  const [currentScreen, setCurrentScreen] = useState<ScreenName>('home');
+  const [currentScreen, setCurrentScreen] = useState<ScreenName>(() => {
+    if (typeof window !== 'undefined') {
+      if (window.location.hostname.includes('yonetim') || window.location.pathname.startsWith('/yonetim')) {
+        return 'admin-crm';
+      }
+    }
+    return 'home';
+  });
   const [venues, setVenues] = useState<Venue[]>(MOCK_VENUES);
   const [selectedVenueId, setSelectedVenueIdState] = useState<string>(MOCK_VENUES[0].id);
   const [user, setUser] = useState<UserProfile | null>(null);
@@ -913,7 +921,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
   // Filtered venues calculation
   const baseFilteredVenues = venues.filter((venue) => {
-    if (!filters.radiusExpanded && !userLocation && filters.city && filters.city !== 'Tümü' && filters.city !== 'All') {
+    if (!filters.radiusExpanded && !userLocation && filters.city && filters.city !== 'Tümü' && filters.city !== 'All' && filters.city !== 'Tüm Türkiye') {
       if (venue.city.toLowerCase() !== filters.city.toLowerCase()) {
         return false;
       }
