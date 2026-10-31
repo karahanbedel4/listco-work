@@ -112,13 +112,21 @@ export const sendGmailNotification = async (
   bodyText: string
 ): Promise<boolean> => {
   try {
+    const fullBody = [
+      bodyText,
+      '',
+      '--------------------------------------------------',
+      'Bu bilgilendirme ve ticari elektronik ileti Karahan Bedel (karahanbedel@gmail.com - 05348266570) tarafından listco.work platformu adına gönderilmiştir.',
+      'Ticari iletilerden dilediğiniz an çıkmak (ret hakkı) ve aboneliği sonlandırmak için şu adrese bildirim gönderebilirsiniz: karahanbedel@gmail.com'
+    ].join('\r\n');
+
     const emailContent = [
       `To: ${to}`,
       `Subject: =?utf-8?B?${btoa(unescape(encodeURIComponent(subject)))}?=`,
       'MIME-Version: 1.0',
       'Content-Type: text/plain; charset=UTF-8',
       '',
-      bodyText
+      fullBody
     ].join('\r\n');
 
     const encodedEmail = btoa(unescape(encodeURIComponent(emailContent)))

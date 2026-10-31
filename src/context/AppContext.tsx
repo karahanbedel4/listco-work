@@ -40,7 +40,8 @@ export type ScreenName =
   | 'dashboard'
   | 'partner'
   | 'gmail-center'
-  | 'admin-crm';
+  | 'admin-crm'
+  | 'is-ortakligi-portali';
 
 interface AppContextType {
   currentScreen: ScreenName;
@@ -197,9 +198,18 @@ const AppContext = createContext<AppContextType | undefined>(undefined);
 export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [currentScreen, setCurrentScreen] = useState<ScreenName>(() => {
     if (typeof window !== 'undefined') {
-      if (window.location.hostname.includes('yonetim') || window.location.pathname.startsWith('/yonetim')) {
-        return 'admin-crm';
-      }
+      const path = window.location.pathname;
+      if (window.location.hostname.includes('yonetim') || path.startsWith('/yonetim')) return 'admin-crm';
+      if (path.startsWith('/kesfet')) return 'discovery';
+      if (path.startsWith('/listco-pass-paketler')) return 'pricing';
+      if (path.startsWith('/kurumsal-b2b-ofis')) return 'checkout';
+      if (path.startsWith('/is-ortakligi-portali')) return 'is-ortakligi-portali';
+      if (path.startsWith('/mekanini-listele')) return 'onboarding';
+      if (path.startsWith('/mekan/')) return 'detail';
+      if (path.startsWith('/pass')) return 'pass';
+      if (path.startsWith('/dashboard')) return 'dashboard';
+      if (path.startsWith('/partner')) return 'partner';
+      if (path.startsWith('/gmail-center')) return 'gmail-center';
     }
     return 'home';
   });
@@ -558,6 +568,27 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     }, 3800);
   };
 
+  // Setup popstate listener for clean URL navigation
+  useEffect(() => {
+    const handlePopState = () => {
+      const path = window.location.pathname;
+      if (path === '/' || path === '') setCurrentScreen('home');
+      else if (path.startsWith('/kesfet')) setCurrentScreen('discovery');
+      else if (path.startsWith('/listco-pass-paketler')) setCurrentScreen('pricing');
+      else if (path.startsWith('/kurumsal-b2b-ofis')) setCurrentScreen('checkout');
+      else if (path.startsWith('/is-ortakligi-portali')) setCurrentScreen('is-ortakligi-portali');
+      else if (path.startsWith('/mekanini-listele')) setCurrentScreen('onboarding');
+      else if (path.startsWith('/mekan/')) setCurrentScreen('detail');
+      else if (path.startsWith('/yonetim')) setCurrentScreen('admin-crm');
+      else if (path.startsWith('/pass')) setCurrentScreen('pass');
+      else if (path.startsWith('/dashboard')) setCurrentScreen('dashboard');
+      else if (path.startsWith('/partner')) setCurrentScreen('partner');
+      else if (path.startsWith('/gmail-center')) setCurrentScreen('gmail-center');
+    };
+    window.addEventListener('popstate', handlePopState);
+    return () => window.removeEventListener('popstate', handlePopState);
+  }, []);
+
   const navigateTo = (screen: ScreenName, venueId?: string) => {
     if (venueId) {
       setSelectedVenueIdState(venueId);
@@ -565,6 +596,29 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     setCurrentScreen(screen);
     setMobileMenuOpen(false);
     window.scrollTo({ top: 0, behavior: 'smooth' });
+
+    if (typeof window !== 'undefined') {
+      let path = '/';
+      if (screen === 'home') path = '/';
+      else if (screen === 'discovery') path = '/kesfet';
+      else if (screen === 'pricing') path = '/listco-pass-paketler';
+      else if (screen === 'checkout') path = '/kurumsal-b2b-ofis';
+      else if (screen === 'is-ortakligi-portali') path = '/is-ortakligi-portali';
+      else if (screen === 'onboarding') path = '/mekanini-listele';
+      else if (screen === 'detail') {
+        const targetVenue = venues.find((v) => v.id === venueId) || selectedVenue;
+        const slug = targetVenue ? targetVenue.name.toLowerCase().replace(/[^a-z0-9]+/g, '-') : 'venue';
+        path = `/mekan/${slug}`;
+      }
+      else if (screen === 'admin-crm') path = '/yonetim';
+      else if (screen === 'pass') path = '/pass';
+      else if (screen === 'dashboard') path = '/dashboard';
+      else if (screen === 'partner') path = '/partner';
+      else if (screen === 'gmail-center') path = '/gmail-center';
+      else path = `/${screen}`;
+
+      window.history.pushState({ screen, venueId }, '', path);
+    }
   };
 
   const setSelectedVenueId = (id: string) => {

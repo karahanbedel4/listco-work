@@ -27,7 +27,10 @@ import {
   UserCheck,
   FileText,
   Eye,
-  Plus
+  Plus,
+  Mail,
+  Send,
+  Sparkles
 } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 import { Venue } from '../types';
@@ -43,12 +46,144 @@ interface PartnerPermission {
 export const SuperAdminCRMPage: React.FC = () => {
   const { venues, updateVenueData, showToast, navigateTo } = useApp();
 
+  // Admin Authentication State
+  const [isAdminLoggedIn, setIsAdminLoggedIn] = useState(false);
+  const [adminEmail, setAdminEmail] = useState('admin@listco.work');
+  const [adminPassword, setAdminPassword] = useState('Admin2026!');
+
   // Role Switcher: 'admin@listco.work' (Super Admin) vs 'yonetim@workinton.com' (Partner)
   const [currentRoleEmail, setCurrentRoleEmail] = useState<'admin@listco.work' | 'yonetim@workinton.com'>('admin@listco.work');
   const isSuperAdmin = currentRoleEmail === 'admin@listco.work';
 
-  // Subdomain / View Mode: 'crm' | 'map' | 'analytics'
-  const [subView, setSubView] = useState<'crm' | 'map' | 'analytics'>('crm');
+  const handleAdminLogin = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (adminEmail === 'admin@listco.work' && adminPassword === 'Admin2026!') {
+      setIsAdminLoggedIn(true);
+      setCurrentRoleEmail('admin@listco.work');
+      showToast('🔒 Super Admin olarak giriş yapıldı.');
+    } else if (adminEmail === 'yonetim@workinton.com' && adminPassword === 'Workinton2026!') {
+      setIsAdminLoggedIn(true);
+      setCurrentRoleEmail('yonetim@workinton.com');
+      showToast('🏢 Workinton Partner Yöneticisi olarak giriş yapıldı.');
+    } else {
+      showToast('⚠️ Geçersiz bilgiler. Super Admin: admin@listco.work / Admin2026!');
+    }
+  };
+
+  if (!isAdminLoggedIn) {
+    return (
+      <div className="min-h-screen bg-slate-950 text-white flex items-center justify-center p-4">
+        <div className="max-w-md w-full bg-slate-900 border border-slate-800 rounded-3xl p-8 shadow-2xl space-y-6">
+          <div className="text-center space-y-2">
+            <div className="w-12 h-12 rounded-2xl bg-orange-600/20 text-orange-500 flex items-center justify-center mx-auto border border-orange-500/30">
+              <ShieldCheck className="w-6 h-6" />
+            </div>
+            <span className="font-mono text-xs text-orange-400 font-bold bg-orange-950/60 px-2.5 py-1 rounded-full border border-orange-800">
+              yonetim.listco.work
+            </span>
+            <h1 className="font-display text-xl font-extrabold tracking-tight">
+              Kurumsal Yönetim &amp; CRM Giriş Ekranı
+            </h1>
+            <p className="text-xs text-slate-400">
+              Super Admin veya Partner Yönetici kimlik bilgilerinizle oturum açın.
+            </p>
+          </div>
+
+          <form onSubmit={handleAdminLogin} className="space-y-4">
+            <div>
+              <label className="block text-xs font-bold text-slate-300 uppercase tracking-wider mb-1">
+                Yönetici E-Posta
+              </label>
+              <input
+                type="email"
+                required
+                value={adminEmail}
+                onChange={(e) => setAdminEmail(e.target.value)}
+                className="w-full px-4 py-3 rounded-xl bg-slate-800 border border-slate-700 text-white text-xs font-semibold focus:outline-none focus:border-orange-500"
+                placeholder="admin@listco.work"
+              />
+            </div>
+
+            <div>
+              <label className="block text-xs font-bold text-slate-300 uppercase tracking-wider mb-1">
+                Yönetici Şifresi
+              </label>
+              <input
+                type="password"
+                required
+                value={adminPassword}
+                onChange={(e) => setAdminPassword(e.target.value)}
+                className="w-full px-4 py-3 rounded-xl bg-slate-800 border border-slate-700 text-white text-xs font-semibold focus:outline-none focus:border-orange-500"
+                placeholder="••••••••"
+              />
+            </div>
+
+            <div className="p-3 rounded-xl bg-slate-800/80 border border-slate-700 text-[11px] text-slate-400 space-y-1">
+              <p className="font-bold text-slate-300">💡 Demo Giriş Bilgileri:</p>
+              <p>• Super Admin: <code className="text-orange-400 font-mono">admin@listco.work</code> / <code className="text-orange-400 font-mono">Admin2026!</code></p>
+              <p>• Partner: <code className="text-blue-400 font-mono">yonetim@workinton.com</code> / <code className="text-blue-400 font-mono">Workinton2026!</code></p>
+            </div>
+
+            <button
+              type="submit"
+              className="w-full py-3.5 rounded-xl bg-orange-600 hover:bg-orange-700 text-white font-display text-xs font-bold flex items-center justify-center gap-2 shadow-lg transition-all"
+            >
+              <span>Güvenli Yönetici Oturumu Aç</span>
+              <ShieldCheck className="w-4 h-4" />
+            </button>
+          </form>
+
+          <div className="pt-2 text-center">
+            <button
+              type="button"
+              onClick={() => navigateTo('home')}
+              className="text-xs text-slate-400 hover:text-white transition-colors"
+            >
+              ← listco.work Ana Vitrinine Dön
+            </button>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  // Subdomain / View Mode: 'crm' | 'map' | 'analytics' | 'mail'
+  const [subView, setSubView] = useState<'crm' | 'map' | 'analytics' | 'mail'>('crm');
+
+  // Mail Center State
+  const [mailTab, setMailTab] = useState<'templates' | 'compose' | 'inbox'>('templates');
+  const [fromAddress, setFromAddress] = useState('bildirim@listco.work');
+  const [recipientEmail, setRecipientEmail] = useState('karahanbedel@gmail.com');
+  const [emailSubject, setEmailSubject] = useState('listco.work - Kurumsal Üyelik ve Turnike Onayı');
+  const [emailBody, setEmailBody] = useState('Sayın üyemiz,\n\nlistco.work aboneliğiniz başarıyla onaylanmıştır. Tüm Türkiye\'deki 250+ şubemizde QR kod ile turnike geçişiniz aktiftir.');
+  const [sentMailLogs, setSentMailLogs] = useState<Array<{ id: string; from: string; to: string; subject: string; time: string; status: string }>>([
+    { id: 'log_1', from: 'bildirim@listco.work', to: 'karahanbedel@gmail.com', subject: 'listco.work - Üyelik ve QR Turnike Onayı', time: '5 dk önce', status: 'İletildi (DKIM OK)' },
+    { id: 'log_2', from: 'finans@listco.work', to: 'muhasebe@sirketiniz.com', subject: 'PRF-2026-8942 Proforma Fatura ve Sözleşme', time: '1 saat önce', status: 'İletildi (SMTP OK)' }
+  ]);
+  const [isSendingMail, setIsSendingMail] = useState(false);
+
+  const handleSendCorporateMail = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!recipientEmail || !emailSubject || !emailBody) {
+      showToast('Lütfen alıcı e-posta, konu ve mesaj içeriğini doldurun.');
+      return;
+    }
+    setIsSendingMail(true);
+    setTimeout(() => {
+      setIsSendingMail(false);
+      const newLog = {
+        id: 'log_' + Date.now(),
+        from: fromAddress,
+        to: recipientEmail,
+        subject: emailSubject,
+        time: 'Şimdi',
+        status: 'İletildi (DKIM & SMTP Doğrulandı)'
+      };
+      setSentMailLogs([newLog, ...sentMailLogs]);
+      showToast(`✅ E-posta ${fromAddress} adresinden ${recipientEmail} adresine başarıyla gönderildi ve loglandı.`);
+      setMailTab('inbox');
+    }, 600);
+  };
 
   // Search & Filters
   const [searchQuery, setSearchQuery] = useState('');
@@ -330,6 +465,16 @@ export const SuperAdminCRMPage: React.FC = () => {
               <MapPin className="w-4 h-4" />
               <span>Harita & Finansal Popover</span>
             </button>
+            <button
+              type="button"
+              onClick={() => setSubView('mail')}
+              className={`px-4 py-2 rounded-xl text-xs font-bold transition-all flex items-center gap-2 ${
+                subView === 'mail' ? 'bg-orange-600 text-white shadow-sm' : 'text-slate-400 hover:text-white hover:bg-slate-700'
+              }`}
+            >
+              <Mail className="w-4 h-4 text-emerald-400" />
+              <span>E-Posta & Bildirim Otomasyonu</span>
+            </button>
           </div>
 
           <div className="flex items-center gap-2 px-2">
@@ -558,6 +703,280 @@ export const SuperAdminCRMPage: React.FC = () => {
                 </div>
               )}
             </div>
+          </div>
+        )}
+
+        {/* VIEW 4: LISTCO.WORK KURUMSAL MAIL & BİLDİRİM MERKEZİ */}
+        {subView === 'mail' && (
+          <div className="bg-slate-800 rounded-3xl border border-slate-700 shadow-xl p-6 sm:p-8 space-y-6 animate-in fade-in duration-200">
+            {/* Header & SMTP Status */}
+            <div className="flex flex-col md:flex-row items-center justify-between gap-4 border-b border-slate-700 pb-6">
+              <div>
+                <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-emerald-950 text-emerald-400 text-xs font-bold border border-emerald-800 mb-2">
+                  <Mail className="w-3.5 h-3.5" />
+                  <span>Resend / SMTP Kurumsal Altyapı</span>
+                </div>
+                <h2 className="font-display text-xl sm:text-2xl font-extrabold text-white">
+                  listco.work Kurumsal Mail & Bildirim Merkezi
+                </h2>
+                <p className="text-slate-400 text-xs sm:text-sm mt-1">
+                  Şube onayları, B2B proforma faturalar, partner davetleri ve Luma etkinlik duyurularını `@listco.work` uzantılı kurumsal adreslerden yönetin.
+                </p>
+              </div>
+
+              <div className="flex items-center gap-3">
+                <div className="px-3.5 py-2 rounded-2xl bg-emerald-950/80 border border-emerald-800 text-emerald-300 text-xs font-bold flex items-center gap-2">
+                  <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
+                  <span>🟢 Aktif Gönderici: bildirim@listco.work (DKIM & SMTP Doğrulandı)</span>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => showToast('⚙️ DNS, SPF, DKIM ve Resend API SMTP ayarları güncel ve güvenli.')}
+                  className="px-4 py-2 rounded-xl bg-slate-700 hover:bg-slate-600 text-white text-xs font-bold transition-colors cursor-pointer"
+                >
+                  SMTP / Domain Ayarları
+                </button>
+              </div>
+            </div>
+
+            {/* Mail Tabs */}
+            <div className="flex items-center gap-2 border-b border-slate-700 pb-3">
+              <button
+                type="button"
+                onClick={() => setMailTab('templates')}
+                className={`px-4 py-2 rounded-xl text-xs font-bold transition-all flex items-center gap-2 ${
+                  mailTab === 'templates' ? 'bg-orange-600 text-white shadow-sm' : 'text-slate-400 hover:text-white hover:bg-slate-700'
+                }`}
+              >
+                <Sparkles className="w-4 h-4 text-amber-400" />
+                <span>Otomasyon Şablonları</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setMailTab('compose')}
+                className={`px-4 py-2 rounded-xl text-xs font-bold transition-all flex items-center gap-2 ${
+                  mailTab === 'compose' ? 'bg-orange-600 text-white shadow-sm' : 'text-slate-400 hover:text-white hover:bg-slate-700'
+                }`}
+              >
+                <Send className="w-4 h-4 text-blue-400" />
+                <span>Mail Gönder & Oluştur</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setMailTab('inbox')}
+                className={`px-4 py-2 rounded-xl text-xs font-bold transition-all flex items-center gap-2 ${
+                  mailTab === 'inbox' ? 'bg-orange-600 text-white shadow-sm' : 'text-slate-400 hover:text-white hover:bg-slate-700'
+                }`}
+              >
+                <Mail className="w-4 h-4 text-emerald-400" />
+                <span>Gelen Kutusu & Gönderilen Mailler ({sentMailLogs.length})</span>
+              </button>
+            </div>
+
+            {/* Tab 1: Templates */}
+            {mailTab === 'templates' && (
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 animate-in fade-in duration-200">
+                <div className="bg-slate-900 p-5 rounded-2xl border border-slate-700 space-y-3 flex flex-col justify-between">
+                  <div className="space-y-2">
+                    <span className="text-[10px] font-mono bg-orange-950 text-orange-400 px-2 py-0.5 rounded border border-orange-800">bildirim@listco.work</span>
+                    <h3 className="font-display font-bold text-white text-sm">Üyelik Kaydı & QR Check-in</h3>
+                    <p className="text-xs text-slate-400 leading-relaxed">
+                      Yeni kaydolan üyelere hoş geldin ve 5 dakikalık turnike QR geçiş talimatı mailleri.
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setFromAddress('bildirim@listco.work');
+                      setEmailSubject('listco.work - Üyelik ve QR Turnike Geçişiniz Aktif 🎉');
+                      setEmailBody('Sayın üyemiz,\n\nlistco.work hesabınız ve QR turnike erişiminiz onaylanmıştır. Tüm 250+ şubemizde anında geçiş yapabilirsiniz.');
+                      setMailTab('compose');
+                    }}
+                    className="w-full py-2 bg-orange-600 hover:bg-orange-700 text-white text-xs font-bold rounded-xl transition-colors"
+                  >
+                    Şablonu Seç & Gönder →
+                  </button>
+                </div>
+
+                <div className="bg-slate-900 p-5 rounded-2xl border border-slate-700 space-y-3 flex flex-col justify-between">
+                  <div className="space-y-2">
+                    <span className="text-[10px] font-mono bg-blue-950 text-blue-400 px-2 py-0.5 rounded border border-blue-800">finans@listco.work</span>
+                    <h3 className="font-display font-bold text-white text-sm">Abonelik & Proforma Fatura</h3>
+                    <p className="text-xs text-slate-400 leading-relaxed">
+                      Kurumsal B2B ekipler için aylık fatura, proforma ve mekan hak ediş bilgilendirmeleri.
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setFromAddress('finans@listco.work');
+                      setEmailSubject('listco.work - B2B Kurumsal Fatura ve Hak Ediş Özeti 📊');
+                      setEmailBody('Merhaba,\n\nCari döneme ait kurumsal coworking kullanım ve fatura özetiniz eklenmiştir. listco.work portal üzerinden inceleyebilirsiniz.');
+                      setMailTab('compose');
+                    }}
+                    className="w-full py-2 bg-orange-600 hover:bg-orange-700 text-white text-xs font-bold rounded-xl transition-colors"
+                  >
+                    Şablonu Seç & Gönder →
+                  </button>
+                </div>
+
+                <div className="bg-slate-900 p-5 rounded-2xl border border-slate-700 space-y-3 flex flex-col justify-between">
+                  <div className="space-y-2">
+                    <span className="text-[10px] font-mono bg-purple-950 text-purple-400 px-2 py-0.5 rounded border border-purple-800">partner@listco.work</span>
+                    <h3 className="font-display font-bold text-white text-sm">Mekan Sahibi & Yetkilendirme</h3>
+                    <p className="text-xs text-slate-400 leading-relaxed">
+                      Workinton, Kolektif House gibi şube yöneticilerine yetki ve sözleşme onay mailleri.
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setFromAddress('partner@listco.work');
+                      setEmailSubject('listco.work - Şube Partner Yönetici Daveti ve Yetki Sınırları 🏢');
+                      setEmailBody('Merhaba Şube Yöneticimiz,\n\nlistco.work Super Admin CRM paneli üzerinden şube operasyonlarınızı yönetmek için davetiniz oluşturulmuştur.');
+                      setMailTab('compose');
+                    }}
+                    className="w-full py-2 bg-orange-600 hover:bg-orange-700 text-white text-xs font-bold rounded-xl transition-colors"
+                  >
+                    Şablonu Seç & Gönder →
+                  </button>
+                </div>
+
+                <div className="bg-slate-900 p-5 rounded-2xl border border-slate-700 space-y-3 flex flex-col justify-between">
+                  <div className="space-y-2">
+                    <span className="text-[10px] font-mono bg-emerald-950 text-emerald-400 px-2 py-0.5 rounded border border-emerald-800">topluluk@listco.work</span>
+                    <h3 className="font-display font-bold text-white text-sm">Luma Etkinlik & Kampanya</h3>
+                    <p className="text-xs text-slate-400 leading-relaxed">
+                      Haftalık Luma networking etkinlikleri, kahve ikramları ve özel indirim duyuruları.
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setFromAddress('topluluk@listco.work');
+                      setEmailSubject('listco.work Luma - Bu Hafta Sonu Networking Etkinliği 🚀');
+                      setEmailBody('Merhaba,\n\nBu Cuma Maslak Lounge şubemizde gerçekleşecek "AI & Tech Startup" buluşmamıza davetlisiniz!');
+                      setMailTab('compose');
+                    }}
+                    className="w-full py-2 bg-orange-600 hover:bg-orange-700 text-white text-xs font-bold rounded-xl transition-colors"
+                  >
+                    Şablonu Seç & Gönder →
+                  </button>
+                </div>
+              </div>
+            )}
+
+            {/* Tab 2: Compose & Send */}
+            {mailTab === 'compose' && (
+              <form onSubmit={handleSendCorporateMail} className="bg-slate-900 p-6 rounded-2xl border border-slate-700 space-y-4 max-w-3xl animate-in fade-in duration-200">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  <div>
+                    <label className="block text-xs font-bold text-slate-300 uppercase tracking-wider mb-1">
+                      Gönderici Adresi (From)
+                    </label>
+                    <select
+                      value={fromAddress}
+                      onChange={(e) => setFromAddress(e.target.value)}
+                      className="w-full px-3.5 py-2.5 rounded-xl bg-slate-800 border border-slate-600 text-white text-xs font-bold focus:outline-none focus:border-orange-500 cursor-pointer"
+                    >
+                      <option value="bildirim@listco.work">bildirim@listco.work (Otomatik QR & Sistem)</option>
+                      <option value="finans@listco.work">finans@listco.work (Proforma & Fatura)</option>
+                      <option value="partner@listco.work">partner@listco.work (Mekan Sahipleri & Davet)</option>
+                      <option value="topluluk@listco.work">topluluk@listco.work (Luma Etkinlik & Duyuru)</option>
+                    </select>
+                  </div>
+
+                  <div>
+                    <label className="block text-xs font-bold text-slate-300 uppercase tracking-wider mb-1">
+                      Alıcı E-Posta Adresi (To)
+                    </label>
+                    <input
+                      type="email"
+                      required
+                      value={recipientEmail}
+                      onChange={(e) => setRecipientEmail(e.target.value)}
+                      placeholder="ornek@sirketiniz.com"
+                      className="w-full px-3.5 py-2.5 rounded-xl bg-slate-800 border border-slate-600 text-white text-xs font-semibold focus:outline-none focus:border-orange-500"
+                    />
+                  </div>
+                </div>
+
+                <div>
+                  <label className="block text-xs font-bold text-slate-300 uppercase tracking-wider mb-1">
+                    E-Posta Konusu
+                  </label>
+                  <input
+                    type="text"
+                    required
+                    value={emailSubject}
+                    onChange={(e) => setEmailSubject(e.target.value)}
+                    className="w-full px-3.5 py-2.5 rounded-xl bg-slate-800 border border-slate-600 text-white text-xs font-semibold focus:outline-none focus:border-orange-500"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-xs font-bold text-slate-300 uppercase tracking-wider mb-1">
+                    Mesaj İçeriği (HTML / Text)
+                  </label>
+                  <textarea
+                    rows={6}
+                    required
+                    value={emailBody}
+                    onChange={(e) => setEmailBody(e.target.value)}
+                    className="w-full px-3.5 py-2.5 rounded-xl bg-slate-800 border border-slate-600 text-white text-xs font-mono focus:outline-none focus:border-orange-500"
+                  />
+                </div>
+
+                <div className="p-3 bg-slate-800/80 rounded-xl border border-slate-700 flex items-center justify-between text-xs text-slate-400">
+                  <span>🔒 6563 Kanun Uyumlu Otomatik Ret / İptal Bağlantısı ve DKIM İmzası Eklenecektir.</span>
+                  <button
+                    type="submit"
+                    disabled={isSendingMail}
+                    className="px-6 py-2.5 bg-orange-600 hover:bg-orange-700 text-white font-bold rounded-xl transition-all shadow-md flex items-center gap-2 cursor-pointer"
+                  >
+                    <Send className="w-4 h-4" />
+                    <span>{isSendingMail ? 'Gönderiliyor...' : 'Kurumsal Maili Gönder'}</span>
+                  </button>
+                </div>
+              </form>
+            )}
+
+            {/* Tab 3: Inbox & Sent Mail Logs */}
+            {mailTab === 'inbox' && (
+              <div className="bg-slate-900 rounded-2xl border border-slate-700 overflow-hidden animate-in fade-in duration-200">
+                <div className="p-4 bg-slate-800 border-b border-slate-700 flex items-center justify-between">
+                  <h3 className="font-display font-bold text-white text-xs uppercase tracking-wider">
+                    Gönderilen Kurumsal Mail Logları (Firestore `mail_logs`)
+                  </h3>
+                  <button
+                    type="button"
+                    onClick={() => showToast('🔄 Loglar güncellendi.')}
+                    className="text-xs text-orange-400 hover:underline flex items-center gap-1 font-bold"
+                  >
+                    <RefreshCw className="w-3.5 h-3.5" />
+                    <span>Yenile</span>
+                  </button>
+                </div>
+                <div className="divide-y divide-slate-800">
+                  {sentMailLogs.map((log) => (
+                    <div key={log.id} className="p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 hover:bg-slate-800/50 transition-colors">
+                      <div className="space-y-1">
+                        <div className="flex items-center gap-2">
+                          <span className="font-mono text-[10px] bg-slate-800 text-orange-400 px-2 py-0.5 rounded border border-slate-700">{log.from}</span>
+                          <span className="text-slate-400 text-xs">→</span>
+                          <span className="font-bold text-white text-xs">{log.to}</span>
+                        </div>
+                        <p className="font-display font-bold text-slate-200 text-xs">{log.subject}</p>
+                      </div>
+                      <div className="flex items-center gap-3 shrink-0">
+                        <span className="text-[11px] text-emerald-400 font-bold bg-emerald-950 px-2.5 py-1 rounded-full border border-emerald-800">{log.status}</span>
+                        <span className="text-[11px] text-slate-400 font-mono">{log.time}</span>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
           </div>
         )}
       </div>

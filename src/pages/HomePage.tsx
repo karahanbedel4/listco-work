@@ -600,6 +600,41 @@ export const HomePage: React.FC = () => {
         </div>
       </section>
 
+      {/* VENUE OWNER & PARTNER B2B CALLOUT CARD */}
+      <section className="max-w-[1240px] mx-auto px-4 sm:px-6 lg:px-8 py-8">
+        <div className="bg-gradient-to-br from-slate-900 via-slate-800 to-indigo-950 rounded-3xl p-6 sm:p-10 text-white relative overflow-hidden shadow-xl border border-slate-700/60 flex flex-col lg:flex-row items-center justify-between gap-8">
+          <div className="absolute top-0 right-0 w-80 h-80 bg-orange-500/15 rounded-full blur-3xl pointer-events-none" />
+          <div className="space-y-3 max-w-2xl relative z-10">
+            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-orange-500/20 text-orange-300 text-xs font-bold border border-orange-500/30">
+              <Building2 className="w-3.5 h-3.5 text-brand-orange" />
+              <span>Mekan Sahipleri & İşletmeciler İçin</span>
+            </div>
+            <h3 className="font-display text-2xl sm:text-3xl font-extrabold tracking-tight">
+              Coworking Alanınızı, Otel Lobinizi veya Toplantı Odalarınızı listco.work Ağına Katın
+            </h3>
+            <p className="text-slate-300 text-xs sm:text-sm leading-relaxed">
+              Binlerce kurumsal şirket çalışanı ve dijital göçebe boş masalarınızı doldursun, turnike QR geçişleriyle sıfır operasyonel yükle aylık düzenli gelir elde edin.
+            </p>
+          </div>
+          <div className="flex flex-col sm:flex-row lg:flex-col gap-3 shrink-0 relative z-10 w-full sm:w-auto">
+            <button
+              onClick={() => navigateTo('onboarding')}
+              className="px-6 py-3.5 rounded-xl bg-brand-orange hover:bg-orange-600 text-white font-display text-xs font-bold flex items-center justify-center gap-2 shadow-lg transition-all cursor-pointer"
+            >
+              <span>Yeni Mekan Başvurusu Yap (/mekanini-listele)</span>
+              <ArrowRight className="w-4 h-4" />
+            </button>
+            <button
+              onClick={() => navigateTo('is-ortakligi-portali')}
+              className="px-6 py-3.5 rounded-xl bg-white/10 hover:bg-white/15 text-white border border-white/20 font-display text-xs font-bold flex items-center justify-center gap-2 transition-all cursor-pointer"
+            >
+              <ShieldCheck className="w-4 h-4 text-orange-400" />
+              <span>İş Ortağı Portal Girişi (/is-ortakligi-portali)</span>
+            </button>
+          </div>
+        </div>
+      </section>
+
       {/* HOW IT WORKS (NASIL ÇALIŞIR) */}
       <section className="py-12 sm:py-16 max-w-[1240px] mx-auto px-4 sm:px-6 lg:px-8 text-center">
         <h2 className="font-display text-2xl sm:text-3xl font-extrabold text-slate-900 mb-3">

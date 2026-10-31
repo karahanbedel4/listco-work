@@ -36,9 +36,15 @@ export const AuthPage: React.FC = () => {
   const [fullName, setFullName] = useState('');
   const [companyName, setCompanyName] = useState('');
   const [isLoading, setIsLoading] = useState(false);
+  const [kvkkAgreed, setKvkkAgreed] = useState(true);
+  const [iysAgreed, setIysAgreed] = useState(true);
 
   const handleAuthSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (!kvkkAgreed) {
+      showToast('⚠️ Devam etmek için KVKK Aydınlatma Metni onayını işaretlemelisiniz.');
+      return;
+    }
     setIsLoading(true);
 
     const displayName = fullName || email.split('@')[0] || (selectedRole === 'partner' ? 'Şube Yöneticisi' : 'Üye');
@@ -116,6 +122,10 @@ export const AuthPage: React.FC = () => {
   };
 
   const handleGoogleSignIn = async () => {
+    if (!kvkkAgreed) {
+      showToast('⚠️ Google ile giriş için KVKK Aydınlatma Metni onayını işaretlemelisiniz.');
+      return;
+    }
     try {
       const res = await signInWithPopup(auth, googleProvider);
       const googleProfile: UserProfile = {
@@ -420,6 +430,33 @@ export const AuthPage: React.FC = () => {
                     {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
                   </button>
                 </div>
+              </div>
+
+              {/* KVKK & 6563 İYS Consent Checkboxes */}
+              <div className="space-y-2 pt-1 text-[11px] text-slate-600">
+                <label className="flex items-start gap-2 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={kvkkAgreed}
+                    onChange={(e) => setKvkkAgreed(e.target.checked)}
+                    required
+                    className="mt-0.5 rounded border-slate-300 text-brand-orange focus:ring-brand-orange"
+                  />
+                  <span>
+                    6698 sayılı KVKK kapsamında Aydınlatma Metni'ni okudum. Kişisel verilerimin işlenmesini ve veri sorumlusu <strong>Karahan Bedel (karahanbedel@gmail.com - 05348266570)</strong> tarafından yönetilmesini onaylıyorum.
+                  </span>
+                </label>
+                <label className="flex items-start gap-2 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={iysAgreed}
+                    onChange={(e) => setIysAgreed(e.target.checked)}
+                    className="mt-0.5 rounded border-slate-300 text-brand-orange focus:ring-brand-orange"
+                  />
+                  <span>
+                    6563 sayılı Kanun uyarınca ticari elektronik ileti almayı onaylıyorum. Dilediğiniz an <strong className="text-slate-800">karahanbedel@gmail.com</strong> adresine e-posta göndererek ret hakkınızı kullanabilirsiniz.
+                  </span>
+                </label>
               </div>
 
               <button

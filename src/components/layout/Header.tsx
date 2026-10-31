@@ -16,7 +16,8 @@ import {
   LogIn,
   Heart,
   Settings,
-  Mail
+  Mail,
+  Users
 } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
 
@@ -54,6 +55,8 @@ export const Header: React.FC = () => {
     document.addEventListener('mousedown', handleClickOutside);
     return () => document.removeEventListener('mousedown', handleClickOutside);
   }, []);
+
+  if (currentScreen === 'admin-crm') return null;
 
   return (
     <header className="fixed top-0 left-0 w-full z-50 bg-white/95 backdrop-blur-xl shadow-[0_1px_8px_rgba(0,0,0,0.04)] border-b border-slate-100">
@@ -108,26 +111,11 @@ export const Header: React.FC = () => {
               <span>{t('b2bCheckout')}</span>
             </button>
             <button
-              onClick={() => navigateTo('gmail-center')}
-              className={`px-3.5 py-2 font-display text-sm font-semibold rounded-lg transition-all min-h-[44px] flex items-center gap-1.5 ${
-                currentScreen === 'gmail-center'
-                  ? 'bg-slate-100 text-slate-900 font-bold'
-                  : 'text-slate-600 hover:text-slate-900 hover:bg-slate-50'
-              }`}
+              onClick={() => navigateTo('discovery')}
+              className="px-3.5 py-2 font-display text-sm font-semibold rounded-lg transition-all min-h-[44px] flex items-center gap-1.5 text-slate-600 hover:text-slate-900 hover:bg-slate-50"
             >
-              <Mail className="w-4 h-4 text-emerald-600" />
-              <span>Gmail & Mail Merkezi</span>
-            </button>
-            <button
-              onClick={() => navigateTo('admin-crm')}
-              className={`px-3.5 py-2 font-display text-sm font-semibold rounded-lg transition-all min-h-[44px] flex items-center gap-1.5 ${
-                currentScreen === 'admin-crm'
-                  ? 'bg-orange-600 text-white font-bold'
-                  : 'text-orange-700 bg-orange-50 hover:bg-orange-100'
-              }`}
-            >
-              <ShieldCheck className="w-4 h-4 text-orange-600" />
-              <span>Super Admin CRM</span>
+              <Users className="w-4 h-4 text-purple-600" />
+              <span>Topluluk & Etkinlikler</span>
             </button>
             {user && user.role === 'partner' && (
               <button

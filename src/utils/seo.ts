@@ -1,26 +1,55 @@
 import { Venue } from '../types';
 
-interface SEOProps {
+export interface SEOProps {
   title: string;
   description: string;
-  canonicalPath?: string;
+  canonicalPath: string;
   ogImage?: string;
-  structuredData?: Record<string, any>;
+  structuredData?: object;
 }
 
-export const updatePageSEO = ({
+export function updatePageSEO(props: SEOProps) {
+  updateSEO(props);
+}
+
+export function getVenueSEOData(venue: Venue): SEOProps {
+  return {
+    title: `${venue.name} | listco.work Coworking & Toplantı Odası`,
+    description: `${venue.name} - ${venue.address}. Hızlı fiber internet, barista kahve ve anında QR turnike geçişi ile ${venue.city} bölgesinde çalışma alanı.`,
+    canonicalPath: `/mekan/${venue.name.toLowerCase().replace(/[^a-z0-9]+/g, '-')}`,
+    ogImage: venue.coverImage,
+    structuredData: {
+      '@context': 'https://schema.org',
+      '@type': 'Place',
+      'name': venue.name,
+      'address': {
+        '@type': 'PostalAddress',
+        'streetAddress': venue.address,
+        'addressLocality': venue.city,
+        'addressCountry': 'TR'
+      },
+      'aggregateRating': {
+        '@type': 'AggregateRating',
+        'ratingValue': venue.rating,
+        'reviewCount': venue.reviewCount
+      }
+    }
+  };
+}
+
+export function updateSEO({
   title,
   description,
-  canonicalPath = '',
+  canonicalPath,
   ogImage = 'https://listco.work/og-image.jpg',
   structuredData
-}: SEOProps) => {
+}: SEOProps) {
   if (typeof document === 'undefined') return;
 
-  // 1. Update Title
+  // Title
   document.title = title;
 
-  // 2. Update Meta Description
+  // Meta Description
   let metaDesc = document.querySelector('meta[name="description"]');
   if (!metaDesc) {
     metaDesc = document.createElement('meta');
@@ -29,18 +58,26 @@ export const updatePageSEO = ({
   }
   metaDesc.setAttribute('content', description);
 
-  // 3. Update Canonical Link
-  const currentUrl = `https://listco.work${canonicalPath}`;
-  let canonicalLink = document.querySelector('link[rel="canonical"]');
-  if (!canonicalLink) {
-    canonicalLink = document.createElement('link');
-    canonicalLink.setAttribute('rel', 'canonical');
-    document.head.appendChild(canonicalLink);
+  // Canonical Link
+  const domain = 'https://listco.work';
+  let canonical = document.querySelector('link[rel="canonical"]');
+  if (!canonical) {
+    canonical = document.createElement('link');
+    canonical.setAttribute('rel', 'canonical');
+    document.head.appendChild(canonical);
   }
-  canonicalLink.setAttribute('href', currentUrl);
+  canonical.setAttribute('href', `${domain}${canonicalPath}`);
 
-  // 4. Update OpenGraph Tags
-  const updateOgTag = (property: string, content: string) => {
+  // OpenGraph Tags
+  const ogTags = [
+    { property: 'og:title', content: title },
+    { property: 'og:description', content: description },
+    { property: 'og:url', content: `${domain}${canonicalPath}` },
+    { property: 'og:image', content: ogImage },
+    { property: 'og:type', content: 'website' }
+  ];
+
+  ogTags.forEach(({ property, content }) => {
     let tag = document.querySelector(`meta[property="${property}"]`);
     if (!tag) {
       tag = document.createElement('meta');
@@ -48,73 +85,17 @@ export const updatePageSEO = ({
       document.head.appendChild(tag);
     }
     tag.setAttribute('content', content);
-  };
+  });
 
-  updateOgTag('og:title', title);
-  updateOgTag('og:description', description);
-  updateOgTag('og:url', currentUrl);
-  updateOgTag('og:type', 'website');
-
-  // 5. Update Twitter Cards
-  const updateTwitterTag = (name: string, content: string) => {
-    let tag = document.querySelector(`meta[name="${name}"]`);
-    if (!tag) {
-      tag = document.createElement('meta');
-      tag.setAttribute('name', name);
-      document.head.appendChild(tag);
-    }
-    tag.setAttribute('content', content);
-  };
-
-  updateTwitterTag('twitter:title', title);
-  updateTwitterTag('twitter:description', description);
-
-  // 6. Update JSON-LD Structured Data
-  let jsonLdScript = document.querySelector('#dynamic-json-ld');
-  if (!jsonLdScript) {
-    jsonLdScript = document.createElement('script');
-    jsonLdScript.id = 'dynamic-json-ld';
-    jsonLdScript.setAttribute('type', 'application/ld+json');
-    document.head.appendChild(jsonLdScript);
-  }
-
+  // Structured Data (JSON-LD)
   if (structuredData) {
-    jsonLdScript.textContent = JSON.stringify(structuredData);
-  }
-};
-
-export const getVenueSEOData = (venue: Venue) => {
-  const title = `${venue.name} – ${venue.district}, ${venue.city} | Coworking & Toplantı Odası`;
-  const description = `${venue.name} (${venue.district}, ${venue.city}): Hızlı fiber internet, barista kahve ikramı, esnek Listco Pass geçişi ve saatlik toplantı odaları. Hemen inceleyin!`;
-  const canonicalPath = `/mekan/${venue.slug || venue.id}`;
-
-  const structuredData = {
-    "@context": "https://schema.org",
-    "@type": "CoworkingSpace",
-    "name": venue.name,
-    "description": description,
-    "address": {
-      "@type": "PostalAddress",
-      "streetAddress": venue.address,
-      "addressLocality": venue.district,
-      "addressRegion": venue.city,
-      "addressCountry": "TR"
-    },
-    "geo": {
-      "@type": "GeoCoordinates",
-      "latitude": venue.coordinates.lat,
-      "longitude": venue.coordinates.lng
-    },
-    "telephone": venue.contactPerson?.phoneOrExtension || "+90 850 555 5478",
-    "url": `https://listco.work/mekan/${venue.slug || venue.id}`,
-    "image": venue.coverImage,
-    "priceRange": venue.dailyGuestPrice ? `${venue.dailyGuestPrice} TRY` : "1250 - 6200 TRY",
-    "aggregateRating": {
-      "@type": "AggregateRating",
-      "ratingValue": venue.rating,
-      "reviewCount": venue.reviewCount
+    let scriptTag = document.querySelector('#dynamic-json-ld');
+    if (!scriptTag) {
+      scriptTag = document.createElement('script');
+      scriptTag.setAttribute('id', 'dynamic-json-ld');
+      scriptTag.setAttribute('type', 'application/ld+json');
+      document.head.appendChild(scriptTag);
     }
-  };
-
-  return { title, description, canonicalPath, structuredData };
-};
+    scriptTag.textContent = JSON.stringify(structuredData);
+  }
+}

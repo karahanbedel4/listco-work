@@ -81,15 +81,15 @@ export const Footer: React.FC = () => {
                   onClick={() => navigateTo('onboarding')}
                   className="text-slate-400 hover:text-white transition-colors text-left"
                 >
-                  Mekan & Şube Ortaklığı
+                  Mekanini Listele (/mekanini-listele)
                 </button>
               </li>
               <li>
                 <button
-                  onClick={() => navigateTo('partner')}
+                  onClick={() => navigateTo('is-ortakligi-portali')}
                   className="text-slate-400 hover:text-white transition-colors text-left"
                 >
-                  İş Ortağı Yönetim Paneli
+                  İş Ortağı Portali (/is-ortakligi-portali)
                 </button>
               </li>
             </ul>
@@ -152,11 +152,11 @@ export const Footer: React.FC = () => {
             <ul className="space-y-2 text-sm text-slate-400">
               <li className="flex items-center gap-2">
                 <Mail className="w-4 h-4 text-brand-orange" />
-                <span>destek@listco.work</span>
+                <span>karahanbedel@gmail.com</span>
               </li>
               <li className="flex items-center gap-2">
                 <Phone className="w-4 h-4 text-emerald-400" />
-                <span>+90 (212) 800 24 24</span>
+                <span>0534 826 65 70</span>
               </li>
               <li className="pt-2">
                 <button
@@ -172,7 +172,7 @@ export const Footer: React.FC = () => {
 
         {/* Bottom Bar */}
         <div className="pt-8 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-slate-500">
-          <p>© {new Date().getFullYear()} listco.work Teknoloji A.Ş. Tüm hakları saklıdır.</p>
+          <p>© {new Date().getFullYear()} listco.work Platformu · Sorumlu Yönetici: Karahan Bedel (karahanbedel@gmail.com)</p>
           <div className="flex items-center gap-6">
             <span className="hover:text-slate-400 cursor-pointer">KVKK & Gizlilik</span>
             <span className="hover:text-slate-400 cursor-pointer">Kullanıcı Sözleşmesi</span>
