@@ -29,10 +29,15 @@ import {
   LogOut,
   UserCheck,
   ArrowRight,
-  Maximize2
+  Maximize2,
+  Image as ImageIcon,
+  Video,
+  Upload,
+  Plus
 } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 import { Venue } from '../types';
+import { compressAndWatermarkImage, validateVideoUrl } from '../utils/mediaUtils';
 
 export const PartnerDashboardPage: React.FC = () => {
   const {
@@ -112,6 +117,52 @@ export const PartnerDashboardPage: React.FC = () => {
   const [campaignDesc, setCampaignDesc] = useState('');
   const [campaignUntil, setCampaignUntil] = useState('');
 
+  // Media & Video State
+  const [galleryImages, setGalleryImages] = useState<string[]>([]);
+  const [coverImage, setCoverImage] = useState<string>('');
+  const [videoUrl, setVideoUrl] = useState<string>('');
+  const [customImageUrl, setCustomImageUrl] = useState<string>('');
+
+  const handleMediaUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (file) {
+      if (file.size > 5 * 1024 * 1024) {
+        showToast('⚠️ Dosya boyutu çok büyük (Max 5MB).');
+        return;
+      }
+      try {
+        const processed = await compressAndWatermarkImage(file);
+        setGalleryImages((prev) => [processed, ...prev]);
+        if (!coverImage) setCoverImage(processed);
+        showToast('⚡ Fotoğraf sıkıştırıldı, max 1MB altına düşürüldü ve listco.work filigranı eklendi!');
+      } catch (err) {
+        showToast('Görsel işlenirken hata oluştu.');
+      }
+    }
+  };
+
+  const handleAddCustomImageUrl = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!customImageUrl.trim()) return;
+    try {
+      const processed = await compressAndWatermarkImage(customImageUrl.trim());
+      setGalleryImages((prev) => [processed, ...prev]);
+      if (!coverImage) setCoverImage(processed);
+      setCustomImageUrl('');
+      showToast('⚡ URL görseli sıkıştırıldı ve filigranlandı!');
+    } catch (err) {
+      showToast('Görsel URL işlenemedi.');
+    }
+  };
+
+  const handleRemoveImage = (imgToRemove: string) => {
+    const updated = galleryImages.filter((img) => img !== imgToRemove);
+    setGalleryImages(updated);
+    if (coverImage === imgToRemove) {
+      setCoverImage(updated[0] || '');
+    }
+  };
+
   // Synchronize form when selected branch changes
   useEffect(() => {
     const cur = venues.find((v) => v.id === selectedBranchId) || defaultVenue;
@@ -126,6 +177,11 @@ export const PartnerDashboardPage: React.FC = () => {
       setDailyGuestPrice(cur.dailyGuestPrice || 550);
       setSpeedtestMbps(cur.speedtestMbps || 900);
       setNoiseLevelDb(cur.noiseLevelDb || 42);
+
+      // Media
+      setCoverImage(cur.coverImage || '');
+      setGalleryImages(cur.galleryImages || []);
+      setVideoUrl(cur.videoUrl || '');
 
       // Features
       setBaristaCoffee(cur.features?.baristaCoffee ?? true);
@@ -282,7 +338,10 @@ export const PartnerDashboardPage: React.FC = () => {
         title: campaignTitle,
         description: campaignDesc,
         validUntil: campaignUntil
-      }
+      },
+      coverImage: coverImage || galleryImages[0] || 'https://images.unsplash.com/photo-1497366216548-37526070297c?auto=format&fit=crop&w=1200&q=80',
+      galleryImages: galleryImages.length > 0 ? galleryImages : ['https://images.unsplash.com/photo-1497366216548-37526070297c?auto=format&fit=crop&w=1200&q=80'],
+      videoUrl: videoUrl
     };
 
     try {
@@ -294,31 +353,137 @@ export const PartnerDashboardPage: React.FC = () => {
 
   if (!user || user.role !== 'partner') {
     return (
-      <div className="min-h-screen bg-slate-50 pt-32 pb-16 flex items-center justify-center">
-        <div className="max-w-md w-full mx-auto px-4 text-center space-y-4">
-          <div className="w-16 h-16 rounded-2xl bg-blue-100 text-blue-600 flex items-center justify-center mx-auto text-2xl font-black">
-            🏢
+      <div className="min-h-screen bg-slate-50 pt-28 pb-20">
+        <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 space-y-12">
+          
+          {/* Hero Header */}
+          <div className="text-center space-y-4 max-w-3xl mx-auto">
+            <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-brand-orange/10 text-brand-orange text-xs font-bold uppercase tracking-wider">
+              <span>🏢 listco.work İş Ortağı & Şube Ağı</span>
+            </div>
+            <h1 className="font-display text-3xl sm:text-4xl font-extrabold text-slate-900 leading-tight">
+              Fiziksel Alanınızı ve Coworking Şubenizi listco.work Ekosistemine Dahil Edin
+            </h1>
+            <p className="text-sm sm:text-base text-slate-600 leading-relaxed">
+              Boş kalan hot-desk masalarınızı ve toplantı odalarınızı ek gelire dönüştürün. Binlerce Listco Pass üyesini mekanınıza davet edin, çapraz satış yapın ve etkinliklerinizi doldurun.
+            </p>
+            <div className="pt-2 flex flex-wrap items-center justify-center gap-3">
+              <button
+                type="button"
+                onClick={() => navigateTo('auth')}
+                className="px-6 py-3.5 bg-slate-900 hover:bg-black text-white font-bold text-xs rounded-xl transition-colors shadow-md flex items-center gap-2"
+              >
+                <span>İş Ortağı Girişi Yap</span>
+                <span>→</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => navigateTo('onboarding')}
+                className="px-6 py-3.5 bg-brand-orange hover:bg-orange-600 text-white font-bold text-xs rounded-xl transition-colors shadow-md flex items-center gap-2"
+              >
+                <span>Yeni Mekan Başvurusu Yap</span>
+                <span>→</span>
+              </button>
+            </div>
           </div>
-          <h2 className="font-display text-2xl font-bold text-slate-900">
-            İş Ortağı & Şube Yönetim Portalı
-          </h2>
-          <p className="text-slate-600 text-sm">
-            Bu alana yalnızca yetkili ortak çalışma alanı işletmecileri ve danışma görevlileri erişebilir.
-          </p>
-          <div className="pt-2 flex flex-col gap-2">
+
+          {/* Value Proposition Grid */}
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+            <div className="bg-white p-6 rounded-3xl border border-slate-200/90 shadow-2xs space-y-3">
+              <div className="w-12 h-12 rounded-2xl bg-orange-50 text-brand-orange flex items-center justify-center text-xl font-bold">
+                ⚡
+              </div>
+              <h3 className="font-display font-bold text-base text-slate-900">
+                Boş Alanları Gelire Dönüştürün
+              </h3>
+              <p className="text-xs text-slate-600 leading-relaxed">
+                Günün her saatinde boş kalan koltuk ve hot-desk kapasitelerinizi Listco Pass aboneleriyle doldurarak atıl kapasiteyi yüksek karlı ek gelire çevirin.
+              </p>
+            </div>
+
+            <div className="bg-white p-6 rounded-3xl border border-slate-200/90 shadow-2xs space-y-3">
+              <div className="w-12 h-12 rounded-2xl bg-blue-50 text-blue-600 flex items-center justify-center text-xl font-bold">
+                👥
+              </div>
+              <h3 className="font-display font-bold text-base text-slate-900">
+                Geniş Profesyonel Ağ & Üye Erişimi
+              </h3>
+              <p className="text-xs text-slate-600 leading-relaxed">
+                Şehrinizdeki remote çalışanları, freelancerları ve büyüyen startup ekiplerini mekanınıza çekerek marka bilinirliğinizi ve topluluk gücünüzü artırın.
+              </p>
+            </div>
+
+            <div className="bg-white p-6 rounded-3xl border border-slate-200/90 shadow-2xs space-y-3">
+              <div className="w-12 h-12 rounded-2xl bg-emerald-50 text-emerald-600 flex items-center justify-center text-xl font-bold">
+                📈
+              </div>
+              <h3 className="font-display font-bold text-base text-slate-900">
+                Sanal Ofis & Toplantı Çapraz Satışı
+              </h3>
+              <p className="text-xs text-slate-600 leading-relaxed">
+                Mekanınızı ziyaret eden üyelere sanal ofis, özel oda kiralama ve uzun vadeli üyelik paketlerinizin çapraz satışını doğrudan platform üzerinden yapın.
+              </p>
+            </div>
+
+            <div className="bg-white p-6 rounded-3xl border border-slate-200/90 shadow-2xs space-y-3">
+              <div className="w-12 h-12 rounded-2xl bg-purple-50 text-purple-600 flex items-center justify-center text-xl font-bold">
+                🎟️
+              </div>
+              <h3 className="font-display font-bold text-base text-slate-900">
+                Etkinlik & Workshop Katılımcıları
+              </h3>
+              <p className="text-xs text-slate-600 leading-relaxed">
+                Mekanınızda düzenlediğiniz Luma etkinliklerini, buluşmaları ve happy hour happy saatlerini tüm platform kullanıcılarına duyurarak salonlarınızı doldurun.
+              </p>
+            </div>
+
+            <div className="bg-white p-6 rounded-3xl border border-slate-200/90 shadow-2xs space-y-3">
+              <div className="w-12 h-12 rounded-2xl bg-amber-50 text-amber-600 flex items-center justify-center text-xl font-bold">
+                📱
+              </div>
+              <h3 className="font-display font-bold text-base text-slate-900">
+                Multinet & Edenred Modeli QR Giriş
+              </h3>
+              <p className="text-xs text-slate-600 leading-relaxed">
+                Maliyetli turnike yatırımlarına gerek yok. Resepsiyon tabletiniz veya görevli telefonunuzla QR kodu okutun, üye girişini saniyeler içinde onaylayın.
+              </p>
+            </div>
+
+            <div className="bg-white p-6 rounded-3xl border border-slate-200/90 shadow-2xs space-y-3">
+              <div className="w-12 h-12 rounded-2xl bg-rose-50 text-rose-600 flex items-center justify-center text-xl font-bold">
+                💼
+              </div>
+              <h3 className="font-display font-bold text-base text-slate-900">
+                Gerçek Zamanlı Yönetim Paneli
+              </h3>
+              <p className="text-xs text-slate-600 leading-relaxed">
+                Anlık içerideki üyeleri, süre takibini, hız testlerini, fotoğraf ve video galerilerinizi tek panelden dilediğiniz an güncelleyin.
+              </p>
+            </div>
+          </div>
+
+          {/* Bottom Call to Action Banner */}
+          <div className="bg-slate-900 text-white p-8 sm:p-12 rounded-3xl flex flex-col sm:flex-row items-center justify-between gap-6 text-center sm:text-left shadow-xl">
+            <div className="space-y-2 max-w-xl">
+              <span className="text-xs font-bold text-brand-orange uppercase tracking-wider">
+                Hemen Başvurun · İlk Ay Komisyonsuz
+              </span>
+              <h3 className="font-display text-2xl sm:text-3xl font-extrabold">
+                Mekanınızı Listco Ağına Katmak İçin 2 Dakikanızı Ayırın
+              </h3>
+              <p className="text-xs sm:text-sm text-slate-300">
+                Şubenizi kaydedin, fotoğraflarınızı ve Wi-Fi hızınızı ekleyin, bugün ilk üyelerinizi ağırlamaya başlayın.
+              </p>
+            </div>
             <button
-              onClick={() => navigateTo('auth')}
-              className="w-full py-3.5 bg-slate-900 hover:bg-black text-white font-bold text-sm rounded-xl transition-colors shadow-md"
-            >
-              İş Ortağı Girişi Yap
-            </button>
-            <button
+              type="button"
               onClick={() => navigateTo('onboarding')}
-              className="w-full py-3 bg-white border border-slate-200 text-slate-700 font-semibold text-xs rounded-xl hover:bg-slate-50 transition-colors"
+              className="px-8 py-4 bg-brand-orange hover:bg-orange-600 text-white font-display text-xs font-extrabold rounded-2xl shadow-lg transition-transform hover:scale-105 shrink-0"
             >
-              Yeni Mekan Başvurusu Yap
+              Mekan Başvuru Sihirbazını Başlat →
             </button>
           </div>
+
         </div>
       </div>
     );
@@ -849,6 +1014,117 @@ export const PartnerDashboardPage: React.FC = () => {
                     onChange={(e) => setSpeedtestMbps(Number(e.target.value))}
                     className="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-xs font-bold text-blue-600 bg-white focus:outline-none focus:ring-2 focus:ring-brand-orange"
                   />
+                </div>
+              </div>
+
+              {/* Section 3: Media Upload & YouTube Video Links */}
+              <div className="p-5 rounded-2xl bg-slate-50 border border-slate-200 space-y-4">
+                <div>
+                  <h3 className="font-display font-bold text-sm text-slate-900 flex items-center gap-2">
+                    <ImageIcon className="w-4 h-4 text-brand-orange" />
+                    <span>Şube Medya Dosyaları & Tanıtım Videosu (Firebase Storage & Watermark)</span>
+                  </h3>
+                  <p className="text-xs text-slate-500 mt-0.5">
+                    Görseller otomatik olarak 1MB altına sıkıştırılır ve listco.work filigranı eklenir. YouTube/Vimeo video linkleri ekleyebilirsiniz.
+                  </p>
+                </div>
+
+                {/* File Upload & URL Input */}
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4 pt-2">
+                  <div className="space-y-2">
+                    <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider">
+                      Bilgisayardan Fotoğraf Yükle (Max 5MB)
+                    </label>
+                    <label className="flex items-center justify-center gap-2 px-4 py-3 rounded-xl border-2 border-dashed border-slate-300 bg-white hover:border-brand-orange cursor-pointer transition-all text-xs font-bold text-slate-700">
+                      <Upload className="w-4 h-4 text-brand-orange" />
+                      <span>Görsel Seç & Sıkıştır (Watermark)</span>
+                      <input type="file" accept="image/*" onChange={handleMediaUpload} className="hidden" />
+                    </label>
+                  </div>
+
+                  <div className="space-y-2">
+                    <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider">
+                      Görsel URL Ekle & Filigranla
+                    </label>
+                    <div className="flex gap-2">
+                      <input
+                        type="url"
+                        value={customImageUrl}
+                        onChange={(e) => setCustomImageUrl(e.target.value)}
+                        placeholder="https://images.unsplash.com/..."
+                        className="flex-1 px-3.5 py-2.5 rounded-xl border border-slate-300 text-xs bg-white focus:outline-none focus:ring-2 focus:ring-brand-orange"
+                      />
+                      <button
+                        type="button"
+                        onClick={handleAddCustomImageUrl}
+                        className="px-4 py-2.5 bg-slate-900 hover:bg-black text-white text-xs font-bold rounded-xl transition-colors"
+                      >
+                        Ekle
+                      </button>
+                    </div>
+                  </div>
+                </div>
+
+                {/* Gallery Preview & Cover Selector */}
+                {galleryImages.length > 0 && (
+                  <div className="space-y-2 pt-2">
+                    <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider">
+                      Yüklenen Görseller ({galleryImages.length}) — Kapak Seçmek için Tıklayın
+                    </label>
+                    <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                      {galleryImages.map((img, idx) => (
+                        <div
+                          key={idx}
+                          className={`relative group rounded-xl overflow-hidden border-2 aspect-video bg-slate-200 transition-all ${
+                            coverImage === img ? 'border-brand-orange ring-2 ring-brand-orange/30' : 'border-slate-200'
+                          }`}
+                        >
+                          <img src={img} alt={`Gallery ${idx}`} className="w-full h-full object-cover" />
+                          <div className="absolute inset-0 bg-slate-950/40 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center gap-2">
+                            <button
+                              type="button"
+                              onClick={() => setCoverImage(img)}
+                              className="px-2 py-1 bg-brand-orange text-white text-[10px] font-bold rounded-md"
+                            >
+                              Kapak Yap
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => handleRemoveImage(img)}
+                              className="p-1 bg-red-600 text-white rounded-md"
+                            >
+                              <X className="w-3 h-3" />
+                            </button>
+                          </div>
+                          {coverImage === img && (
+                            <span className="absolute top-1 left-1 bg-brand-orange text-white text-[9px] font-bold px-1.5 py-0.5 rounded">
+                              Kapak
+                            </span>
+                          )}
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                )}
+
+                {/* YouTube Video Link Input */}
+                <div className="space-y-2 pt-2 border-t border-slate-200">
+                  <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider flex items-center gap-1.5">
+                    <Video className="w-4 h-4 text-brand-orange" />
+                    <span>Tanıtım Videosu (YouTube / Vimeo / MP4 Linki)</span>
+                  </label>
+                  <input
+                    type="url"
+                    value={videoUrl}
+                    onChange={(e) => setVideoUrl(e.target.value)}
+                    placeholder="https://www.youtube.com/watch?v=..."
+                    className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-xs bg-white focus:outline-none focus:ring-2 focus:ring-brand-orange font-mono"
+                  />
+                  {videoUrl && validateVideoUrl(videoUrl) && (
+                    <p className="text-[11px] text-emerald-600 font-semibold flex items-center gap-1">
+                      <CheckCircle2 className="w-3.5 h-3.5" /> Geçerli Video Linki Algılandı (Canlı Vitrinde Oynatılacak)
+                    </p>
+                  )}
                 </div>
               </div>
 

@@ -26,6 +26,9 @@ import {
   Plus
 } from 'lucide-react';
 import { useApp } from '../context/AppContext';
+import { compressAndWatermarkImage } from '../utils/mediaUtils';
+import { updateVenueInFirestore } from '../services/firebase';
+import { Venue } from '../types';
 
 // High-definition curated presets for workspace imagery
 const PRESET_COWORKING_PHOTOS = [
@@ -119,41 +122,53 @@ export const OnboardingPage: React.FC = () => {
     }
   };
 
-  const handleAddCustomImage = (e: React.FormEvent) => {
+  const handleAddCustomImage = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!customImageUrl.trim()) return;
-    setGalleryImages((prev) => [customImageUrl.trim(), ...prev]);
-    setCoverImage(customImageUrl.trim());
-    setActivePreviewImageIndex(0);
-    setCustomImageUrl('');
-    showToast('Fotoğraf başarıyla eklendi ve önizlemeye yansıtıldı!');
+    try {
+      const processed = await compressAndWatermarkImage(customImageUrl.trim());
+      setGalleryImages((prev) => [processed, ...prev]);
+      setCoverImage(processed);
+      setActivePreviewImageIndex(0);
+      setCustomImageUrl('');
+      showToast('⚡ Fotoğraf sıkıştırıldı, 1MB altına düşürüldü, listco.work bandı eklendi ve kaydedildi!');
+    } catch (err) {
+      showToast('Görsel işlenirken hata oluştu.');
+    }
   };
 
-  const handleFileUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+  const handleFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (file) {
-      const reader = new FileReader();
-      reader.onload = (uploadEvent) => {
-        const resultUrl = uploadEvent.target?.result as string;
-        if (resultUrl) {
-          setGalleryImages((prev) => [resultUrl, ...prev]);
-          setCoverImage(resultUrl);
-          setActivePreviewImageIndex(0);
-          showToast('Yüklediğiniz fotoğraf başarıyla galeriye ve önizlemeye eklendi!');
-        }
-      };
-      reader.readAsDataURL(file);
+      if (file.size > 5 * 1024 * 1024) {
+        showToast('⚠️ Dosya çok büyük (Max 5MB). Lütfen daha küçük bir görsel seçin.');
+        return;
+      }
+      try {
+        const processed = await compressAndWatermarkImage(file);
+        setGalleryImages((prev) => [processed, ...prev]);
+        setCoverImage(processed);
+        setActivePreviewImageIndex(0);
+        showToast('⚡ Fotoğraf sıkıştırıldı, listco.work bandı işlendi ve veritabanına eklendi!');
+      } catch (err) {
+        showToast('Dosya sıkıştırma hatası.');
+      }
     }
   };
 
-  const handleSelectPreset = (url: string) => {
-    if (!galleryImages.includes(url)) {
-      setGalleryImages((prev) => [...prev, url]);
+  const handleSelectPreset = async (url: string) => {
+    try {
+      const processed = await compressAndWatermarkImage(url);
+      if (!galleryImages.includes(processed)) {
+        setGalleryImages((prev) => [...prev, processed]);
+      }
+      setCoverImage(processed);
+      const idx = galleryImages.indexOf(processed);
+      setActivePreviewImageIndex(idx >= 0 ? idx : 0);
+      showToast('⚡ Kapak fotoğrafı güncellendi ve listco.work bandı uygulandı!');
+    } catch (err) {
+      showToast('Görsel seçilemedi.');
     }
-    setCoverImage(url);
-    const idx = galleryImages.indexOf(url);
-    setActivePreviewImageIndex(idx >= 0 ? idx : 0);
-    showToast('Kapak fotoğrafı güncellendi!');
   };
 
   const handleRemoveImage = (urlToRemove: string) => {
@@ -169,13 +184,84 @@ export const OnboardingPage: React.FC = () => {
     setActivePreviewImageIndex(0);
   };
 
-  const handleSubmitBranch = () => {
+  const handleSubmitBranch = async () => {
     setIsSubmitting(true);
-    setTimeout(() => {
-      setIsSubmitting(false);
-      showToast('🎉 Tebrikler! Şubeniz başarıyla kaydedildi ve Danışma QR Terminali aktif edildi.');
-      navigateTo('partner');
-    }, 1200);
+    const newVenueId = 'venue_' + branchName.toLowerCase().replace(/[^a-z0-9]+/g, '_') + '_' + Date.now();
+    const newVenue: Venue = {
+      id: newVenueId,
+      slug: branchName.toLowerCase().replace(/[^a-z0-9]+/g, '-'),
+      name: branchName,
+      city: city,
+      district: district,
+      address: address,
+      shortLocation: `${district}, ${city}`,
+      coverImage: coverImage,
+      galleryImages: galleryImages,
+      videoUrl: videoUrl,
+      openHours: openHours,
+      speedtestMbps: downloadSpeed,
+      noiseLevelDb: noiseLevel,
+      rating: 4.9,
+      reviewCount: 1,
+      metroDistanceText: 'Metro çıkışı 1 dk',
+      reviews: [],
+      availableHotDesks: dailyHotDeskQuota,
+      totalHotDesks: dailyHotDeskQuota,
+      currentOccupancyRate: 15,
+      instantTurnstileAccess: true,
+      verifiedPartner: true,
+      passTierRequired: 'standard',
+      features: {
+        baristaCoffee: hasBarista,
+        highSpeedFiber: true,
+        quietBooths: boothCount > 0,
+        parking: hasParking,
+        terrace: true,
+        lounge: true
+      },
+      perks: [
+        hasBarista ? 'Barista Kahve' : 'Kahve',
+        `${downloadSpeed} Mbps Fiber`,
+        hasParking ? 'Otopark' : 'Merkezi Konum',
+        'QR Turnike'
+      ],
+      coordinates: {
+        lat: city === 'Ankara' ? 39.9334 : city === 'İzmir' ? 38.4237 : 41.0082,
+        lng: city === 'Ankara' ? 32.8597 : city === 'İzmir' ? 27.1428 : 28.9784,
+        xPercent: 50,
+        yPercent: 50
+      },
+      hourlyMeetingPrice: hourlyMeetingPrice,
+      subUnits: [
+        {
+          id: 'sub_1',
+          name: 'Hot Desk Alanı',
+          type: 'hotdesk',
+          capacity: dailyHotDeskQuota,
+          hourlyPrice: 150,
+          includedInPass: true,
+          passTypes: ['standard', 'premium'],
+          features: ['Fiber İnternet', 'Priz', 'Ergonomik Masa'],
+          imageUrl: coverImage
+        },
+        {
+          id: 'sub_2',
+          name: 'Akustik Toplantı Odası',
+          type: 'meeting',
+          capacity: 8,
+          hourlyPrice: hourlyMeetingPrice,
+          includedInPass: false,
+          passTypes: ['premium'],
+          features: ['Sunum Ekranı', 'Whiteboard', 'Akustik Yalıtım'],
+          imageUrl: coverImage
+        }
+      ]
+    };
+
+    await updateVenueInFirestore(newVenueId, newVenue);
+    setIsSubmitting(false);
+    showToast('🎉 Tebrikler! Şubeniz ve medya dosyalarınız Firebase veritabanına kaydedildi, QR terminali aktif edildi.');
+    navigateTo('partner');
   };
 
   // Extract YouTube ID for embed preview

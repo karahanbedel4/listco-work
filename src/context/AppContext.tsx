@@ -26,6 +26,7 @@ import {
 } from '../services/gmailService';
 import { User as FirebaseUserType } from 'firebase/auth';
 import { Language, translations } from '../i18n/translations';
+import { getScreenUrl, parseUrlPath } from '../utils/urlUtils';
 
 export type ScreenName =
   | 'home'
@@ -200,16 +201,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     if (typeof window !== 'undefined') {
       const path = window.location.pathname;
       if (window.location.hostname.includes('yonetim') || path.startsWith('/yonetim')) return 'admin-crm';
-      if (path.startsWith('/kesfet')) return 'discovery';
-      if (path.startsWith('/listco-pass-paketler')) return 'pricing';
-      if (path.startsWith('/kurumsal-b2b-ofis')) return 'checkout';
-      if (path.startsWith('/is-ortakligi-portali')) return 'is-ortakligi-portali';
-      if (path.startsWith('/mekanini-listele')) return 'onboarding';
-      if (path.startsWith('/mekan/')) return 'detail';
-      if (path.startsWith('/pass')) return 'pass';
-      if (path.startsWith('/dashboard')) return 'dashboard';
-      if (path.startsWith('/partner')) return 'partner';
-      if (path.startsWith('/gmail-center')) return 'gmail-center';
+      const parsed = parseUrlPath(path);
+      return parsed.screen;
     }
     return 'home';
   });
@@ -572,18 +565,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   useEffect(() => {
     const handlePopState = () => {
       const path = window.location.pathname;
-      if (path === '/' || path === '') setCurrentScreen('home');
-      else if (path.startsWith('/kesfet')) setCurrentScreen('discovery');
-      else if (path.startsWith('/listco-pass-paketler')) setCurrentScreen('pricing');
-      else if (path.startsWith('/kurumsal-b2b-ofis')) setCurrentScreen('checkout');
-      else if (path.startsWith('/is-ortakligi-portali')) setCurrentScreen('is-ortakligi-portali');
-      else if (path.startsWith('/mekanini-listele')) setCurrentScreen('onboarding');
-      else if (path.startsWith('/mekan/')) setCurrentScreen('detail');
-      else if (path.startsWith('/yonetim')) setCurrentScreen('admin-crm');
-      else if (path.startsWith('/pass')) setCurrentScreen('pass');
-      else if (path.startsWith('/dashboard')) setCurrentScreen('dashboard');
-      else if (path.startsWith('/partner')) setCurrentScreen('partner');
-      else if (path.startsWith('/gmail-center')) setCurrentScreen('gmail-center');
+      const parsed = parseUrlPath(path);
+      setCurrentScreen(parsed.screen);
     };
     window.addEventListener('popstate', handlePopState);
     return () => window.removeEventListener('popstate', handlePopState);
@@ -598,25 +581,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     window.scrollTo({ top: 0, behavior: 'smooth' });
 
     if (typeof window !== 'undefined') {
-      let path = '/';
-      if (screen === 'home') path = '/';
-      else if (screen === 'discovery') path = '/kesfet';
-      else if (screen === 'pricing') path = '/listco-pass-paketler';
-      else if (screen === 'checkout') path = '/kurumsal-b2b-ofis';
-      else if (screen === 'is-ortakligi-portali') path = '/is-ortakligi-portali';
-      else if (screen === 'onboarding') path = '/mekanini-listele';
-      else if (screen === 'detail') {
-        const targetVenue = venues.find((v) => v.id === venueId) || selectedVenue;
-        const slug = targetVenue ? targetVenue.name.toLowerCase().replace(/[^a-z0-9]+/g, '-') : 'venue';
-        path = `/mekan/${slug}`;
-      }
-      else if (screen === 'admin-crm') path = '/yonetim';
-      else if (screen === 'pass') path = '/pass';
-      else if (screen === 'dashboard') path = '/dashboard';
-      else if (screen === 'partner') path = '/partner';
-      else if (screen === 'gmail-center') path = '/gmail-center';
-      else path = `/${screen}`;
-
+      const targetVenue = venues.find((v) => v.id === venueId) || selectedVenue;
+      const path = getScreenUrl(screen, targetVenue?.name);
       window.history.pushState({ screen, venueId }, '', path);
     }
   };

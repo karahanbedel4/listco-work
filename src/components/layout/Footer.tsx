@@ -152,7 +152,7 @@ export const Footer: React.FC = () => {
             <ul className="space-y-2 text-sm text-slate-400">
               <li className="flex items-center gap-2">
                 <Mail className="w-4 h-4 text-brand-orange" />
-                <span>karahanbedel@gmail.com</span>
+                <span>yonetim@listco.work</span>
               </li>
               <li className="flex items-center gap-2">
                 <Phone className="w-4 h-4 text-emerald-400" />
@@ -160,10 +160,10 @@ export const Footer: React.FC = () => {
               </li>
               <li className="pt-2">
                 <button
-                  onClick={() => navigateTo('partner')}
+                  onClick={() => navigateTo('is-ortakligi-portali')}
                   className="text-brand-orange hover:underline font-medium text-xs block"
                 >
-                  İş Ortaklığı Portal Girişi →
+                  İş Ortağı Portali →
                 </button>
               </li>
             </ul>
@@ -172,7 +172,7 @@ export const Footer: React.FC = () => {
 
         {/* Bottom Bar */}
         <div className="pt-8 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-slate-500">
-          <p>© {new Date().getFullYear()} listco.work Platformu · Sorumlu Yönetici: Karahan Bedel (karahanbedel@gmail.com)</p>
+          <p>© {new Date().getFullYear()} listco.work Platformu · Kurumsal İletişim: yonetim@listco.work (0534 826 65 70)</p>
           <div className="flex items-center gap-6">
             <span className="hover:text-slate-400 cursor-pointer">KVKK & Gizlilik</span>
             <span className="hover:text-slate-400 cursor-pointer">Kullanıcı Sözleşmesi</span>

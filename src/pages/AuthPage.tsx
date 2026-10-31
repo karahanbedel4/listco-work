@@ -443,7 +443,7 @@ export const AuthPage: React.FC = () => {
                     className="mt-0.5 rounded border-slate-300 text-brand-orange focus:ring-brand-orange"
                   />
                   <span>
-                    6698 sayılı KVKK kapsamında Aydınlatma Metni'ni okudum. Kişisel verilerimin işlenmesini ve veri sorumlusu <strong>Karahan Bedel (karahanbedel@gmail.com - 05348266570)</strong> tarafından yönetilmesini onaylıyorum.
+                    6698 sayılı KVKK kapsamında Aydınlatma Metni'ni okudum. Kişisel verilerimin işlenmesini ve veri sorumlusu <strong>Karahan Bedel (yonetim@listco.work - 05348266570)</strong> tarafından yönetilmesini onaylıyorum.
                   </span>
                 </label>
                 <label className="flex items-start gap-2 cursor-pointer">
@@ -454,7 +454,7 @@ export const AuthPage: React.FC = () => {
                     className="mt-0.5 rounded border-slate-300 text-brand-orange focus:ring-brand-orange"
                   />
                   <span>
-                    6563 sayılı Kanun uyarınca ticari elektronik ileti almayı onaylıyorum. Dilediğiniz an <strong className="text-slate-800">karahanbedel@gmail.com</strong> adresine e-posta göndererek ret hakkınızı kullanabilirsiniz.
+                    6563 sayılı Kanun uyarınca ticari elektronik ileti almayı onaylıyorum. Dilediğiniz an <strong className="text-slate-800">yonetim@listco.work</strong> adresine e-posta göndererek ret hakkınızı kullanabilirsiniz.
                   </span>
                 </label>
               </div>
