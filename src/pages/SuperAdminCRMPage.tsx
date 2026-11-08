@@ -55,13 +55,16 @@ export const SuperAdminCRMPage: React.FC = () => {
   const [currentRoleEmail, setCurrentRoleEmail] = useState<'admin@listco.work' | 'yonetim@workinton.com'>('admin@listco.work');
   const isSuperAdmin = currentRoleEmail === 'admin@listco.work';
 
-  const handleAdminLogin = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (adminEmail === 'admin@listco.work' && adminPassword === 'Admin2026!') {
+  const handleAdminLogin = (e?: React.FormEvent, directEmail?: string, directPass?: string) => {
+    if (e) e.preventDefault();
+    const email = (directEmail || adminEmail).trim().toLowerCase();
+    const pass = (directPass || adminPassword).trim();
+
+    if (email === 'admin@listco.work' && pass === 'Admin2026!') {
       setIsAdminLoggedIn(true);
       setCurrentRoleEmail('admin@listco.work');
       showToast('🔒 Super Admin olarak giriş yapıldı.');
-    } else if (adminEmail === 'yonetim@workinton.com' && adminPassword === 'Workinton2026!') {
+    } else if (email === 'yonetim@workinton.com' && pass === 'Workinton2026!') {
       setIsAdminLoggedIn(true);
       setCurrentRoleEmail('yonetim@workinton.com');
       showToast('🏢 Workinton Partner Yöneticisi olarak giriş yapıldı.');
@@ -89,7 +92,7 @@ export const SuperAdminCRMPage: React.FC = () => {
             </p>
           </div>
 
-          <form onSubmit={handleAdminLogin} className="space-y-4">
+          <form onSubmit={(e) => handleAdminLogin(e)} className="space-y-4">
             <div>
               <label className="block text-xs font-bold text-slate-300 uppercase tracking-wider mb-1">
                 Yönetici E-Posta
@@ -131,6 +134,24 @@ export const SuperAdminCRMPage: React.FC = () => {
               <span>Güvenli Yönetici Oturumu Aç</span>
               <ShieldCheck className="w-4 h-4" />
             </button>
+
+            {/* 1-Click Instant Demo Login Buttons */}
+            <div className="pt-2 grid grid-cols-2 gap-2">
+              <button
+                type="button"
+                onClick={() => handleAdminLogin(undefined, 'admin@listco.work', 'Admin2026!')}
+                className="py-2.5 px-3 bg-slate-800 hover:bg-slate-700 text-orange-400 text-xs font-bold rounded-xl border border-slate-700 transition-colors"
+              >
+                ⚡ Super Admin Gir
+              </button>
+              <button
+                type="button"
+                onClick={() => handleAdminLogin(undefined, 'yonetim@workinton.com', 'Workinton2026!')}
+                className="py-2.5 px-3 bg-slate-800 hover:bg-slate-700 text-blue-400 text-xs font-bold rounded-xl border border-slate-700 transition-colors"
+              >
+                🏢 Partner Gir
+              </button>
+            </div>
           </form>
 
           <div className="pt-2 text-center">

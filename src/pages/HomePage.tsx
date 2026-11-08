@@ -126,50 +126,50 @@ export const HomePage: React.FC = () => {
               <button
                 type="button"
                 onClick={() => setActiveTab('pass')}
-                className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold transition-all min-h-[40px] ${
+                className={`inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl text-xs font-bold transition-all min-h-[40px] ${
                   activeTab === 'pass'
                     ? 'bg-slate-900 text-white shadow-sm ring-1 ring-slate-800'
-                    : 'bg-slate-100 text-slate-600 hover:text-slate-900 hover:bg-slate-200'
+                    : 'bg-slate-100 text-slate-700 hover:text-slate-900 hover:bg-slate-200'
                 }`}
               >
                 <Zap className="w-3.5 h-3.5 text-brand-orange fill-brand-orange" />
-                <span>Listco Pass (Bireysel Masa)</span>
+                <span>Listco Pass</span>
               </button>
               <button
                 type="button"
                 onClick={() => setActiveTab('meeting')}
-                className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold transition-all min-h-[40px] ${
+                className={`inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl text-xs font-bold transition-all min-h-[40px] ${
                   activeTab === 'meeting'
                     ? 'bg-slate-900 text-white shadow-sm ring-1 ring-slate-800'
-                    : 'bg-slate-100 text-slate-600 hover:text-slate-900 hover:bg-slate-200'
+                    : 'bg-slate-100 text-slate-700 hover:text-slate-900 hover:bg-slate-200'
                 }`}
               >
                 <Users className="w-3.5 h-3.5 text-blue-500" />
-                <span>Toplantı Odası (Saatlik)</span>
+                <span>Toplantı Odası</span>
               </button>
               <button
                 type="button"
                 onClick={() => setActiveTab('ready_office')}
-                className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold transition-all min-h-[40px] ${
+                className={`inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl text-xs font-bold transition-all min-h-[40px] ${
                   activeTab === 'ready_office'
                     ? 'bg-slate-900 text-white shadow-sm ring-1 ring-slate-800'
-                    : 'bg-slate-100 text-slate-600 hover:text-slate-900 hover:bg-slate-200'
+                    : 'bg-slate-100 text-slate-700 hover:text-slate-900 hover:bg-slate-200'
                 }`}
               >
                 <Building2 className="w-3.5 h-3.5 text-emerald-600" />
-                <span>Hazır Ofis (Ekip & Şirket)</span>
+                <span>Hazır Ofis</span>
               </button>
               <button
                 type="button"
                 onClick={() => setActiveTab('virtual_office')}
-                className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold transition-all min-h-[40px] ${
+                className={`inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl text-xs font-bold transition-all min-h-[40px] ${
                   activeTab === 'virtual_office'
                     ? 'bg-slate-900 text-white shadow-sm ring-1 ring-slate-800'
-                    : 'bg-slate-100 text-slate-600 hover:text-slate-900 hover:bg-slate-200'
+                    : 'bg-slate-100 text-slate-700 hover:text-slate-900 hover:bg-slate-200'
                 }`}
               >
                 <ShieldCheck className="w-3.5 h-3.5 text-purple-600" />
-                <span>Sanal Ofis (Yasal Adres)</span>
+                <span>Sanal Ofis</span>
               </button>
             </div>
 
@@ -313,10 +313,6 @@ export const HomePage: React.FC = () => {
                     </button>
                   ))}
                 </div>
-
-                <span className="text-[11px] text-slate-400 hidden lg:inline">
-                  {userLocation ? 'Mekanlar mesafeye göre listeleniyor' : 'Tek tıkla konumunuza en yakın alanları listeleyin'}
-                </span>
               </div>
 
               {/* Dynamic Feature Sub-bar & Subscription Boost Callout */}
