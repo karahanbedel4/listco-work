@@ -1,14 +1,38 @@
 import React, { createContext, useContext, useState, useEffect } from 'react';
-import { Venue, UserProfile, FilterState, PassTier, Currency, ActiveVenueCheckIn } from '../types';
+import {
+  Venue,
+  UserProfile,
+  FilterState,
+  PassTier,
+  Currency,
+  ActiveVenueCheckIn,
+  OfficeCompany,
+  PartnerAccount,
+  CorporateLead
+} from '../types';
 import { MOCK_VENUES, CURRENT_USER } from '../data/mockData';
 import {
-  seedAllTurkeyVenues,
-  seedInitialVenuesIfEmpty,
+  MASTER_COMPANIES,
+  MASTER_PARTNER_ACCOUNTS,
+  MASTER_CORPORATE_LEADS
+} from '../data/masterTurkeyVenues';
+import {
+  ensureMasterVenuesAndCompanies,
   createCheckIn,
   completeCheckIn,
   listenToVenues,
+  listenToCompanies,
+  listenToPartnerAccounts,
+  listenToCorporateLeads,
   syncUserProfile,
   updateVenueInFirestore,
+  addNewVenueToFirestore,
+  updateCompanyInFirestore,
+  addNewCompanyToFirestore,
+  updatePartnerAccountInFirestore,
+  addPartnerAccountToFirestore,
+  updateCorporateLeadInFirestore,
+  addCorporateLeadToFirestore,
   auth,
   onAuthStateChanged,
   signOut,
@@ -48,6 +72,9 @@ interface AppContextType {
   currentScreen: ScreenName;
   navigateTo: (screen: ScreenName, venueId?: string) => void;
   venues: Venue[];
+  companies: OfficeCompany[];
+  partnerAccounts: PartnerAccount[];
+  corporateLeads: CorporateLead[];
   selectedVenue: Venue;
   setSelectedVenueId: (id: string) => void;
   user: UserProfile | null;
@@ -96,7 +123,10 @@ interface AppContextType {
   useCoffeeCredit: () => boolean;
   // Reception & Partner Desk Check-in (Multinet/Edenred model)
   activeVenueCheckIns: ActiveVenueCheckIn[];
-  checkInMemberByPartner: (venueId: string, member: { name: string; company?: string; planTier: string; avatarUrl?: string; deskNumber?: string }) => void;
+  checkInMemberByPartner: (
+    venueId: string,
+    member: { name: string; company?: string; planTier: string; avatarUrl?: string; deskNumber?: string }
+  ) => void;
   checkOutMemberByPartner: (checkInId: string) => void;
   // Mobile UI state
   mobileMenuOpen: boolean;
@@ -107,9 +137,16 @@ interface AppContextType {
   // Notification toast
   toastMessage: string | null;
   showToast: (msg: string) => void;
-  // Admin & Database Seeder & Operator actions
+  // Admin & Database Seeder & Persistent Two-Way CRUD actions
   seedDatabase: (force?: boolean) => Promise<void>;
-  updateVenueData: (venueId: string, updatedData: Partial<Venue>) => Promise<boolean>;
+  updateVenueData: (venueId: string, updatedData: Partial<Venue>, modifiedBy?: string) => Promise<boolean>;
+  addNewVenue: (newVenue: Venue, modifiedBy?: string) => Promise<boolean>;
+  updateCompanyData: (companyId: string, updatedData: Partial<OfficeCompany>) => Promise<boolean>;
+  addNewCompany: (newCompany: OfficeCompany) => Promise<boolean>;
+  updatePartnerAccount: (accountId: string, updatedData: Partial<PartnerAccount>) => Promise<boolean>;
+  addPartnerAccount: (newAccount: PartnerAccount) => Promise<boolean>;
+  updateCorporateLead: (leadId: string, updatedData: Partial<CorporateLead>) => Promise<boolean>;
+  addCorporateLead: (newLead: CorporateLead) => Promise<boolean>;
   loginAsOperator: (operatorEmail?: string) => void;
   // Gmail & Notification Center
   gmailUser: FirebaseUserType | null;
@@ -207,6 +244,9 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     return 'home';
   });
   const [venues, setVenues] = useState<Venue[]>(MOCK_VENUES);
+  const [companies, setCompanies] = useState<OfficeCompany[]>(MASTER_COMPANIES);
+  const [partnerAccounts, setPartnerAccounts] = useState<PartnerAccount[]>(MASTER_PARTNER_ACCOUNTS);
+  const [corporateLeads, setCorporateLeads] = useState<CorporateLead[]>(MASTER_CORPORATE_LEADS);
   const [selectedVenueId, setSelectedVenueIdState] = useState<string>(MOCK_VENUES[0].id);
   const [user, setUser] = useState<UserProfile | null>(null);
   const [userLocation, setUserLocation] = useState<{ lat: number; lng: number } | null>(null);
@@ -315,21 +355,24 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     } catch (e) {}
 
     if (typeof navigator !== 'undefined' && 'permissions' in navigator && navigator.permissions?.query) {
-      navigator.permissions.query({ name: 'geolocation' as PermissionName }).then((res) => {
-        if (res.state === 'granted') {
-          navigator.geolocation.getCurrentPosition(
-            (pos) => {
-              const coords = { lat: pos.coords.latitude, lng: pos.coords.longitude };
-              setUserLocation(coords);
-              try {
-                localStorage.setItem('listco_user_coords', JSON.stringify(coords));
-              } catch (e) {}
-            },
-            () => {},
-            { enableHighAccuracy: false, timeout: 6000, maximumAge: 300000 }
-          );
-        }
-      }).catch(() => {});
+      navigator.permissions
+        .query({ name: 'geolocation' as PermissionName })
+        .then((res) => {
+          if (res.state === 'granted') {
+            navigator.geolocation.getCurrentPosition(
+              (pos) => {
+                const coords = { lat: pos.coords.latitude, lng: pos.coords.longitude };
+                setUserLocation(coords);
+                try {
+                  localStorage.setItem('listco_user_coords', JSON.stringify(coords));
+                } catch (e) {}
+              },
+              () => {},
+              { enableHighAccuracy: false, timeout: 6000, maximumAge: 300000 }
+            );
+          }
+        })
+        .catch(() => {});
     }
   }, []);
 
@@ -389,7 +432,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   };
 
   // Digital Pass & Turnstile State
-  const [passTimerSeconds, setPassTimerSeconds] = useState<number>(300); // 5 min
+  const [passTimerSeconds, setPassTimerSeconds] = useState<number>(300);
   const [passPin, setPassPin] = useState<string>('842-915');
   const [qrTimestamp, setQrTimestamp] = useState<number>(() => Date.now());
   const [checkedInVenue, setCheckedInVenue] = useState<Venue | null>(null);
@@ -421,12 +464,10 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     const unsubscribe = onAuthStateChanged(auth, async (fbUser) => {
       setFirebaseUser(fbUser);
       if (fbUser) {
-        // Load custom profile from Firestore if it exists
         const remoteProfile = await getUserProfileFromFirestore(fbUser.uid);
         if (remoteProfile) {
           setUser(remoteProfile);
         } else {
-          // If fresh user, create base profile in Firestore
           const newProfile: UserProfile = {
             id: fbUser.uid,
             name: fbUser.displayName || fbUser.email?.split('@')[0] || 'Üye',
@@ -449,36 +490,55 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     return () => unsubscribe();
   }, []);
 
-  // Seed Turkey coworking spaces & Luma events into Firestore on mount and subscribe to live venues
+  /**
+   * Non-destructive Firestore synchronization on mount + real-time listeners
+   * for `venues`, `companies`, `partner_accounts`, and `leads`.
+   */
   useEffect(() => {
-    seedAllTurkeyVenues(false);
+    ensureMasterVenuesAndCompanies(false);
+
     const unsubscribeVenues = listenToVenues((remoteVenues) => {
       if (remoteVenues && remoteVenues.length > 0) {
         setVenues(remoteVenues);
       }
     });
-    return () => unsubscribeVenues();
+
+    const unsubscribeCompanies = listenToCompanies((remoteCompanies) => {
+      if (remoteCompanies && remoteCompanies.length > 0) {
+        setCompanies(remoteCompanies);
+      }
+    });
+
+    const unsubscribeAccounts = listenToPartnerAccounts((remoteAccounts) => {
+      if (remoteAccounts && remoteAccounts.length > 0) {
+        setPartnerAccounts(remoteAccounts);
+      }
+    });
+
+    const unsubscribeLeads = listenToCorporateLeads((remoteLeads) => {
+      if (remoteLeads && remoteLeads.length > 0) {
+        setCorporateLeads(remoteLeads);
+      }
+    });
+
+    return () => {
+      unsubscribeVenues();
+      unsubscribeCompanies();
+      unsubscribeAccounts();
+      unsubscribeLeads();
+    };
   }, []);
 
   const seedDatabase = async (force: boolean = false) => {
-    showToast(
-      lang === 'tr'
-        ? 'Türkiye geneli coworking mekanları ve Luma etkinlikleri senkronize ediliyor...'
-        : 'Syncing Turkey coworking venues & Luma events to Firestore...'
-    );
-    const res = await seedAllTurkeyVenues(force);
+    const res = await ensureMasterVenuesAndCompanies(force);
     if (res.success) {
       showToast(
         lang === 'tr'
-          ? `✅ Başarılı! ${res.count > 0 ? res.count + ' mekan' : 'Tüm mekanlar'} Firestore'a yüklendi.`
-          : `✅ Success! ${res.count > 0 ? res.count + ' venues' : 'All venues'} loaded to Firestore.`
+          ? `✅ Senkronizasyon tamamlandı (${venues.length} şube ve ${companies.length} ana ofis firması aktif).`
+          : `✅ Synchronization complete (${venues.length} branches active).`
       );
     } else {
-      showToast(
-        lang === 'tr'
-          ? `⚠️ Tohumlama hatası: ${res.error}`
-          : `⚠️ Seeding error: ${res.error}`
-      );
+      showToast(`⚠️ Senkronizasyon uyarısı: ${res.error}`);
     }
   };
 
@@ -527,7 +587,6 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     const timer = setInterval(() => {
       setPassTimerSeconds((prev) => {
         if (prev <= 1) {
-          // auto refresh with new PIN & QR timestamp
           generateNewPassPin();
           return 300;
         }
@@ -621,7 +680,6 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     setCheckedInVenue(venue);
     setCheckedInSince(now);
 
-    // 1. Local optimistic user daily pass decrement
     setUser((prev) =>
       prev
         ? {
@@ -631,7 +689,6 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         : null
     );
 
-    // 2. Local optimistic venue capacity decrement
     setVenues((prevList) =>
       prevList.map((v) =>
         v.id === venue.id
@@ -640,7 +697,6 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       )
     );
 
-    // 3. Persist live turnstile check-in into Firestore and decrement in Firestore
     const newCheckInId = await createCheckIn({
       userId: user.id,
       userName: user.name,
@@ -663,7 +719,6 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       } catch (e) {}
     }
 
-    // 4. Add to active in-house members list for reception portal
     const inHouseRecord: ActiveVenueCheckIn = {
       id: newCheckInId || 'chk_' + Date.now(),
       userId: user.id,
@@ -697,7 +752,6 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     const checkInIdToClose = activeCheckInId;
 
     if (venueToExit) {
-      // 1. Local optimistic venue capacity increment
       setVenues((prevList) =>
         prevList.map((v) =>
           v.id === venueToExit.id
@@ -706,7 +760,6 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         )
       );
 
-      // 2. Complete check-in in Firestore and increment venue capacity
       await completeCheckIn(checkInIdToClose, venueToExit.id);
     }
 
@@ -805,14 +858,27 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     }
   };
 
-  // Dynamic Workspace Operator Login (e.g. yonetim@workinton.com)
+  // Dynamic Workspace Operator Login (e.g. yonetim@workinton.com, yonetim@kolektifhouse.co, etc.)
   const loginAsOperator = (operatorEmail: string = 'yonetim@workinton.com') => {
-    const isWorkinton = operatorEmail.toLowerCase().includes('workinton');
+    const normalizedEmail = operatorEmail.trim().toLowerCase();
+    const matchedAccount = partnerAccounts.find(
+      (acc) => acc.email.toLowerCase() === normalizedEmail
+    );
+    const matchedCompany = companies.find(
+      (comp) =>
+        comp.id === matchedAccount?.companyId ||
+        comp.authorizedEmails.some((e) => e.toLowerCase() === normalizedEmail) ||
+        normalizedEmail.includes(comp.name.toLowerCase().split(' ')[0])
+    );
+
+    const brandName = matchedAccount?.brandName || matchedCompany?.name || 'Workinton';
+    const operatorName = matchedAccount?.name || `${brandName} Şube Yönetimi`;
+
     const operatorProfile: UserProfile = {
-      id: 'usr_operator_' + Date.now(),
-      name: isWorkinton ? 'Workinton Şube Yönetimi' : 'Mekan Yöneticisi',
+      id: matchedAccount?.id || 'usr_operator_' + Date.now(),
+      name: operatorName,
       email: operatorEmail,
-      company: isWorkinton ? 'Workinton' : 'Ortak Çalışma A.Ş.',
+      company: brandName,
       role: 'partner',
       membershipTier: 'premium',
       membershipStatus: 'active',
@@ -824,23 +890,134 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     };
     setUser(operatorProfile);
     syncUserProfile(operatorProfile);
-    showToast(`🏢 ${operatorProfile.company} yetkili profili ile giriş yapıldı (${operatorEmail}).`);
+    showToast(`🏢 ${brandName} yetkili profili ile giriş yapıldı (${operatorEmail}).`);
     navigateTo('partner');
   };
 
-  // Dynamic Venue Update: Syncs local state AND Firestore
-  const updateVenueData = async (venueId: string, updatedData: Partial<Venue>): Promise<boolean> => {
+  /**
+   * 3. TWO-WAY PERSISTENT CRUD METHODS EXPOSED VIA CONTEXT
+   */
+  const updateVenueData = async (
+    venueId: string,
+    updatedData: Partial<Venue>,
+    modifiedBy?: string
+  ): Promise<boolean> => {
+    const actor = modifiedBy || user?.email || 'admin@listco.work';
+    const timestamp = new Date().toISOString();
+
     // 1. Optimistic local state update
     setVenues((prevList) =>
-      prevList.map((v) => (v.id === venueId ? { ...v, ...updatedData } : v))
+      prevList.map((v) =>
+        v.id === venueId
+          ? {
+              ...v,
+              ...updatedData,
+              features: updatedData.features ? { ...v.features, ...updatedData.features } : v.features,
+              contactPerson: updatedData.contactPerson
+                ? { ...(v.contactPerson || { name: '', title: '', phoneOrExtension: '' }), ...updatedData.contactPerson }
+                : v.contactPerson,
+              updatedAt: timestamp,
+              lastModifiedBy: actor
+            }
+          : v
+      )
     );
 
-    // 2. Persist to Firestore
-    const ok = await updateVenueInFirestore(venueId, updatedData);
+    // 2. Persist to Firestore `venues/{venueId}`
+    const ok = await updateVenueInFirestore(venueId, updatedData, actor);
     if (ok) {
-      showToast('✅ Şube verileri hem arayüzde hem Firestore veritabanında güncellendi.');
+      showToast('✅ Şube verileri Firestore veritabanında kalıcı olarak güncellendi.');
     } else {
       showToast('⚠️ Arayüz güncellendi, Firestore bağlantısı kontrol ediliyor.');
+    }
+    return ok;
+  };
+
+  const addNewVenue = async (newVenue: Venue, modifiedBy?: string): Promise<boolean> => {
+    const actor = modifiedBy || user?.email || 'admin@listco.work';
+    const venueWithMeta: Venue = {
+      ...newVenue,
+      status: newVenue.status || 'active',
+      updatedAt: new Date().toISOString(),
+      lastModifiedBy: actor
+    };
+
+    // 1. Optimistic local state update (prepend without losing any existing venues)
+    setVenues((prevList) => [venueWithMeta, ...prevList.filter((v) => v.id !== venueWithMeta.id)]);
+
+    // 2. Persist to Firestore `venues/{venueId}`
+    const ok = await addNewVenueToFirestore(venueWithMeta, actor);
+    if (ok) {
+      showToast(`✅ "${venueWithMeta.name}" şubesi Firestore veritabanına kalıcı olarak eklendi!`);
+    }
+    return ok;
+  };
+
+  const updateCompanyData = async (
+    companyId: string,
+    updatedData: Partial<OfficeCompany>
+  ): Promise<boolean> => {
+    setCompanies((prev) =>
+      prev.map((c) => (c.id === companyId ? { ...c, ...updatedData, updatedAt: new Date().toISOString() } : c))
+    );
+    const ok = await updateCompanyInFirestore(companyId, updatedData);
+    if (ok) {
+      showToast('✅ Ofis firması ve sözleşme şartları Firestore veritabanında güncellendi.');
+    }
+    return ok;
+  };
+
+  const addNewCompany = async (newCompany: OfficeCompany): Promise<boolean> => {
+    setCompanies((prev) => [newCompany, ...prev.filter((c) => c.id !== newCompany.id)]);
+    const ok = await addNewCompanyToFirestore(newCompany);
+    if (ok) {
+      showToast(`✅ "${newCompany.name}" ana ofis firması Firestore'a eklendi.`);
+    }
+    return ok;
+  };
+
+  const updatePartnerAccount = async (
+    accountId: string,
+    updatedData: Partial<PartnerAccount>
+  ): Promise<boolean> => {
+    setPartnerAccounts((prev) =>
+      prev.map((a) => (a.id === accountId ? { ...a, ...updatedData, updatedAt: new Date().toISOString() } : a))
+    );
+    const ok = await updatePartnerAccountInFirestore(accountId, updatedData);
+    if (ok) {
+      showToast('✅ Partner hesap yetkileri (RBAC) Firestore veritabanına kaydedildi.');
+    }
+    return ok;
+  };
+
+  const addPartnerAccount = async (newAccount: PartnerAccount): Promise<boolean> => {
+    setPartnerAccounts((prev) => [newAccount, ...prev.filter((a) => a.id !== newAccount.id)]);
+    const ok = await addPartnerAccountToFirestore(newAccount);
+    if (ok) {
+      showToast(`✅ "${newAccount.email}" partner yönetici hesabı oluşturuldu ve Firestore'a kaydedildi.`);
+    }
+    return ok;
+  };
+
+  const updateCorporateLead = async (
+    leadId: string,
+    updatedData: Partial<CorporateLead>
+  ): Promise<boolean> => {
+    setCorporateLeads((prev) =>
+      prev.map((l) => (l.id === leadId ? { ...l, ...updatedData } : l))
+    );
+    const ok = await updateCorporateLeadInFirestore(leadId, updatedData);
+    if (ok) {
+      showToast('✅ Kurumsal talep durumu Firestore veritabanında güncellendi.');
+    }
+    return ok;
+  };
+
+  const addCorporateLead = async (newLead: CorporateLead): Promise<boolean> => {
+    setCorporateLeads((prev) => [newLead, ...prev.filter((l) => l.id !== newLead.id)]);
+    const ok = await addCorporateLeadToFirestore(newLead);
+    if (ok) {
+      showToast('✅ Yeni kurumsal talep kaydedildi.');
     }
     return ok;
   };
@@ -868,7 +1045,6 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           localStorage.setItem('listco_user_coords', JSON.stringify(coords));
         } catch (e) {}
 
-        // Find nearest venue to automatically match user's city/location
         let nearestCity = 'İstanbul';
         let nearestVenueName = '';
         let minDistance = Infinity;
@@ -906,11 +1082,10 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
       const onError = (err: GeolocationPositionError) => {
         console.warn('Geolocation error code:', err.code, err.message);
-        // If high accuracy or initial request timed out, try once with low accuracy (IP/wifi network)
         if (err.code === err.TIMEOUT || err.code === err.POSITION_UNAVAILABLE) {
           navigator.geolocation.getCurrentPosition(
             onSuccess,
-            (fallbackErr) => {
+            () => {
               setIsLocating(false);
               showToast(
                 lang === 'tr'
@@ -933,12 +1108,11 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         resolve(false);
       };
 
-      // Call standard geolocation with low accuracy first to prevent 9-second timeout on PCs/laptops
-      navigator.geolocation.getCurrentPosition(
-        onSuccess,
-        onError,
-        { enableHighAccuracy: false, timeout: 6000, maximumAge: 60000 }
-      );
+      navigator.geolocation.getCurrentPosition(onSuccess, onError, {
+        enableHighAccuracy: false,
+        timeout: 6000,
+        maximumAge: 60000
+      });
     });
   };
 
@@ -969,7 +1143,16 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
   // Filtered venues calculation
   const baseFilteredVenues = venues.filter((venue) => {
-    if (!filters.radiusExpanded && !userLocation && filters.city && filters.city !== 'Tümü' && filters.city !== 'All' && filters.city !== 'Tüm Türkiye') {
+    if (venue.status === 'closed') return false;
+
+    if (
+      !filters.radiusExpanded &&
+      !userLocation &&
+      filters.city &&
+      filters.city !== 'Tümü' &&
+      filters.city !== 'All' &&
+      filters.city !== 'Tüm Türkiye'
+    ) {
       if (venue.city.toLowerCase() !== filters.city.toLowerCase()) {
         return false;
       }
@@ -985,19 +1168,28 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     }
     // Filter by workspace category
     if (filters.workspaceType && filters.workspaceType !== 'all') {
-      if (filters.workspaceType === 'pass' && !venue.instantTurnstileAccess) {
-        return false;
+      if (filters.workspaceType === 'pass') {
+        const supportsPass =
+          venue.supportedModels?.includes('listco_pass') || venue.instantTurnstileAccess;
+        if (!supportsPass) return false;
       }
       if (filters.workspaceType === 'meeting') {
-        const hasMeeting = venue.subUnits.some((u) => u.type === 'meeting') || (venue.hourlyMeetingPrice && venue.hourlyMeetingPrice > 0);
+        const hasMeeting =
+          venue.supportedModels?.includes('meeting_room') ||
+          venue.subUnits.some((u) => u.type === 'meeting') ||
+          (venue.hourlyMeetingPrice && venue.hourlyMeetingPrice > 0);
         if (!hasMeeting) return false;
       }
       if (filters.workspaceType === 'ready_office') {
-        const hasOffice = venue.subUnits.some((u) => u.type === 'private');
+        const hasOffice =
+          venue.supportedModels?.includes('private_office') ||
+          venue.subUnits.some((u) => u.type === 'private');
         if (!hasOffice) return false;
       }
       if (filters.workspaceType === 'virtual_office') {
-        if (!venue.verifiedPartner) return false;
+        const hasVirtual =
+          venue.supportedModels?.includes('virtual_office') || venue.verifiedPartner;
+        if (!hasVirtual) return false;
       }
     }
     // Filter by team capacity (for meeting rooms or ready offices)
@@ -1035,7 +1227,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   // Calculate distance for all matching venues when location is active
   const venuesWithDistances: Venue[] = baseFilteredVenues.map((v) => {
     if (userLocation && v.coordinates && v.coordinates.lat && v.coordinates.lng) {
-      const R = 6371; // km
+      const R = 6371;
       const dLat = ((v.coordinates.lat - userLocation.lat) * Math.PI) / 180;
       const dLon = ((v.coordinates.lng - userLocation.lng) * Math.PI) / 180;
       const a =
@@ -1056,8 +1248,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     ? [...venuesWithDistances].sort((a, b) => (a.distanceKm ?? 999999) - (b.distanceKm ?? 999999))
     : venuesWithDistances;
 
-  const selectedVenue =
-    venues.find((v) => v.id === selectedVenueId) || venues[0];
+  const selectedVenue = venues.find((v) => v.id === selectedVenueId) || venues[0];
 
   return (
     <AppContext.Provider
@@ -1065,6 +1256,9 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         currentScreen,
         navigateTo,
         venues,
+        companies,
+        partnerAccounts,
+        corporateLeads,
         selectedVenue,
         setSelectedVenueId,
         user,
@@ -1118,6 +1312,13 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         showToast,
         seedDatabase,
         updateVenueData,
+        addNewVenue,
+        updateCompanyData,
+        addNewCompany,
+        updatePartnerAccount,
+        addPartnerAccount,
+        updateCorporateLead,
+        addCorporateLead,
         loginAsOperator,
         gmailUser,
         gmailAccessToken,

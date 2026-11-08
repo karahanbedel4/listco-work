@@ -42,6 +42,10 @@ import { compressAndWatermarkImage, validateVideoUrl } from '../utils/mediaUtils
 export const PartnerDashboardPage: React.FC = () => {
   const {
     venues,
+    companies,
+    partnerAccounts,
+    corporateLeads,
+    updateCorporateLead,
     user,
     updateVenueData,
     loginAsOperator,
@@ -52,15 +56,27 @@ export const PartnerDashboardPage: React.FC = () => {
     checkOutMemberByPartner
   } = useApp();
 
-  // Find default branch
-  const defaultVenue =
-    venues.find((v) => v.id === 'venue_workinton_levent_199') ||
-    venues.find((v) => v.name.toLowerCase().includes('workinton')) ||
-    venues[0];
+  // Filter branches belonging to the logged-in Partner's brand/company
+  const activeBrandKeyword = (user?.company || 'Workinton').toLowerCase().split(' ')[0];
+  const partnerVenues = venues.filter((v) => {
+    const brandStr = (v.brandName || v.name).toLowerCase();
+    const compStr = (v.companyId || '').toLowerCase();
+    return brandStr.includes(activeBrandKeyword) || compStr.includes(activeBrandKeyword);
+  });
+
+  const availableBranches = partnerVenues.length > 0 ? partnerVenues : venues;
+  const defaultVenue = availableBranches[0] || venues[0];
 
   const [selectedBranchId, setSelectedBranchId] = useState<string>(defaultVenue ? defaultVenue.id : '');
-  const [activeTab, setActiveTab] = useState<'terminal' | 'editor'>('terminal');
+  const [activeTab, setActiveTab] = useState<'terminal' | 'editor' | 'finance_leads'>('terminal');
   const [isSaving, setIsSaving] = useState(false);
+
+  // Ensure selectedBranchId belongs to availableBranches when brand switches
+  useEffect(() => {
+    if (availableBranches.length > 0 && !availableBranches.some((v) => v.id === selectedBranchId)) {
+      setSelectedBranchId(availableBranches[0].id);
+    }
+  }, [user?.company, availableBranches.length]);
 
   // Live timer tick for accurate second-by-second in-house duration counter
   const [currentTime, setCurrentTime] = useState<number>(Date.now());
@@ -87,14 +103,18 @@ export const PartnerDashboardPage: React.FC = () => {
 
   // Editable Form State
   const [name, setName] = useState('');
+  const [description, setDescription] = useState('');
   const [shortLocation, setShortLocation] = useState('');
   const [openHours, setOpenHours] = useState('');
   const [availableHotDesks, setAvailableHotDesks] = useState<number>(14);
   const [totalHotDesks, setTotalHotDesks] = useState<number>(45);
+  const [dailyPassQuota, setDailyPassQuota] = useState<number>(30);
   const [instantTurnstileAccess, setInstantTurnstileAccess] = useState<boolean>(true);
   const [autoCloseThreshold, setAutoCloseThreshold] = useState<number>(85);
-  const [hourlyMeetingPrice, setHourlyMeetingPrice] = useState<number>(450);
-  const [dailyGuestPrice, setDailyGuestPrice] = useState<number>(550);
+  const [hourlyMeetingPrice, setHourlyMeetingPrice] = useState<number>(550);
+  const [dailyGuestPrice, setDailyGuestPrice] = useState<number>(480);
+  const [monthlyReadyOfficePrice, setMonthlyReadyOfficePrice] = useState<number>(28000);
+  const [monthlyVirtualOfficePrice, setMonthlyVirtualOfficePrice] = useState<number>(1950);
   const [speedtestMbps, setSpeedtestMbps] = useState<number>(960);
   const [noiseLevelDb, setNoiseLevelDb] = useState<number>(41);
 
@@ -168,13 +188,17 @@ export const PartnerDashboardPage: React.FC = () => {
     const cur = venues.find((v) => v.id === selectedBranchId) || defaultVenue;
     if (cur) {
       setName(cur.name);
+      setDescription(cur.description || '');
       setShortLocation(cur.shortLocation || '');
       setOpenHours(cur.openHours || '08:00 - 22:00');
       setAvailableHotDesks(cur.availableHotDesks);
       setTotalHotDesks(cur.totalHotDesks || 45);
+      setDailyPassQuota(cur.dailyPassQuota || cur.totalHotDesks || 30);
       setInstantTurnstileAccess(cur.instantTurnstileAccess);
-      setHourlyMeetingPrice(cur.hourlyMeetingPrice || 450);
-      setDailyGuestPrice(cur.dailyGuestPrice || 550);
+      setHourlyMeetingPrice(cur.hourlyMeetingPrice || 550);
+      setDailyGuestPrice(cur.dailyGuestPrice || 480);
+      setMonthlyReadyOfficePrice(cur.monthlyReadyOfficePrice || 28000);
+      setMonthlyVirtualOfficePrice(cur.monthlyVirtualOfficePrice || 1950);
       setSpeedtestMbps(cur.speedtestMbps || 900);
       setNoiseLevelDb(cur.noiseLevelDb || 42);
 
@@ -192,9 +216,9 @@ export const PartnerDashboardPage: React.FC = () => {
       setLounge(cur.features?.lounge ?? true);
 
       // Contact
-      setContactName(cur.contactPerson?.name || 'Melis Yılmaz');
+      setContactName(cur.contactPerson?.name || 'Selin Kaya');
       setContactTitle(cur.contactPerson?.title || 'Şube & Topluluk Yöneticisi');
-      setContactPhone(cur.contactPerson?.phoneOrExtension || 'Dahili: 104');
+      setContactPhone(cur.contactPerson?.phoneOrExtension || '+90 212 310 10 00');
 
       // Campaign
       setCampaignBadge(cur.activeCampaign?.badge || 'Şubeye Özel');
@@ -306,16 +330,20 @@ export const PartnerDashboardPage: React.FC = () => {
 
     const updatedData: Partial<Venue> = {
       name,
+      description,
       shortLocation,
       openHours,
       availableHotDesks: Number(availableHotDesks),
       totalHotDesks: Number(totalHotDesks),
+      dailyPassQuota: Number(dailyPassQuota),
       currentOccupancyRate: Math.round(
         ((Number(totalHotDesks) - Number(availableHotDesks)) / Math.max(1, Number(totalHotDesks))) * 100
       ),
       instantTurnstileAccess,
       hourlyMeetingPrice: Number(hourlyMeetingPrice),
       dailyGuestPrice: Number(dailyGuestPrice),
+      monthlyReadyOfficePrice: Number(monthlyReadyOfficePrice),
+      monthlyVirtualOfficePrice: Number(monthlyVirtualOfficePrice),
       speedtestMbps: Number(speedtestMbps),
       noiseLevelDb: Number(noiseLevelDb),
       features: {
@@ -339,13 +367,19 @@ export const PartnerDashboardPage: React.FC = () => {
         description: campaignDesc,
         validUntil: campaignUntil
       },
-      coverImage: coverImage || galleryImages[0] || 'https://images.unsplash.com/photo-1497366216548-37526070297c?auto=format&fit=crop&w=1200&q=80',
-      galleryImages: galleryImages.length > 0 ? galleryImages : ['https://images.unsplash.com/photo-1497366216548-37526070297c?auto=format&fit=crop&w=1200&q=80'],
+      coverImage:
+        coverImage ||
+        galleryImages[0] ||
+        'https://images.unsplash.com/photo-1497366216548-37526070297c?auto=format&fit=crop&w=1200&q=80',
+      galleryImages:
+        galleryImages.length > 0
+          ? galleryImages
+          : ['https://images.unsplash.com/photo-1497366216548-37526070297c?auto=format&fit=crop&w=1200&q=80'],
       videoUrl: videoUrl
     };
 
     try {
-      await updateVenueData(selectedBranchId, updatedData);
+      await updateVenueData(selectedBranchId, updatedData, user?.email || 'partner@listco.work');
     } finally {
       setIsSaving(false);
     }
@@ -355,7 +389,6 @@ export const PartnerDashboardPage: React.FC = () => {
     return (
       <div className="min-h-screen bg-slate-50 pt-28 pb-20">
         <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 space-y-12">
-          
           {/* Hero Header */}
           <div className="text-center space-y-4 max-w-3xl mx-auto">
             <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-brand-orange/10 text-brand-orange text-xs font-bold uppercase tracking-wider">
@@ -370,16 +403,24 @@ export const PartnerDashboardPage: React.FC = () => {
             <div className="pt-2 flex flex-wrap items-center justify-center gap-3">
               <button
                 type="button"
-                onClick={() => navigateTo('auth')}
-                className="px-6 py-3.5 bg-slate-900 hover:bg-black text-white font-bold text-xs rounded-xl transition-colors shadow-md flex items-center gap-2"
+                onClick={() => loginAsOperator('yonetim@workinton.com')}
+                className="px-6 py-3.5 bg-slate-900 hover:bg-black text-white font-bold text-xs rounded-xl transition-colors shadow-md flex items-center gap-2 cursor-pointer"
               >
-                <span>İş Ortağı Girişi Yap</span>
+                <span>Workinton Yönetici Girişi (9 Şube)</span>
+                <span>→</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => loginAsOperator('yonetim@kolektifhouse.co')}
+                className="px-6 py-3.5 bg-emerald-700 hover:bg-emerald-800 text-white font-bold text-xs rounded-xl transition-colors shadow-md flex items-center gap-2 cursor-pointer"
+              >
+                <span>Kolektif House Girişi (5 Şube)</span>
                 <span>→</span>
               </button>
               <button
                 type="button"
                 onClick={() => navigateTo('onboarding')}
-                className="px-6 py-3.5 bg-brand-orange hover:bg-orange-600 text-white font-bold text-xs rounded-xl transition-colors shadow-md flex items-center gap-2"
+                className="px-6 py-3.5 bg-brand-orange hover:bg-orange-600 text-white font-bold text-xs rounded-xl transition-colors shadow-md flex items-center gap-2 cursor-pointer"
               >
                 <span>Yeni Mekan Başvurusu Yap</span>
                 <span>→</span>
@@ -424,66 +465,7 @@ export const PartnerDashboardPage: React.FC = () => {
                 Mekanınızı ziyaret eden üyelere sanal ofis, özel oda kiralama ve uzun vadeli üyelik paketlerinizin çapraz satışını doğrudan platform üzerinden yapın.
               </p>
             </div>
-
-            <div className="bg-white p-6 rounded-3xl border border-slate-200/90 shadow-2xs space-y-3">
-              <div className="w-12 h-12 rounded-2xl bg-purple-50 text-purple-600 flex items-center justify-center text-xl font-bold">
-                🎟️
-              </div>
-              <h3 className="font-display font-bold text-base text-slate-900">
-                Etkinlik & Workshop Katılımcıları
-              </h3>
-              <p className="text-xs text-slate-600 leading-relaxed">
-                Mekanınızda düzenlediğiniz Luma etkinliklerini, buluşmaları ve happy hour happy saatlerini tüm platform kullanıcılarına duyurarak salonlarınızı doldurun.
-              </p>
-            </div>
-
-            <div className="bg-white p-6 rounded-3xl border border-slate-200/90 shadow-2xs space-y-3">
-              <div className="w-12 h-12 rounded-2xl bg-amber-50 text-amber-600 flex items-center justify-center text-xl font-bold">
-                📱
-              </div>
-              <h3 className="font-display font-bold text-base text-slate-900">
-                Multinet & Edenred Modeli QR Giriş
-              </h3>
-              <p className="text-xs text-slate-600 leading-relaxed">
-                Maliyetli turnike yatırımlarına gerek yok. Resepsiyon tabletiniz veya görevli telefonunuzla QR kodu okutun, üye girişini saniyeler içinde onaylayın.
-              </p>
-            </div>
-
-            <div className="bg-white p-6 rounded-3xl border border-slate-200/90 shadow-2xs space-y-3">
-              <div className="w-12 h-12 rounded-2xl bg-rose-50 text-rose-600 flex items-center justify-center text-xl font-bold">
-                💼
-              </div>
-              <h3 className="font-display font-bold text-base text-slate-900">
-                Gerçek Zamanlı Yönetim Paneli
-              </h3>
-              <p className="text-xs text-slate-600 leading-relaxed">
-                Anlık içerideki üyeleri, süre takibini, hız testlerini, fotoğraf ve video galerilerinizi tek panelden dilediğiniz an güncelleyin.
-              </p>
-            </div>
           </div>
-
-          {/* Bottom Call to Action Banner */}
-          <div className="bg-slate-900 text-white p-8 sm:p-12 rounded-3xl flex flex-col sm:flex-row items-center justify-between gap-6 text-center sm:text-left shadow-xl">
-            <div className="space-y-2 max-w-xl">
-              <span className="text-xs font-bold text-brand-orange uppercase tracking-wider">
-                Hemen Başvurun · İlk Ay Komisyonsuz
-              </span>
-              <h3 className="font-display text-2xl sm:text-3xl font-extrabold">
-                Mekanınızı Listco Ağına Katmak İçin 2 Dakikanızı Ayırın
-              </h3>
-              <p className="text-xs sm:text-sm text-slate-300">
-                Şubenizi kaydedin, fotoğraflarınızı ve Wi-Fi hızınızı ekleyin, bugün ilk üyelerinizi ağırlamaya başlayın.
-              </p>
-            </div>
-            <button
-              type="button"
-              onClick={() => navigateTo('onboarding')}
-              className="px-8 py-4 bg-brand-orange hover:bg-orange-600 text-white font-display text-xs font-extrabold rounded-2xl shadow-lg transition-transform hover:scale-105 shrink-0"
-            >
-              Mekan Başvuru Sihirbazını Başlat →
-            </button>
-          </div>
-
         </div>
       </div>
     );
@@ -511,6 +493,11 @@ export const PartnerDashboardPage: React.FC = () => {
     Math.round(((currentTotalDesks - currentAvailableDesks) / Math.max(1, currentTotalDesks)) * 100)
   );
 
+  const brandLeads = corporateLeads.filter((lead) =>
+    lead.targetVenueName.toLowerCase().includes(activeBrandKeyword) ||
+    availableBranches.some((b) => b.id === lead.targetVenueId)
+  );
+
   return (
     <div className="min-h-screen bg-slate-50 pt-24 pb-16">
       <div className="max-w-[1240px] mx-auto px-4 sm:px-6 lg:px-8 space-y-6">
@@ -520,32 +507,49 @@ export const PartnerDashboardPage: React.FC = () => {
             <div className="flex items-center gap-2">
               <span className="w-2.5 h-2.5 rounded-full bg-emerald-500 animate-ping" />
               <span className="text-xs font-bold text-brand-orange uppercase tracking-wider">
-                DANIŞMA QR TERMİNALİ & İŞLETMECİ PORTALI
+                ŞUBE / FİRMA YÖNETİCİ PANELİ ({availableBranches.length} ŞUBE)
               </span>
               <span className="text-[11px] font-mono text-emerald-700 bg-emerald-50 px-2.5 py-0.5 rounded-full border border-emerald-200">
-                Multinet / Edenred Modeli Aktif
+                Firestore Gerçek Zamanlı Kayıt Aktif
               </span>
             </div>
             <h1 className="font-display text-2xl sm:text-3xl font-extrabold text-slate-900">
-              {user.company || 'Ortak Çalışma Alanı'} Danışma Terminali
+              {user.company || 'Workinton'} Şube Operasyon & Danışma Portalı
             </h1>
             <p className="text-xs text-slate-500">
-              Yetkili Banko Görevlisi: <span className="font-bold text-slate-800">{user.email}</span> ({user.name})
+              Yetkili Hesap: <span className="font-bold text-slate-800">{user.email}</span> ({user.name})
             </p>
           </div>
 
-          {/* Branch Switcher & Quick Navigation */}
-          <div className="flex flex-wrap items-center gap-3 shrink-0">
-            <div className="flex items-center gap-2 bg-slate-100 p-1.5 rounded-2xl">
-              <label className="text-[11px] font-bold text-slate-500 pl-2">Şube:</label>
+          {/* Brand & Branch Switcher */}
+          <div className="flex flex-wrap items-center gap-2.5 shrink-0">
+            <div className="flex items-center gap-1.5 bg-slate-100 p-1.5 rounded-2xl">
+              <label className="text-[11px] font-bold text-slate-500 pl-2">Firma:</label>
+              <select
+                value={user.email}
+                onChange={(e) => loginAsOperator(e.target.value)}
+                className="bg-white border border-slate-200 px-2.5 py-1.5 rounded-xl text-xs font-bold text-slate-900 focus:outline-none cursor-pointer"
+              >
+                {partnerAccounts.map((acc) => (
+                  <option key={acc.id} value={acc.email}>
+                    {acc.brandName}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <div className="flex items-center gap-1.5 bg-orange-50 p-1.5 rounded-2xl border border-orange-200">
+              <label className="text-[11px] font-bold text-orange-800 pl-2">
+                Şube ({availableBranches.length}):
+              </label>
               <select
                 value={selectedBranchId}
                 onChange={(e) => setSelectedBranchId(e.target.value)}
-                className="bg-white border border-slate-200 px-3 py-1.5 rounded-xl text-xs font-bold text-slate-900 focus:outline-none focus:ring-2 focus:ring-brand-orange cursor-pointer"
+                className="bg-white border border-orange-200 px-3 py-1.5 rounded-xl text-xs font-bold text-slate-900 focus:outline-none focus:ring-2 focus:ring-brand-orange cursor-pointer"
               >
-                {venues.map((v) => (
+                {availableBranches.map((v) => (
                   <option key={v.id} value={v.id}>
-                    {v.name} ({v.district})
+                    {v.name} ({v.district}, {v.city})
                   </option>
                 ))}
               </select>
@@ -553,27 +557,27 @@ export const PartnerDashboardPage: React.FC = () => {
 
             <button
               type="button"
-              onClick={() => navigateTo('discovery')}
-              className="px-4 py-2 rounded-xl bg-slate-900 hover:bg-black text-white text-xs font-bold transition-colors"
+              onClick={() => navigateTo('admin-crm')}
+              className="px-3.5 py-2 rounded-xl bg-slate-900 hover:bg-black text-white text-xs font-bold transition-colors cursor-pointer"
             >
-              Mekan Vitrinini Gör
+              Tam CRM Matrisi →
             </button>
           </div>
         </div>
 
         {/* Tab Switcher */}
-        <div className="flex items-center gap-2 border-b border-slate-200 pb-2">
+        <div className="flex flex-wrap items-center gap-2 border-b border-slate-200 pb-2">
           <button
             type="button"
             onClick={() => setActiveTab('terminal')}
-            className={`px-5 py-2.5 rounded-xl font-display text-xs font-bold flex items-center gap-2 transition-all ${
+            className={`px-5 py-2.5 rounded-xl font-display text-xs font-bold flex items-center gap-2 transition-all cursor-pointer ${
               activeTab === 'terminal'
                 ? 'bg-brand-orange text-white shadow-md'
                 : 'bg-white text-slate-600 hover:bg-slate-100 border border-slate-200'
             }`}
           >
             <Camera className="w-4 h-4" />
-            <span>Danışma QR Terminali & Canlı Üyeler ({inHouseCount})</span>
+            <span>1. Danışma QR Terminali & Canlı Üyeler ({inHouseCount})</span>
           </button>
 
           <button
@@ -582,14 +586,30 @@ export const PartnerDashboardPage: React.FC = () => {
               setActiveTab('editor');
               stopCamera();
             }}
-            className={`px-5 py-2.5 rounded-xl font-display text-xs font-bold flex items-center gap-2 transition-all ${
+            className={`px-5 py-2.5 rounded-xl font-display text-xs font-bold flex items-center gap-2 transition-all cursor-pointer ${
               activeTab === 'editor'
                 ? 'bg-slate-900 text-white shadow-md'
                 : 'bg-white text-slate-600 hover:bg-slate-100 border border-slate-200'
             }`}
           >
             <Sliders className="w-4 h-4" />
-            <span>Şube & Kapasite Bilgilerini Düzenle</span>
+            <span>2. Şube Kapasite, Kota, Fiyat & Kampanya Düzenle (Firestore)</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => {
+              setActiveTab('finance_leads');
+              stopCamera();
+            }}
+            className={`px-5 py-2.5 rounded-xl font-display text-xs font-bold flex items-center gap-2 transition-all cursor-pointer ${
+              activeTab === 'finance_leads'
+                ? 'bg-emerald-700 text-white shadow-md'
+                : 'bg-white text-slate-600 hover:bg-slate-100 border border-slate-200'
+            }`}
+          >
+            <DollarSign className="w-4 h-4" />
+            <span>3. Aylık Hak Ediş Raporu & Kurumsal Talepler ({brandLeads.length})</span>
           </button>
         </div>
 
@@ -963,8 +983,8 @@ export const PartnerDashboardPage: React.FC = () => {
                 </div>
               </div>
 
-              {/* Section 2: Capacity & Real-Time Desk Numbers */}
-              <div className="grid grid-cols-1 md:grid-cols-4 gap-4 p-4 rounded-2xl bg-slate-50 border border-slate-200">
+              {/* Section 2: Capacity, Quota & Real-Time Pricing */}
+              <div className="grid grid-cols-2 md:grid-cols-4 gap-4 p-4 rounded-2xl bg-slate-50 border border-slate-200">
                 <div>
                   <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1">
                     Mevcut Boş Hot-Desk
@@ -994,13 +1014,14 @@ export const PartnerDashboardPage: React.FC = () => {
 
                 <div>
                   <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1">
-                    Saatlik Toplantı Odası (TL)
+                    Günlük Listco Pass Kotası
                   </label>
                   <input
                     type="number"
-                    value={hourlyMeetingPrice}
-                    onChange={(e) => setHourlyMeetingPrice(Number(e.target.value))}
-                    className="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-xs font-bold text-slate-900 bg-white focus:outline-none focus:ring-2 focus:ring-brand-orange"
+                    min="1"
+                    value={dailyPassQuota}
+                    onChange={(e) => setDailyPassQuota(Number(e.target.value))}
+                    className="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-xs font-bold text-emerald-700 bg-white focus:outline-none focus:ring-2 focus:ring-brand-orange"
                   />
                 </div>
 
@@ -1013,6 +1034,103 @@ export const PartnerDashboardPage: React.FC = () => {
                     value={speedtestMbps}
                     onChange={(e) => setSpeedtestMbps(Number(e.target.value))}
                     className="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-xs font-bold text-blue-600 bg-white focus:outline-none focus:ring-2 focus:ring-brand-orange"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1">
+                    Saatlik Toplantı Odası (₺)
+                  </label>
+                  <input
+                    type="number"
+                    value={hourlyMeetingPrice}
+                    onChange={(e) => setHourlyMeetingPrice(Number(e.target.value))}
+                    className="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-xs font-bold text-slate-900 bg-white focus:outline-none focus:ring-2 focus:ring-brand-orange"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1">
+                    Hazır Ofis Başlangıç (₺/Ay)
+                  </label>
+                  <input
+                    type="number"
+                    value={monthlyReadyOfficePrice}
+                    onChange={(e) => setMonthlyReadyOfficePrice(Number(e.target.value))}
+                    className="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-xs font-bold text-slate-900 bg-white focus:outline-none focus:ring-2 focus:ring-brand-orange"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1">
+                    Sanal Ofis Paketi (₺/Ay)
+                  </label>
+                  <input
+                    type="number"
+                    value={monthlyVirtualOfficePrice}
+                    onChange={(e) => setMonthlyVirtualOfficePrice(Number(e.target.value))}
+                    className="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-xs font-bold text-slate-900 bg-white focus:outline-none focus:ring-2 focus:ring-brand-orange"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1">
+                    Günlük Misafir Girişi (₺)
+                  </label>
+                  <input
+                    type="number"
+                    value={dailyGuestPrice}
+                    onChange={(e) => setDailyGuestPrice(Number(e.target.value))}
+                    className="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-xs font-bold text-slate-900 bg-white focus:outline-none focus:ring-2 focus:ring-brand-orange"
+                  />
+                </div>
+              </div>
+
+              {/* Section 2B: Floor Manager & Active Campaign */}
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-4 p-4 rounded-2xl bg-orange-50/50 border border-orange-200/80">
+                <div>
+                  <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1">
+                    Şube Sorumlusu & Telefon
+                  </label>
+                  <div className="grid grid-cols-2 gap-2">
+                    <input
+                      type="text"
+                      value={contactName}
+                      onChange={(e) => setContactName(e.target.value)}
+                      placeholder="Ad Soyad"
+                      className="px-3 py-2 rounded-xl border border-slate-300 text-xs font-semibold bg-white"
+                    />
+                    <input
+                      type="text"
+                      value={contactPhone}
+                      onChange={(e) => setContactPhone(e.target.value)}
+                      placeholder="Telefon"
+                      className="px-3 py-2 rounded-xl border border-slate-300 text-xs font-semibold bg-white"
+                    />
+                  </div>
+                </div>
+
+                <div>
+                  <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1">
+                    Aktif Kampanya Başlığı
+                  </label>
+                  <input
+                    type="text"
+                    value={campaignTitle}
+                    onChange={(e) => setCampaignTitle(e.target.value)}
+                    className="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-xs font-semibold bg-white"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1">
+                    Kampanya Açıklaması
+                  </label>
+                  <input
+                    type="text"
+                    value={campaignDesc}
+                    onChange={(e) => setCampaignDesc(e.target.value)}
+                    className="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-xs font-semibold bg-white"
                   />
                 </div>
               </div>
@@ -1131,18 +1249,106 @@ export const PartnerDashboardPage: React.FC = () => {
               {/* Submit Action */}
               <div className="flex items-center justify-between pt-4 border-t border-slate-100">
                 <span className="text-xs text-slate-500">
-                  Değişiklikler kaydedildiğinde anında Firestore veritabanına ve web sitesine yansıtılır.
+                  Değişiklikler kaydedildiğinde anında Firestore veritabanına (`venues/{selectedBranchId}`) kalıcı olarak yazılır.
                 </span>
                 <button
                   type="submit"
                   disabled={isSaving}
-                  className="px-6 py-3 rounded-xl bg-brand-orange hover:bg-orange-600 text-white font-display text-xs font-extrabold flex items-center gap-2 shadow-md hover:shadow-lg transition-all disabled:opacity-50 min-h-[46px]"
+                  className="px-6 py-3 rounded-xl bg-brand-orange hover:bg-orange-600 text-white font-display text-xs font-extrabold flex items-center gap-2 shadow-md hover:shadow-lg transition-all disabled:opacity-50 min-h-[46px] cursor-pointer"
                 >
                   <Save className={`w-4 h-4 ${isSaving ? 'animate-spin' : ''}`} />
-                  <span>{isSaving ? 'Kaydediliyor...' : 'Değişiklikleri Canlıya Al & Firestore\'a Kaydet'}</span>
+                  <span>{isSaving ? 'Kaydediliyor...' : "Değişiklikleri Canlıya Al & Firestore'a Kaydet"}</span>
                 </button>
               </div>
             </form>
+          </div>
+        )}
+
+        {/* TAB 3: MONTHLY PAYOUT REPORT & INCOMING CORPORATE LEADS */}
+        {activeTab === 'finance_leads' && (
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+            {/* Monthly Branch Payout Breakdown */}
+            <div className="lg:col-span-6 bg-white rounded-3xl border border-slate-200 p-6 shadow-xs space-y-4">
+              <div>
+                <span className="text-[11px] font-bold text-emerald-600 uppercase tracking-wider">
+                  FİRMA HAK EDİŞ ÖZETİ ({availableBranches.length} ŞUBE)
+                </span>
+                <h3 className="font-display text-lg font-extrabold text-slate-900">
+                  {user.company || 'Workinton'} Şube Bazlı Hak Ediş Tablosu
+                </h3>
+              </div>
+
+              <div className="divide-y divide-slate-100">
+                {availableBranches.map((b, i) => (
+                  <div key={b.id} className="py-3 flex items-center justify-between text-xs">
+                    <div>
+                      <p className="font-bold text-slate-900">{b.name}</p>
+                      <p className="text-[11px] text-slate-500">
+                        {b.district}, {b.city} · Kota: {b.dailyPassQuota || b.totalHotDesks} masa/gün
+                      </p>
+                    </div>
+                    <div className="text-right font-mono">
+                      <span className="font-bold text-emerald-700 block">
+                        ₺{(38500 + i * 7400).toLocaleString('tr-TR')}
+                      </span>
+                      <span className="text-[10px] text-slate-400">Net Ödenecek</span>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+
+            {/* Incoming Corporate Leads for this Brand's Branches */}
+            <div className="lg:col-span-6 bg-white rounded-3xl border border-slate-200 p-6 shadow-xs space-y-4">
+              <div>
+                <span className="text-[11px] font-bold text-brand-orange uppercase tracking-wider">
+                  KURUMSAL HAZIR OFİS & SANAL OFİS TALEPLERİ
+                </span>
+                <h3 className="font-display text-lg font-extrabold text-slate-900">
+                  Şubelerinize Gelen Kurumsal Lead'ler ({brandLeads.length})
+                </h3>
+              </div>
+
+              {brandLeads.length === 0 ? (
+                <p className="text-xs text-slate-500 py-6 text-center">
+                  Henüz bu markaya ait açık kurumsal talep bulunmuyor.
+                </p>
+              ) : (
+                <div className="space-y-3">
+                  {brandLeads.map((lead) => (
+                    <div
+                      key={lead.id}
+                      className="p-4 rounded-2xl bg-slate-50 border border-slate-200 space-y-2 text-xs"
+                    >
+                      <div className="flex items-center justify-between">
+                        <span className="font-display font-bold text-slate-900 text-sm">
+                          {lead.companyName} ({lead.teamSize} Kişi)
+                        </span>
+                        <select
+                          value={lead.status}
+                          onChange={(e) =>
+                            updateCorporateLead(lead.id, {
+                              status: e.target.value as any
+                            })
+                          }
+                          className="bg-white border border-slate-300 rounded-lg px-2.5 py-1 text-xs font-bold text-slate-800"
+                        >
+                          <option value="new">🆕 Yeni Talep</option>
+                          <option value="contacted">📞 İletişime Geçildi</option>
+                          <option value="proposal_sent">📄 Teklif İletildi</option>
+                          <option value="won">✅ Sözleşme İmzalandı</option>
+                        </select>
+                      </div>
+                      <p className="text-brand-orange font-bold">{lead.targetVenueName}</p>
+                      <p className="text-slate-600">
+                        Yetkili: {lead.contactPerson} · {lead.contactPhone} · {lead.contactEmail}
+                      </p>
+                      {lead.notes && <p className="text-slate-500 italic">"{lead.notes}"</p>}
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
           </div>
         )}
       </div>

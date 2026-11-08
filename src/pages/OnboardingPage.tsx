@@ -71,7 +71,7 @@ const PRESET_COWORKING_PHOTOS = [
 ];
 
 export const OnboardingPage: React.FC = () => {
-  const { navigateTo, showToast } = useApp();
+  const { navigateTo, showToast, addNewVenue, user } = useApp();
 
   const [step, setStep] = useState<number>(1);
 
@@ -187,14 +187,22 @@ export const OnboardingPage: React.FC = () => {
   const handleSubmitBranch = async () => {
     setIsSubmitting(true);
     const newVenueId = 'venue_' + branchName.toLowerCase().replace(/[^a-z0-9]+/g, '_') + '_' + Date.now();
+    const detectedBrand = branchName.split(' ')[0] || 'Workinton';
     const newVenue: Venue = {
       id: newVenueId,
       slug: branchName.toLowerCase().replace(/[^a-z0-9]+/g, '-'),
+      companyId: `comp_${detectedBrand.toLowerCase()}`,
+      brandName: user?.company || detectedBrand,
       name: branchName,
+      description: `${city} ${district} bölgesinde yüksek hızlı fiber internet ve akustik çalışma alanlarıyla donatılmış prestijli şube.`,
       city: city,
       district: district,
       address: address,
       shortLocation: `${district}, ${city}`,
+      isPopularHub: true,
+      supportedModels: ['listco_pass', 'private_office', 'meeting_room', 'virtual_office'],
+      status: 'active',
+      dailyPassQuota: dailyHotDeskQuota,
       coverImage: coverImage,
       galleryImages: galleryImages,
       videoUrl: videoUrl,
@@ -232,6 +240,9 @@ export const OnboardingPage: React.FC = () => {
         yPercent: 50
       },
       hourlyMeetingPrice: hourlyMeetingPrice,
+      dailyGuestPrice: 450,
+      monthlyReadyOfficePrice: 24000,
+      monthlyVirtualOfficePrice: 1850,
       subUnits: [
         {
           id: 'sub_1',
@@ -254,13 +265,24 @@ export const OnboardingPage: React.FC = () => {
           passTypes: ['premium'],
           features: ['Sunum Ekranı', 'Whiteboard', 'Akustik Yalıtım'],
           imageUrl: coverImage
+        },
+        {
+          id: 'sub_3',
+          name: '6 Kişilik Hazır Ofis',
+          type: 'private',
+          capacity: 6,
+          hourlyPrice: 950,
+          includedInPass: false,
+          passTypes: ['premium'],
+          features: ['7/24 Kartlı Giriş', 'Yasal Adres', 'Sekreterya'],
+          imageUrl: coverImage
         }
       ]
     };
 
-    await updateVenueInFirestore(newVenueId, newVenue);
+    await addNewVenue(newVenue, user?.email || 'partner@listco.work');
     setIsSubmitting(false);
-    showToast('🎉 Tebrikler! Şubeniz ve medya dosyalarınız Firebase veritabanına kaydedildi, QR terminali aktif edildi.');
+    showToast('🎉 Tebrikler! Şubeniz ve medya dosyalarınız Firebase veritabanına kalıcı olarak kaydedildi!');
     navigateTo('partner');
   };
 

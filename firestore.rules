@@ -32,6 +32,21 @@ service cloud.firestore {
       allow read, write: if true;
     }
 
+    // Office Companies / Brands (Workinton, Kolektif House, Han Spaces, etc.)
+    match /companies/{companyId} {
+      allow read, write: if true;
+    }
+
+    // Partner Operator Accounts & RBAC Permissions
+    match /partner_accounts/{accountId} {
+      allow read, write: if true;
+    }
+
+    // Corporate & B2B Leads
+    match /leads/{leadId} {
+      allow read, write: if true;
+    }
+
     // Test collection for initial health check
     match /test/{docId} {
       allow read, write: if true;

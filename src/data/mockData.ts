@@ -1,5 +1,5 @@
 import { Venue, UserProfile, HotDeal, PricingPlan } from '../types';
-import { TURKEY_COWORKING_VENUES } from '../services/seedData';
+import { MASTER_TURKEY_VENUES } from './masterTurkeyVenues';
 
 export const CURRENT_USER: UserProfile = {
   id: 'usr_emre_yilmaz',
@@ -16,7 +16,7 @@ export const CURRENT_USER: UserProfile = {
   avatarUrl: 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=200&q=80'
 };
 
-export const MOCK_VENUES: Venue[] = TURKEY_COWORKING_VENUES;
+export const MOCK_VENUES: Venue[] = MASTER_TURKEY_VENUES;
 
 export const MOCK_HOT_DEALS: HotDeal[] = [
   {

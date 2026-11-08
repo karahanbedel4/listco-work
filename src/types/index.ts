@@ -51,12 +51,74 @@ export interface Review {
   avatarUrl?: string;
 }
 
+export type SupportedWorkspaceModel = 'listco_pass' | 'private_office' | 'meeting_room' | 'virtual_office';
+
+export interface OfficeCompany {
+  id: string;
+  name: string;
+  commercialTitle: string;
+  logoUrl: string;
+  taxOffice: string;
+  taxNumber: string;
+  iban: string;
+  commissionRatePercent: number;
+  unitCheckInPayoutTRY: number;
+  authorizedEmails: string[];
+  contactPhone: string;
+  headquartersCity: string;
+  contractStatus: 'active' | 'pending' | 'suspended';
+  contractStartDate: string;
+  totalBranchesCount: number;
+  updatedAt?: string;
+  lastModifiedBy?: string;
+}
+
+export interface PartnerAccount {
+  id: string;
+  email: string;
+  password?: string;
+  name: string;
+  roleTitle: string;
+  companyId: string;
+  brandName: string;
+  allowedVenueIds: string[]; // ['all'] for all company branches or specific venue IDs
+  canViewFinance: boolean;
+  canManageCapacity: boolean;
+  canEditContent: boolean;
+  status: 'active' | 'suspended';
+  updatedAt?: string;
+}
+
+export interface CorporateLead {
+  id: string;
+  companyName: string;
+  contactPerson: string;
+  contactEmail: string;
+  contactPhone: string;
+  requestedModel: 'private_office' | 'virtual_office' | 'meeting_room' | 'corporate_pass';
+  teamSize: number;
+  targetVenueId: string;
+  targetVenueName: string;
+  targetBrandName: string;
+  city: string;
+  status: 'new' | 'contacted' | 'proposal_sent' | 'won' | 'lost';
+  estimatedMonthlyBudgetTRY: number;
+  notes: string;
+  createdAt: string;
+}
+
 export interface Venue {
   id: string;
   slug: string;
   name: string;
+  companyId?: string;
+  brandName?: string;
+  description?: string;
   city: string;
   district: string;
+  isPopularHub?: boolean;
+  supportedModels?: SupportedWorkspaceModel[];
+  status?: 'active' | 'maintenance' | 'closed';
   address: string;
   shortLocation: string;
   rating: number;
@@ -64,6 +126,7 @@ export interface Venue {
   verifiedPartner: boolean;
   availableHotDesks: number;
   totalHotDesks: number;
+  dailyPassQuota?: number;
   currentOccupancyRate: number;
   passTierRequired: PassTier;
   instantTurnstileAccess: boolean;
@@ -75,6 +138,8 @@ export interface Venue {
   perks: string[];
   hourlyMeetingPrice?: number;
   dailyGuestPrice?: number;
+  monthlyReadyOfficePrice?: number;
+  monthlyVirtualOfficePrice?: number;
   coordinates: {
     lat: number;
     lng: number;
@@ -99,6 +164,8 @@ export interface Venue {
   lumaEvents?: LumaEvent[];
   videoUrl?: string;
   videoThumbnail?: string;
+  updatedAt?: string;
+  lastModifiedBy?: string;
 }
 
 export interface ActiveVenueCheckIn {

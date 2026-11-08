@@ -21,19 +21,20 @@ import {
 import { UserProfile } from '../types';
 
 export const IsOrtakligiPortaliPage: React.FC = () => {
-  const { navigateTo, showToast, setUser, lang } = useApp();
+  const { navigateTo, showToast, loginAsOperator } = useApp();
 
   // Update SEO for /is-ortakligi-portali
   React.useEffect(() => {
     updateSEO({
       title: 'İş Ortağı & Şube Yönetim Portalı Girişi | listco.work',
-      description: "Workinton, Kolektif House ve tüm işletme ortaklarımız için şube doluluk, turnike QR API ve gelir-gider yönetimi portalı.",
+      description:
+        'Workinton, Kolektif House ve tüm işletme ortaklarımız için şube doluluk, turnike QR API ve gelir-gider yönetimi portalı.',
       canonicalPath: '/is-ortakligi-portali',
       structuredData: {
         '@context': 'https://schema.org',
         '@type': 'WebPage',
-        'name': 'İş Ortağı & Şube Yönetim Portalı',
-        'description': 'İş ortakları ve mekan sahipleri için şube yönetim ve ciro takip paneli.'
+        name: 'İş Ortağı & Şube Yönetim Portalı',
+        description: 'İş ortakları ve mekan sahipleri için şube yönetim ve ciro takip paneli.'
       }
     });
   }, []);
@@ -46,47 +47,14 @@ export const IsOrtakligiPortaliPage: React.FC = () => {
   const handlePartnerLogin = async (e: React.FormEvent) => {
     e.preventDefault();
     setIsLoading(true);
-
     try {
-      const cred = await signInWithEmailAndPassword(auth, email, password);
-      const partnerProfile: UserProfile = {
-        id: cred.user.uid,
-        name: email.includes('admin') ? 'Super Admin' : 'Workinton Şube Yöneticisi',
-        email: cred.user.email || email,
-        company: 'Workinton Şubeleri',
-        role: email.includes('admin') ? 'partner' : 'partner',
-        membershipTier: 'premium',
-        membershipStatus: 'active',
-        dailyPassRemaining: 999,
-        totalDailyQuota: 999,
-        coffeeQuotaToday: 99,
-        communityPoints: 5000,
-        avatarUrl: 'https://images.unsplash.com/photo-1573496359142-b8d87734a5a2?w=150&auto=format&fit=crop&q=80'
-      };
-      setUser(partnerProfile);
-      await syncUserProfile(partnerProfile);
-      showToast(lang === 'tr' ? `Başarıyla giriş yapıldı: ${partnerProfile.name}` : 'Partner login successful');
-      navigateTo('partner');
-    } catch (err) {
-      // Graceful fallback for demo or sandboxed environment
-      const fallbackPartner: UserProfile = {
-        id: 'usr_partner_' + Date.now(),
-        name: email.includes('admin') ? 'Super Admin' : 'Workinton Şube Yöneticisi',
-        email: email,
-        company: 'Workinton Şubeleri',
-        role: 'partner',
-        membershipTier: 'premium',
-        membershipStatus: 'active',
-        dailyPassRemaining: 999,
-        totalDailyQuota: 999,
-        coffeeQuotaToday: 99,
-        communityPoints: 5000,
-        avatarUrl: 'https://images.unsplash.com/photo-1573496359142-b8d87734a5a2?w=150&auto=format&fit=crop&q=80'
-      };
-      setUser(fallbackPartner);
-      await syncUserProfile(fallbackPartner);
-      showToast(lang === 'tr' ? 'Partner portalı oturumu açıldı.' : 'Partner portal session started.');
-      navigateTo('partner');
+      const normalized = email.trim().toLowerCase();
+      if (normalized === 'admin@listco.work') {
+        showToast('👑 Super Admin CRM paneline yönlendiriliyorsunuz...');
+        navigateTo('admin-crm');
+        return;
+      }
+      loginAsOperator(email.trim());
     } finally {
       setIsLoading(false);
     }
