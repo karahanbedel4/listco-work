@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import {
   Building2,
   Users,
@@ -40,17 +40,26 @@ export const SuperAdminCRMPage: React.FC = () => {
     addPartnerAccount,
     updateCorporateLead,
     showToast,
-    navigateTo
+    navigateTo,
+    user
   } = useApp();
 
   // Authentication State
   const [isAdminLoggedIn, setIsAdminLoggedIn] = useState(false);
-  const [adminEmail, setAdminEmail] = useState('admin@listco.work');
-  const [adminPassword, setAdminPassword] = useState('Admin2026!');
+  const [adminEmail, setAdminEmail] = useState('');
+  const [adminPassword, setAdminPassword] = useState('');
 
   // Active logged-in email ('admin@listco.work' or any partner account email)
-  const [currentRoleEmail, setCurrentRoleEmail] = useState<string>('admin@listco.work');
-  const isSuperAdmin = currentRoleEmail.toLowerCase() === 'admin@listco.work';
+  const [currentRoleEmail, setCurrentRoleEmail] = useState<string>('');
+  const isSuperAdmin = currentRoleEmail.toLowerCase() === 'admin@listco.work' || user?.role === 'admin';
+
+  // Automatically activate admin session if user is logged in as admin
+  useEffect(() => {
+    if (user && user.role === 'admin') {
+      setIsAdminLoggedIn(true);
+      setCurrentRoleEmail(user.email || 'admin@listco.work');
+    }
+  }, [user]);
 
   // Find partner account & company if logged in as Partner
   const activePartnerAccount = partnerAccounts.find(
@@ -736,7 +745,8 @@ export const SuperAdminCRMPage: React.FC = () => {
                 value={adminEmail}
                 onChange={(e) => setAdminEmail(e.target.value)}
                 className="w-full px-4 py-3 rounded-xl bg-slate-800 border border-slate-700 text-white text-xs font-semibold focus:outline-none focus:border-orange-500"
-                placeholder="admin@listco.work"
+                placeholder="ornek@listco.work"
+                autoComplete="email"
               />
             </div>
 
@@ -751,26 +761,8 @@ export const SuperAdminCRMPage: React.FC = () => {
                 onChange={(e) => setAdminPassword(e.target.value)}
                 className="w-full px-4 py-3 rounded-xl bg-slate-800 border border-slate-700 text-white text-xs font-semibold focus:outline-none focus:border-orange-500"
                 placeholder="••••••••"
+                autoComplete="current-password"
               />
-            </div>
-
-            <div className="p-3.5 rounded-xl bg-slate-800/80 border border-slate-700 text-[11px] text-slate-300 space-y-1.5">
-              <p className="font-bold text-white">🔑 Aktif Yönetici Hesapları (Tek Tıkla Seçebilirsiniz):</p>
-              <p>
-                • <strong>Listco Super Admin:</strong>{' '}
-                <code className="text-orange-400 font-mono">admin@listco.work</code> /{' '}
-                <code className="text-orange-400 font-mono">Admin2026!</code>
-              </p>
-              <p>
-                • <strong>Workinton (9 Şube):</strong>{' '}
-                <code className="text-blue-400 font-mono">yonetim@workinton.com</code> /{' '}
-                <code className="text-blue-400 font-mono">Workinton2026!</code>
-              </p>
-              <p>
-                • <strong>Kolektif House (5 Şube):</strong>{' '}
-                <code className="text-emerald-400 font-mono">yonetim@kolektifhouse.co</code> /{' '}
-                <code className="text-emerald-400 font-mono">Kolektif2026!</code>
-              </p>
             </div>
 
             <button
@@ -780,30 +772,6 @@ export const SuperAdminCRMPage: React.FC = () => {
               <span>Yönetici Oturumu Aç</span>
               <ShieldCheck className="w-4 h-4" />
             </button>
-
-            <div className="pt-2 grid grid-cols-3 gap-2">
-              <button
-                type="button"
-                onClick={() => handleAdminLogin(undefined, 'admin@listco.work', 'Admin2026!')}
-                className="py-2.5 px-2 bg-slate-800 hover:bg-slate-700 text-orange-400 text-[11px] font-bold rounded-xl border border-slate-700 transition-colors cursor-pointer"
-              >
-                ⚡ Super Admin
-              </button>
-              <button
-                type="button"
-                onClick={() => handleAdminLogin(undefined, 'yonetim@workinton.com', 'Workinton2026!')}
-                className="py-2.5 px-2 bg-slate-800 hover:bg-slate-700 text-blue-400 text-[11px] font-bold rounded-xl border border-slate-700 transition-colors cursor-pointer"
-              >
-                🏢 Workinton (9)
-              </button>
-              <button
-                type="button"
-                onClick={() => handleAdminLogin(undefined, 'yonetim@kolektifhouse.co', 'Kolektif2026!')}
-                className="py-2.5 px-2 bg-slate-800 hover:bg-slate-700 text-emerald-400 text-[11px] font-bold rounded-xl border border-slate-700 transition-colors cursor-pointer"
-              >
-                🌿 Kolektif (5)
-              </button>
-            </div>
           </form>
 
           <div className="pt-2 text-center">

@@ -267,43 +267,90 @@ export const Header: React.FC = () => {
               <div className="relative" ref={userMenuRef}>
                 <button
                   onClick={() => setUserMenuOpen(!userMenuOpen)}
-                  className="flex items-center gap-2 p-1 rounded-xl hover:bg-slate-50 transition-colors focus:outline-none focus:ring-2 focus:ring-brand-orange"
+                  className="flex items-center gap-2 p-1.5 sm:px-3 sm:py-1.5 rounded-2xl hover:bg-slate-100 transition-colors focus:outline-none focus:ring-2 focus:ring-brand-orange border border-slate-200/80 bg-white shadow-2xs"
                   aria-expanded={userMenuOpen}
                   aria-label="Kullanıcı Menüsü"
                 >
-                  <img
-                    alt={user.name}
-                    className="w-9 h-9 rounded-full object-cover ring-2 ring-orange-200"
-                    src={user.avatarUrl}
-                  />
-                  <ChevronDown className="w-3.5 h-3.5 text-slate-400 hidden sm:block" />
+                  {user.avatarUrl ? (
+                    <img
+                      alt={user.name}
+                      className="w-8 h-8 rounded-full object-cover ring-2 ring-orange-200"
+                      src={user.avatarUrl}
+                    />
+                  ) : (
+                    <div className="w-8 h-8 rounded-full bg-slate-900 text-white font-bold text-xs flex items-center justify-center ring-2 ring-orange-200">
+                      {user.name
+                        .split(' ')
+                        .map((n) => n[0])
+                        .join('')
+                        .slice(0, 2)
+                        .toUpperCase() || 'U'}
+                    </div>
+                  )}
+                  <div className="hidden sm:block text-left pr-0.5">
+                    <p className="font-display text-xs font-bold text-slate-800 leading-tight truncate max-w-[120px]">
+                      {user.name}
+                    </p>
+                    <p className="text-[10px] text-slate-400 font-semibold leading-none capitalize">
+                      {user.role === 'admin' ? 'Yönetici' : user.role === 'partner' ? 'İş Ortağı' : 'Listco Pass'}
+                    </p>
+                  </div>
+                  <ChevronDown className="w-3.5 h-3.5 text-slate-400" />
                 </button>
 
                 {userMenuOpen && (
                   <div
-                    className="absolute right-0 mt-2 w-72 bg-white rounded-2xl shadow-xl border border-slate-100 py-2 z-50 animate-in fade-in slide-in-from-top-2 duration-150"
+                    className="absolute right-0 mt-2 w-72 bg-white rounded-2xl shadow-xl border border-slate-200/90 py-2 z-50 animate-in fade-in slide-in-from-top-2 duration-150"
                     onClick={() => setUserMenuOpen(false)}
                   >
                     {/* User profile header */}
-                    <div className="px-4 py-2.5 border-b border-slate-100">
-                      <p className="font-display text-sm font-bold text-slate-900 truncate">
+                    <div className="px-4 py-3 border-b border-slate-100 bg-slate-50/70 rounded-t-2xl">
+                      <p className="font-display text-sm font-extrabold text-slate-900 truncate">
                         {user.name}
                       </p>
                       <p className="text-xs text-slate-500 truncate">{user.email}</p>
-                      <span className="inline-block mt-1 px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider bg-orange-100 text-brand-orange">
-                        {user.role === 'partner' ? 'Şube Yöneticisi' : `${user.membershipTier.toUpperCase()} PASS`}
+                      <span className="inline-block mt-1.5 px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider bg-orange-100 text-brand-orange border border-orange-200">
+                        {user.role === 'admin'
+                          ? '👑 SUPER ADMIN'
+                          : user.role === 'partner'
+                          ? '🏢 ŞUBE YÖNETİCİSİ'
+                          : `${user.membershipTier?.toUpperCase() || 'STANDART'} PASS`}
                       </span>
                     </div>
 
-                    {/* Role-based clean items (NO demo text) */}
+                    {/* Quick Access Menu Items */}
                     <div className="py-1 text-xs">
-                      {user.role === 'partner' ? (
+                      <button
+                        onClick={() => navigateTo('discovery')}
+                        className="w-full px-4 py-2.5 text-left text-slate-800 hover:bg-slate-50 flex items-center gap-2.5 font-semibold transition-colors"
+                      >
+                        <Search className="w-4 h-4 text-brand-orange" />
+                        <span>Mekanları Keşfet</span>
+                      </button>
+
+                      <button
+                        onClick={() => navigateTo('pass')}
+                        className="w-full px-4 py-2.5 text-left text-slate-800 hover:bg-slate-50 flex items-center gap-2.5 font-semibold transition-colors"
+                      >
+                        <QrCode className="w-4 h-4 text-emerald-600" />
+                        <span>Canlı Turnike QR</span>
+                      </button>
+
+                      <button
+                        onClick={() => navigateTo('dashboard')}
+                        className="w-full px-4 py-2.5 text-left text-slate-800 hover:bg-slate-50 flex items-center gap-2.5 font-semibold transition-colors"
+                      >
+                        <User className="w-4 h-4 text-blue-600" />
+                        <span>Üye Panelim</span>
+                      </button>
+
+                      {user.role === 'partner' && (
                         <>
                           <button
                             onClick={() => navigateTo('partner')}
                             className="w-full px-4 py-2.5 text-left text-slate-800 hover:bg-slate-50 flex items-center gap-2.5 font-semibold transition-colors"
                           >
-                            <Building2 className="w-4 h-4 text-blue-600" />
+                            <Building2 className="w-4 h-4 text-indigo-600" />
                             <span>Şube Yönetim Portalı</span>
                           </button>
                           <button
@@ -313,56 +360,28 @@ export const Header: React.FC = () => {
                             <Building2 className="w-4 h-4 text-emerald-600" />
                             <span>Yeni Şube & Mekan Ekle</span>
                           </button>
-                          <button
-                            onClick={() => navigateTo('discovery')}
-                            className="w-full px-4 py-2.5 text-left text-slate-800 hover:bg-slate-50 flex items-center gap-2.5 font-semibold transition-colors"
-                          >
-                            <Search className="w-4 h-4 text-slate-400" />
-                            <span>Tüm Mekanları Keşfet</span>
-                          </button>
                         </>
-                      ) : (
-                        <>
-                          <button
-                            onClick={() => navigateTo('pass')}
-                            className="w-full px-4 py-2.5 text-left text-slate-800 hover:bg-slate-50 flex items-center gap-2.5 font-semibold transition-colors"
-                          >
-                            <QrCode className="w-4 h-4 text-brand-orange" />
-                            <span>Canlı Turnike Pass</span>
-                          </button>
-                          <button
-                            onClick={() => navigateTo('dashboard')}
-                            className="w-full px-4 py-2.5 text-left text-slate-800 hover:bg-slate-50 flex items-center gap-2.5 font-semibold transition-colors"
-                          >
-                            <User className="w-4 h-4 text-slate-500" />
-                            <span>Üye Paneli</span>
-                          </button>
-                          <button
-                            onClick={() => navigateTo('discovery')}
-                            className="w-full px-4 py-2.5 text-left text-slate-800 hover:bg-slate-50 flex items-center gap-2.5 font-semibold transition-colors"
-                          >
-                            <Heart className="w-4 h-4 text-red-500" />
-                            <span>Kayıtlı Favorilerim</span>
-                          </button>
-                          <button
-                            onClick={() => navigateTo('checkout')}
-                            className="w-full px-4 py-2.5 text-left text-slate-800 hover:bg-slate-50 flex items-center gap-2.5 font-semibold transition-colors"
-                          >
-                            <CreditCard className="w-4 h-4 text-brand-blue" />
-                            <span>B2B Ekip Lisansı</span>
-                          </button>
-                        </>
+                      )}
+
+                      {user.role === 'admin' && (
+                        <button
+                          onClick={() => navigateTo('admin-crm')}
+                          className="w-full px-4 py-2.5 text-left text-slate-800 hover:bg-slate-50 flex items-center gap-2.5 font-semibold transition-colors"
+                        >
+                          <ShieldCheck className="w-4 h-4 text-amber-600" />
+                          <span>Super Admin CRM Paneli</span>
+                        </button>
                       )}
                     </div>
 
-                    {/* Clean Logout Button: Switches directly to guest */}
-                    <div className="border-t border-slate-100 pt-1">
+                    {/* Clean Logout Button */}
+                    <div className="border-t border-slate-100 pt-1 mt-1">
                       <button
                         onClick={signOutUser}
-                        className="w-full px-4 py-2.5 text-left text-xs text-red-600 hover:bg-red-50 flex items-center gap-2.5 font-bold transition-colors"
+                        className="w-full px-4 py-2.5 text-left text-xs text-red-600 hover:bg-red-50 flex items-center gap-2.5 font-bold transition-colors cursor-pointer"
                       >
                         <LogOut className="w-4 h-4 text-red-500" />
-                        <span>{t('signOut')} (Oturumu Kapat)</span>
+                        <span>Çıkış Yap</span>
                       </button>
                     </div>
                   </div>

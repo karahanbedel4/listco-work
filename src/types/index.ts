@@ -1,4 +1,4 @@
-export type UserRole = 'member' | 'partner';
+export type UserRole = 'member' | 'partner' | 'admin';
 
 export type PassTier = 'starter' | 'standard' | 'premium' | 'nomad';
 

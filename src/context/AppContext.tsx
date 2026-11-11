@@ -440,17 +440,25 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const [activeCheckInId, setActiveCheckInId] = useState<string | null>(null);
   const [sessionElapsedText, setSessionElapsedText] = useState<string>('00:00');
 
-  // Restore active check-in session from localStorage if present
+  // Restore persistent user session from localStorage if present
   useEffect(() => {
     try {
-      const saved = localStorage.getItem('listco_active_checkin');
-      if (saved) {
-        const parsed = JSON.parse(saved);
-        if (parsed && parsed.venue) {
-          setCheckedInVenue(parsed.venue);
-          setActiveCheckInId(parsed.checkInId || null);
-          if (parsed.since) {
-            setCheckedInSince(new Date(parsed.since));
+      const stored = localStorage.getItem('listco_user_session');
+      if (stored) {
+        const parsed = JSON.parse(stored);
+        if (parsed && parsed.email) {
+          setUser(parsed);
+          // Only restore active check-in if user was logged in
+          const savedCheckIn = localStorage.getItem('listco_active_checkin');
+          if (savedCheckIn) {
+            const parsedCheckIn = JSON.parse(savedCheckIn);
+            if (parsedCheckIn && parsedCheckIn.venue) {
+              setCheckedInVenue(parsedCheckIn.venue);
+              setActiveCheckInId(parsedCheckIn.checkInId || null);
+              if (parsedCheckIn.since) {
+                setCheckedInSince(new Date(parsedCheckIn.since));
+              }
+            }
           }
         }
       }
@@ -458,6 +466,21 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       console.warn('Session restore error:', e);
     }
   }, []);
+
+  // Sync user state changes to localStorage
+  useEffect(() => {
+    try {
+      if (user) {
+        localStorage.setItem('listco_user_session', JSON.stringify(user));
+      } else {
+        localStorage.removeItem('listco_user_session');
+        localStorage.removeItem('listco_active_checkin');
+        setCheckedInVenue(null);
+        setCheckedInSince(null);
+        setActiveCheckInId(null);
+      }
+    } catch (e) {}
+  }, [user]);
 
   // Firebase Auth State Listener to maintain persistent session across reloads
   useEffect(() => {
@@ -555,8 +578,9 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     setActiveCheckInId(null);
     try {
       localStorage.removeItem('listco_active_checkin');
+      localStorage.removeItem('listco_user_session');
     } catch (e) {}
-    showToast(lang === 'tr' ? 'Oturum kapatıldı. Misafir moduna geçildi.' : 'Signed out. You are now in guest mode.');
+    showToast(lang === 'tr' ? 'Oturum güvenli bir şekilde kapatıldı.' : 'Signed out successfully.');
     navigateTo('home');
   };
 

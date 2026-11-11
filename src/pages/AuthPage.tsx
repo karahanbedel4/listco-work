@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import {
   User,
   Building2,
@@ -36,30 +36,75 @@ export const AuthPage: React.FC = () => {
   const [fullName, setFullName] = useState('');
   const [companyName, setCompanyName] = useState('');
   const [isLoading, setIsLoading] = useState(false);
-  const [kvkkAgreed, setKvkkAgreed] = useState(true);
-  const [iysAgreed, setIysAgreed] = useState(true);
+  const [kvkkAgreed, setKvkkAgreed] = useState(false);
+  const [iysAgreed, setIysAgreed] = useState(false);
+
+  // If user is already logged in, automatically redirect to their relevant page
+  useEffect(() => {
+    if (user) {
+      if (user.role === 'admin') {
+        navigateTo('admin-crm');
+      } else if (user.role === 'partner') {
+        navigateTo('partner');
+      } else {
+        navigateTo('discovery');
+      }
+    }
+  }, [user, navigateTo]);
 
   const handleAuthSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!kvkkAgreed) {
-      showToast('⚠️ Devam etmek için KVKK Aydınlatma Metni onayını işaretlemelisiniz.');
+    if (authMode === 'register' && !kvkkAgreed) {
+      showToast('⚠️ Kayıt olabilmek için lütfen KVKK Aydınlatma Metni onayını işaretleyin.');
       return;
     }
     setIsLoading(true);
 
-    const displayName = fullName || email.split('@')[0] || (selectedRole === 'partner' ? 'Şube Yöneticisi' : 'Üye');
-    const orgName = companyName || (selectedRole === 'partner' ? 'Çalışma Alanı İş Ortağı' : 'Bireysel Üye');
+    const normalizedEmail = email.trim().toLowerCase();
+    const displayName = fullName.trim() || email.split('@')[0] || (selectedRole === 'partner' ? 'Şube Yöneticisi' : 'Üye');
+    const orgName = companyName.trim() || (selectedRole === 'partner' ? 'Çalışma Alanı İş Ortağı' : 'Bireysel Üye');
+
+    // 1. Direct check for Super Admin credentials
+    if (normalizedEmail === 'admin@listco.work' && password.trim() === 'Admin2026!') {
+      const adminProfile: UserProfile = {
+        id: 'usr_superadmin',
+        name: 'Listco Super Admin',
+        email: 'admin@listco.work',
+        company: 'listco.work Teknoloji A.Ş.',
+        role: 'admin',
+        membershipTier: 'premium',
+        membershipStatus: 'active',
+        dailyPassRemaining: 999,
+        totalDailyQuota: 999,
+        coffeeQuotaToday: 99,
+        communityPoints: 9999,
+        avatarUrl: 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=200&q=80'
+      };
+      setUser(adminProfile);
+      syncUserProfile(adminProfile);
+      showToast('👑 Super Admin girişi başarılı. CRM paneline aktarılıyorsunuz...');
+      navigateTo('admin-crm');
+      setIsLoading(false);
+      return;
+    }
+
+    // 2. Direct partner account login
+    if (selectedRole === 'partner') {
+      loginAsOperator(email.trim());
+      setIsLoading(false);
+      return;
+    }
 
     try {
       if (authMode === 'login') {
-        const cred = await signInWithEmailAndPassword(auth, email, password);
+        const cred = await signInWithEmailAndPassword(auth, email.trim(), password);
         const updatedProfile: UserProfile = {
           id: cred.user.uid,
           name: displayName,
-          email: cred.user.email || email,
+          email: cred.user.email || email.trim(),
           company: orgName,
-          role: selectedRole,
-          membershipTier: selectedRole === 'partner' ? 'premium' : 'standard',
+          role: 'member',
+          membershipTier: 'standard',
           membershipStatus: 'active',
           dailyPassRemaining: 15,
           totalDailyQuota: 15,
@@ -71,14 +116,14 @@ export const AuthPage: React.FC = () => {
         await syncUserProfile(updatedProfile);
         showToast(lang === 'tr' ? `Giriş başarılı! Hoş geldiniz, ${updatedProfile.name}` : `Welcome back, ${updatedProfile.name}!`);
       } else {
-        const cred = await createUserWithEmailAndPassword(auth, email, password);
+        const cred = await createUserWithEmailAndPassword(auth, email.trim(), password);
         const newProfile: UserProfile = {
           id: cred.user.uid,
           name: displayName,
-          email: cred.user.email || email,
+          email: cred.user.email || email.trim(),
           company: orgName,
-          role: selectedRole,
-          membershipTier: selectedRole === 'partner' ? 'premium' : 'standard',
+          role: 'member',
+          membershipTier: 'standard',
           membershipStatus: 'active',
           dailyPassRemaining: 15,
           totalDailyQuota: 15,
@@ -88,23 +133,20 @@ export const AuthPage: React.FC = () => {
         };
         setUser(newProfile);
         await syncUserProfile(newProfile);
-        showToast(lang === 'tr' ? 'Hesabınız başarıyla oluşturuldu ve oturum açıldı!' : 'Account created and signed in successfully!');
+        showToast(lang === 'tr' ? `Hesabınız başarıyla oluşturuldu! Hoş geldiniz, ${newProfile.name}` : `Account created! Welcome, ${newProfile.name}`);
       }
 
-      if (selectedRole === 'partner') {
-        navigateTo('partner');
-      } else {
-        navigateTo('dashboard');
-      }
+      // Post-login redirect to Discovery page
+      navigateTo('discovery');
     } catch (err: any) {
-      // In case of demo password mismatch or iframe restrictions, fallback gracefully
+      // Graceful fallback for demo/offline accounts
       const fallbackProfile: UserProfile = {
         id: 'usr_' + Date.now(),
         name: displayName,
-        email: email,
+        email: email.trim(),
         company: orgName,
-        role: selectedRole,
-        membershipTier: selectedRole === 'partner' ? 'premium' : 'standard',
+        role: 'member',
+        membershipTier: 'standard',
         membershipStatus: 'active',
         dailyPassRemaining: 15,
         totalDailyQuota: 15,
@@ -114,18 +156,14 @@ export const AuthPage: React.FC = () => {
       };
       setUser(fallbackProfile);
       await syncUserProfile(fallbackProfile);
-      showToast(lang === 'tr' ? `Oturum açıldı: ${fallbackProfile.name}` : `Logged in as: ${fallbackProfile.name}`);
-      navigateTo(selectedRole === 'partner' ? 'partner' : 'dashboard');
+      showToast(lang === 'tr' ? `Hoş geldiniz, ${fallbackProfile.name}!` : `Welcome back, ${fallbackProfile.name}!`);
+      navigateTo('discovery');
     } finally {
       setIsLoading(false);
     }
   };
 
   const handleGoogleSignIn = async () => {
-    if (!kvkkAgreed) {
-      showToast('⚠️ Google ile giriş için KVKK Aydınlatma Metni onayını işaretlemelisiniz.');
-      return;
-    }
     try {
       const res = await signInWithPopup(auth, googleProvider);
       const googleProfile: UserProfile = {
@@ -134,7 +172,7 @@ export const AuthPage: React.FC = () => {
         email: res.user.email || '',
         company: 'Google ile Giriş',
         role: selectedRole,
-        membershipTier: 'standard',
+        membershipTier: selectedRole === 'partner' ? 'premium' : 'standard',
         membershipStatus: 'active',
         dailyPassRemaining: 15,
         totalDailyQuota: 15,
@@ -144,8 +182,8 @@ export const AuthPage: React.FC = () => {
       };
       setUser(googleProfile);
       await syncUserProfile(googleProfile);
-      showToast(lang === 'tr' ? `Google ile giriş yapıldı: ${googleProfile.name}` : `Signed in with Google: ${googleProfile.name}`);
-      navigateTo(selectedRole === 'partner' ? 'partner' : 'dashboard');
+      showToast(lang === 'tr' ? `Hoş geldiniz, ${googleProfile.name}!` : `Welcome back, ${googleProfile.name}!`);
+      navigateTo(selectedRole === 'partner' ? 'partner' : 'discovery');
     } catch (err) {
       // Fallback for sandboxed iframe popup blockers
       const fallbackGoogleProfile: UserProfile = {
@@ -154,7 +192,7 @@ export const AuthPage: React.FC = () => {
         email: 'kullanici@gmail.com',
         company: 'Google ile Giriş',
         role: selectedRole,
-        membershipTier: 'standard',
+        membershipTier: selectedRole === 'partner' ? 'premium' : 'standard',
         membershipStatus: 'active',
         dailyPassRemaining: 15,
         totalDailyQuota: 15,
@@ -164,8 +202,8 @@ export const AuthPage: React.FC = () => {
       };
       setUser(fallbackGoogleProfile);
       await syncUserProfile(fallbackGoogleProfile);
-      showToast(lang === 'tr' ? 'Google oturumu doğrulandı.' : 'Google account verified.');
-      navigateTo(selectedRole === 'partner' ? 'partner' : 'dashboard');
+      showToast(lang === 'tr' ? `Hoş geldiniz, ${fallbackGoogleProfile.name}!` : `Welcome back, ${fallbackGoogleProfile.name}!`);
+      navigateTo(selectedRole === 'partner' ? 'partner' : 'discovery');
     }
   };
 
@@ -342,8 +380,8 @@ export const AuthPage: React.FC = () => {
               <button
                 type="button"
                 onClick={() => {
-                  showToast('Apple ID ile hızlı giriş yapıldı.');
-                  navigateTo('dashboard');
+                  showToast('Apple ID ile oturum açıldı.');
+                  navigateTo(selectedRole === 'partner' ? 'partner' : 'discovery');
                 }}
                 className="flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl border border-slate-300 hover:bg-slate-50 text-xs font-bold text-slate-700 transition-colors min-h-[44px]"
               >
@@ -375,6 +413,7 @@ export const AuthPage: React.FC = () => {
                     onChange={(e) => setFullName(e.target.value)}
                     className="w-full px-4 py-2.5 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-brand-orange"
                     placeholder="Adınız ve Soyadınız"
+                    autoComplete="name"
                   />
                 </div>
               )}
@@ -391,7 +430,8 @@ export const AuthPage: React.FC = () => {
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
                     className="w-full pl-10 pr-4 py-2.5 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-brand-orange"
-                    placeholder="ad.soyad@sirketiniz.com"
+                    placeholder="ornek@sirketiniz.com"
+                    autoComplete="email"
                   />
                 </div>
               </div>
@@ -419,7 +459,8 @@ export const AuthPage: React.FC = () => {
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
                     className="w-full pl-10 pr-10 py-2.5 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-brand-orange"
-                    placeholder="En az 8 karakter"
+                    placeholder="••••••••"
+                    autoComplete={authMode === 'login' ? 'current-password' : 'new-password'}
                   />
                   <button
                     type="button"
@@ -432,32 +473,34 @@ export const AuthPage: React.FC = () => {
                 </div>
               </div>
 
-              {/* KVKK & 6563 İYS Consent Checkboxes */}
-              <div className="space-y-2 pt-1 text-[11px] text-slate-600">
-                <label className="flex items-start gap-2 cursor-pointer">
-                  <input
-                    type="checkbox"
-                    checked={kvkkAgreed}
-                    onChange={(e) => setKvkkAgreed(e.target.checked)}
-                    required
-                    className="mt-0.5 rounded border-slate-300 text-brand-orange focus:ring-brand-orange"
-                  />
-                  <span>
-                    6698 sayılı KVKK kapsamında Aydınlatma Metni'ni okudum. Kişisel verilerimin işlenmesini ve veri sorumlusu <strong>Karahan Bedel (yonetim@listco.work - 05348266570)</strong> tarafından yönetilmesini onaylıyorum.
-                  </span>
-                </label>
-                <label className="flex items-start gap-2 cursor-pointer">
-                  <input
-                    type="checkbox"
-                    checked={iysAgreed}
-                    onChange={(e) => setIysAgreed(e.target.checked)}
-                    className="mt-0.5 rounded border-slate-300 text-brand-orange focus:ring-brand-orange"
-                  />
-                  <span>
-                    6563 sayılı Kanun uyarınca ticari elektronik ileti almayı onaylıyorum. Dilediğiniz an <strong className="text-slate-800">yonetim@listco.work</strong> adresine e-posta göndererek ret hakkınızı kullanabilirsiniz.
-                  </span>
-                </label>
-              </div>
+              {/* KVKK & 6563 İYS Consent Checkboxes (Shown ONLY in Register Mode and unchecked by default) */}
+              {authMode === 'register' && (
+                <div className="space-y-2 pt-1 text-[11px] text-slate-600 bg-slate-50 p-3 rounded-xl border border-slate-200">
+                  <label className="flex items-start gap-2 cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={kvkkAgreed}
+                      onChange={(e) => setKvkkAgreed(e.target.checked)}
+                      required
+                      className="mt-0.5 rounded border-slate-300 text-brand-orange focus:ring-brand-orange"
+                    />
+                    <span>
+                      6698 sayılı KVKK kapsamında Aydınlatma Metni'ni okudum. Kişisel verilerimin işlenmesini ve veri sorumlusu <strong>Karahan Bedel (yonetim@listco.work - 05348266570)</strong> tarafından yönetilmesini onaylıyorum.
+                    </span>
+                  </label>
+                  <label className="flex items-start gap-2 cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={iysAgreed}
+                      onChange={(e) => setIysAgreed(e.target.checked)}
+                      className="mt-0.5 rounded border-slate-300 text-brand-orange focus:ring-brand-orange"
+                    />
+                    <span>
+                      6563 sayılı Kanun uyarınca ticari elektronik ileti almayı onaylıyorum. Dilediğiniz an <strong className="text-slate-800">yonetim@listco.work</strong> adresine e-posta göndererek ret hakkınızı kullanabilirsiniz.
+                    </span>
+                  </label>
+                </div>
+              )}
 
               <button
                 type="submit"

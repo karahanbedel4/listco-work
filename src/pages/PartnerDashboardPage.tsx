@@ -403,18 +403,10 @@ export const PartnerDashboardPage: React.FC = () => {
             <div className="pt-2 flex flex-wrap items-center justify-center gap-3">
               <button
                 type="button"
-                onClick={() => loginAsOperator('yonetim@workinton.com')}
+                onClick={() => navigateTo('is-ortakligi-portali')}
                 className="px-6 py-3.5 bg-slate-900 hover:bg-black text-white font-bold text-xs rounded-xl transition-colors shadow-md flex items-center gap-2 cursor-pointer"
               >
-                <span>Workinton Yönetici Girişi (9 Şube)</span>
-                <span>→</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => loginAsOperator('yonetim@kolektifhouse.co')}
-                className="px-6 py-3.5 bg-emerald-700 hover:bg-emerald-800 text-white font-bold text-xs rounded-xl transition-colors shadow-md flex items-center gap-2 cursor-pointer"
-              >
-                <span>Kolektif House Girişi (5 Şube)</span>
+                <span>İş Ortağı Girişi Yap</span>
                 <span>→</span>
               </button>
               <button

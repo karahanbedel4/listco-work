@@ -40,21 +40,26 @@ export const IsOrtakligiPortaliPage: React.FC = () => {
   }, []);
 
   const [showLoginModal, setShowLoginModal] = useState(false);
-  const [email, setEmail] = useState('yonetim@workinton.com');
-  const [password, setPassword] = useState('Workinton2026!');
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
   const [isLoading, setIsLoading] = useState(false);
 
   const handlePartnerLogin = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (!email.trim() || !password.trim()) {
+      showToast('⚠️ Lütfen iş e-posta adresinizi ve şifrenizi girin.');
+      return;
+    }
     setIsLoading(true);
     try {
       const normalized = email.trim().toLowerCase();
-      if (normalized === 'admin@listco.work') {
-        showToast('👑 Super Admin CRM paneline yönlendiriliyorsunuz...');
+      if (normalized === 'admin@listco.work' && password.trim() === 'Admin2026!') {
+        showToast('👑 Super Admin CRM paneline aktarılıyorsunuz...');
         navigateTo('admin-crm');
         return;
       }
       loginAsOperator(email.trim());
+      navigateTo('partner');
     } finally {
       setIsLoading(false);
     }
@@ -157,7 +162,7 @@ export const IsOrtakligiPortaliPage: React.FC = () => {
                         value={email}
                         onChange={(e) => setEmail(e.target.value)}
                         className="w-full pl-9 pr-3 py-2 rounded-xl border border-slate-300 text-xs font-semibold focus:ring-2 focus:ring-brand-orange focus:outline-none bg-white text-slate-900"
-                        placeholder="yonetim@workinton.com"
+                        placeholder="ornek@sirketiniz.com"
                       />
                     </div>
                   </div>
