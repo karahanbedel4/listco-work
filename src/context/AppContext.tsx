@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useState, useEffect } from 'react';
+import React, { createContext, useContext, useState, useEffect, useRef, useCallback } from 'react';
 import {
   Venue,
   UserProfile,
@@ -8,14 +8,29 @@ import {
   ActiveVenueCheckIn,
   OfficeCompany,
   PartnerAccount,
-  CorporateLead
+  CorporateLead,
+  OrderRecord,
+  PassTokenRecord,
+  ActiveCheckInRecord
 } from '../types';
-import { MOCK_VENUES, CURRENT_USER } from '../data/mockData';
+import { DEFAULT_USER_AVATAR } from '../data/mockData';
 import {
+  MASTER_TURKEY_VENUES,
   MASTER_COMPANIES,
   MASTER_PARTNER_ACCOUNTS,
   MASTER_CORPORATE_LEADS
 } from '../data/masterTurkeyVenues';
+import {
+  resolveVenuePassTier,
+  getPassTierLabel,
+  normalizePassTier,
+  canTierAccessVenue,
+  isUnlimitedTier,
+  getCurrentMonthKey,
+  PRO_MONTHLY_LOUNGE_ALLOWANCE,
+  generateSecurePassToken,
+  generateSecureLoungeToken
+} from '../utils/tierUtils';
 import {
   ensureMasterVenuesAndCompanies,
   createCheckIn,
@@ -24,6 +39,7 @@ import {
   listenToCompanies,
   listenToPartnerAccounts,
   listenToCorporateLeads,
+  listenToOrders,
   syncUserProfile,
   updateVenueInFirestore,
   addNewVenueToFirestore,
@@ -33,22 +49,21 @@ import {
   addPartnerAccountToFirestore,
   updateCorporateLeadInFirestore,
   addCorporateLeadToFirestore,
+  savePassTokenToFirestore,
+  cancelPassTokenInFirestore,
+  listenToUserActiveCheckIn,
+  getActiveCheckInForUser,
+  recordAirportLoungePass,
+  listenToUserMonthlyLoungePasses,
+  listenToUserProfile,
+  approveOrderAndActivatePlan,
+  cancelOrderInFirestore,
   auth,
   onAuthStateChanged,
   signOut,
   FirebaseUser,
   getUserProfileFromFirestore
 } from '../services/firebase';
-import {
-  initGmailAuth,
-  gmailSignIn,
-  getGmailAccessToken,
-  gmailSignOut,
-  fetchUserGmailMessages,
-  sendGmailNotification,
-  GmailMessageItem
-} from '../services/gmailService';
-import { User as FirebaseUserType } from 'firebase/auth';
 import { Language, translations } from '../i18n/translations';
 import { getScreenUrl, parseUrlPath } from '../utils/urlUtils';
 
@@ -64,7 +79,6 @@ export type ScreenName =
   | 'pricing'
   | 'dashboard'
   | 'partner'
-  | 'gmail-center'
   | 'admin-crm'
   | 'is-ortakligi-portali';
 
@@ -75,6 +89,7 @@ interface AppContextType {
   companies: OfficeCompany[];
   partnerAccounts: PartnerAccount[];
   corporateLeads: CorporateLead[];
+  orders: OrderRecord[];
   selectedVenue: Venue;
   setSelectedVenueId: (id: string) => void;
   user: UserProfile | null;
@@ -108,19 +123,29 @@ interface AppContextType {
   setSelectedPlanTier: (tier: PassTier) => void;
   isAnnualBilling: boolean;
   setIsAnnualBilling: (annual: boolean) => void;
-  // Digital Pass state
+  // Digital Pass state (Cryptographic Token + Firestore Sync + Pro Lounge)
   passTimerSeconds: number;
   resetPassTimer: () => void;
   passPin: string;
+  passTokenId: string | null;
+  passExpiresAt: string | null;
+  qrPayload: string;
+  activePassToken: PassTokenRecord | null;
+  isGeneratingPass: boolean;
+  refreshPassToken: (targetVenue?: Venue, silent?: boolean) => Promise<void>;
   qrTimestamp: number;
   generateNewPassPin: () => void;
   checkedInVenue: Venue | null;
   checkedInSince: Date | null;
   activeCheckInId: string | null;
   sessionElapsedText: string;
-  checkInToVenue: (venue: Venue) => void;
-  checkOutVenue: () => void;
+  checkInToVenue: (venue: Venue) => Promise<boolean>;
+  checkOutVenue: () => Promise<void>;
   useCoffeeCredit: () => boolean;
+  // Listco Pro Airport Lounge state
+  monthlyLoungePasses: PassTokenRecord[];
+  remainingLoungeCount: number;
+  issueAirportLoungePass: (airportCode: string, airportName: string) => Promise<PassTokenRecord | null>;
   // Reception & Partner Desk Check-in (Multinet/Edenred model)
   activeVenueCheckIns: ActiveVenueCheckIn[];
   checkInMemberByPartner: (
@@ -147,17 +172,10 @@ interface AppContextType {
   addPartnerAccount: (newAccount: PartnerAccount) => Promise<boolean>;
   updateCorporateLead: (leadId: string, updatedData: Partial<CorporateLead>) => Promise<boolean>;
   addCorporateLead: (newLead: CorporateLead) => Promise<boolean>;
+  addLocalOrder: (newOrder: OrderRecord) => void;
+  approveOrder: (order: OrderRecord, approvedBy?: string) => Promise<boolean>;
+  cancelOrder: (orderId: string, cancelledBy?: string) => Promise<boolean>;
   loginAsOperator: (operatorEmail?: string) => void;
-  // Gmail & Notification Center
-  gmailUser: FirebaseUserType | null;
-  gmailAccessToken: string | null;
-  isGmailAuthenticated: boolean;
-  gmailMessages: GmailMessageItem[];
-  isGmailLoading: boolean;
-  loginToGmail: () => Promise<void>;
-  logoutFromGmail: () => Promise<void>;
-  loadGmailInbox: () => Promise<void>;
-  sendAutomatedEmail: (to: string, subject: string, body: string) => Promise<boolean>;
 }
 
 const initialFilters: FilterState = {
@@ -176,60 +194,7 @@ const initialFilters: FilterState = {
   radiusExpanded: false
 };
 
-const INITIAL_ACTIVE_CHECKINS: ActiveVenueCheckIn[] = [
-  {
-    id: 'chk_init_1',
-    userId: 'user_emre',
-    userName: 'Emre Yılmaz',
-    userCompany: 'Trendyol A.Ş.',
-    userAvatarUrl: 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=200&q=80',
-    venueId: 'venue_workinton_levent_199',
-    venueName: 'Workinton Levent 199',
-    planTier: 'Premium Pass',
-    deskNumber: 'Hot-Desk #14',
-    checkInTime: new Date(Date.now() - 2 * 3600 * 1000 - 18 * 60 * 1000).toISOString(),
-    checkInTimestamp: Date.now() - 2 * 3600 * 1000 - 18 * 60 * 1000
-  },
-  {
-    id: 'chk_init_2',
-    userId: 'user_zeynep',
-    userName: 'Zeynep Aktaş',
-    userCompany: 'Getir',
-    userAvatarUrl: 'https://images.unsplash.com/photo-1517841905240-472988babdf9?auto=format&fit=crop&w=200&q=80',
-    venueId: 'venue_workinton_levent_199',
-    venueName: 'Workinton Levent 199',
-    planTier: 'Standart Listco Pass',
-    deskNumber: 'Hot-Desk #08',
-    checkInTime: new Date(Date.now() - 1 * 3600 * 1000 - 45 * 60 * 1000).toISOString(),
-    checkInTimestamp: Date.now() - 1 * 3600 * 1000 - 45 * 60 * 1000
-  },
-  {
-    id: 'chk_init_3',
-    userId: 'user_selin',
-    userName: 'Selin Demir',
-    userCompany: 'Studio Mono (Freelance)',
-    userAvatarUrl: 'https://images.unsplash.com/photo-1544005313-94ddf0286df2?auto=format&fit=crop&w=200&q=80',
-    venueId: 'venue_workinton_levent_199',
-    venueName: 'Workinton Levent 199',
-    planTier: 'Flexi Pass',
-    deskNumber: 'Sessiz Bölge #03',
-    checkInTime: new Date(Date.now() - 48 * 60 * 1000).toISOString(),
-    checkInTimestamp: Date.now() - 48 * 60 * 1000
-  },
-  {
-    id: 'chk_init_4',
-    userId: 'user_murat',
-    userName: 'Murat Can',
-    userCompany: 'Peak Games',
-    userAvatarUrl: 'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?auto=format&fit=crop&w=200&q=80',
-    venueId: 'venue_kolektif_levent',
-    venueName: 'Kolektif House Levent',
-    planTier: 'Nomad Weekly Pass',
-    deskNumber: 'Hot-Desk #21',
-    checkInTime: new Date(Date.now() - 34 * 60 * 1000).toISOString(),
-    checkInTimestamp: Date.now() - 34 * 60 * 1000
-  }
-];
+const INITIAL_ACTIVE_CHECKINS: ActiveVenueCheckIn[] = [];
 
 const AppContext = createContext<AppContextType | undefined>(undefined);
 
@@ -243,86 +208,23 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     }
     return 'home';
   });
-  const [venues, setVenues] = useState<Venue[]>(MOCK_VENUES);
+  const [venues, setVenues] = useState<Venue[]>(MASTER_TURKEY_VENUES);
   const [companies, setCompanies] = useState<OfficeCompany[]>(MASTER_COMPANIES);
   const [partnerAccounts, setPartnerAccounts] = useState<PartnerAccount[]>(MASTER_PARTNER_ACCOUNTS);
   const [corporateLeads, setCorporateLeads] = useState<CorporateLead[]>(MASTER_CORPORATE_LEADS);
-  const [selectedVenueId, setSelectedVenueIdState] = useState<string>(MOCK_VENUES[0].id);
+  const [orders, setOrders] = useState<OrderRecord[]>([]);
+  const [selectedVenueId, setSelectedVenueIdState] = useState<string>(MASTER_TURKEY_VENUES[0].id);
   const [user, setUser] = useState<UserProfile | null>(null);
   const [userLocation, setUserLocation] = useState<{ lat: number; lng: number } | null>(null);
   const [isLocating, setIsLocating] = useState<boolean>(false);
   const [firebaseUser, setFirebaseUser] = useState<FirebaseUser | null>(null);
   const [filters, setFilters] = useState<FilterState>(initialFilters);
-  const [b2bSeats, setB2bSeats] = useState<number>(12);
-  const [selectedPlanTier, setSelectedPlanTier] = useState<PassTier>('standard');
+  const [b2bSeats, setB2bSeats] = useState<number>(10);
+  const [selectedPlanTier, setSelectedPlanTier] = useState<PassTier>('plus');
   const [isAnnualBilling, setIsAnnualBilling] = useState<boolean>(true);
   const [mobileMenuOpen, setMobileMenuOpen] = useState<boolean>(false);
-  const [savedVenueIds, setSavedVenueIds] = useState<string[]>([MOCK_VENUES[0].id]);
+  const [savedVenueIds, setSavedVenueIds] = useState<string[]>([]);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
-
-  // Gmail & Notification Center state
-  const [gmailUser, setGmailUser] = useState<FirebaseUserType | null>(null);
-  const [gmailAccessToken, setGmailAccessToken] = useState<string | null>(null);
-  const [isGmailAuthenticated, setIsGmailAuthenticated] = useState(false);
-  const [gmailMessages, setGmailMessages] = useState<GmailMessageItem[]>([]);
-  const [isGmailLoading, setIsGmailLoading] = useState(false);
-
-  useEffect(() => {
-    const unsubscribe = initGmailAuth(
-      (user, token) => {
-        setGmailUser(user);
-        setGmailAccessToken(token);
-        setIsGmailAuthenticated(true);
-      },
-      () => {
-        setGmailUser(null);
-        setGmailAccessToken(null);
-        setIsGmailAuthenticated(false);
-      }
-    );
-    return () => unsubscribe();
-  }, []);
-
-  const loginToGmail = async () => {
-    const res = await gmailSignIn();
-    if (res) {
-      setGmailUser(res.user);
-      setGmailAccessToken(res.accessToken);
-      setIsGmailAuthenticated(true);
-      await loadGmailInbox();
-    }
-  };
-
-  const logoutFromGmail = async () => {
-    await gmailSignOut();
-    setGmailUser(null);
-    setGmailAccessToken(null);
-    setIsGmailAuthenticated(false);
-    setGmailMessages([]);
-    showToast('Gmail oturumu kapatıldı.');
-  };
-
-  const loadGmailInbox = async () => {
-    const token = gmailAccessToken || (await getGmailAccessToken());
-    if (!token) return;
-    setIsGmailLoading(true);
-    try {
-      const msgs = await fetchUserGmailMessages(token, 15);
-      setGmailMessages(msgs);
-    } catch (err: any) {
-      showToast(`Mailler yüklenemedi: ${err.message}`);
-    } finally {
-      setIsGmailLoading(false);
-    }
-  };
-
-  const sendAutomatedEmail = async (to: string, subject: string, body: string): Promise<boolean> => {
-    const token = gmailAccessToken || (await getGmailAccessToken());
-    if (!token) {
-      throw new Error('Gmail yetki token bulunamadı. Lütfen giriş yapın.');
-    }
-    return await sendGmailNotification(token, to, subject, body);
-  };
 
   // Active Reception & Partner in-house check-ins
   const [activeVenueCheckIns, setActiveVenueCheckIns] = useState<ActiveVenueCheckIn[]>(() => {
@@ -330,7 +232,10 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       const saved = localStorage.getItem('listco_venue_checkins');
       if (saved) {
         const parsed = JSON.parse(saved);
-        if (Array.isArray(parsed) && parsed.length > 0) return parsed;
+        if (Array.isArray(parsed)) {
+          // Strip legacy demo records if present in browser storage
+          return parsed.filter((item: ActiveVenueCheckIn) => !item.id?.startsWith('chk_init_'));
+        }
       }
     } catch (e) {}
     return INITIAL_ACTIVE_CHECKINS;
@@ -408,17 +313,23 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
   const convertPrice = (amountInTRY: number): number => {
     if (currency === 'USD') {
-      if (amountInTRY === 3850) return 115;
-      if (amountInTRY === 1250) return 39;
-      if (amountInTRY === 1650) return 49;
-      if (amountInTRY === 6200) return 185;
+      if (amountInTRY === 2990) return 89;
+      if (amountInTRY === 2540) return 76;
+      if (amountInTRY === 4490) return 135;
+      if (amountInTRY === 3815) return 114;
+      if (amountInTRY === 7990) return 239;
+      if (amountInTRY === 6790) return 203;
+      if (amountInTRY === 1950) return 59;
       return Math.max(1, Math.round(amountInTRY / 33.5));
     }
     if (currency === 'EUR') {
-      if (amountInTRY === 3850) return 105;
-      if (amountInTRY === 1250) return 35;
-      if (amountInTRY === 1650) return 45;
-      if (amountInTRY === 6200) return 170;
+      if (amountInTRY === 2990) return 82;
+      if (amountInTRY === 2540) return 70;
+      if (amountInTRY === 4490) return 124;
+      if (amountInTRY === 3815) return 105;
+      if (amountInTRY === 7990) return 219;
+      if (amountInTRY === 6790) return 186;
+      if (amountInTRY === 1950) return 54;
       return Math.max(1, Math.round(amountInTRY / 36.5));
     }
     return amountInTRY;
@@ -431,14 +342,27 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     return `₺${converted.toLocaleString('tr-TR')}`;
   };
 
-  // Digital Pass & Turnstile State
+  // Digital Pass & Turnstile State (Zero static/hardcoded defaults)
   const [passTimerSeconds, setPassTimerSeconds] = useState<number>(300);
-  const [passPin, setPassPin] = useState<string>('842-915');
+  const [activePassToken, setActivePassToken] = useState<PassTokenRecord | null>(null);
+  const [qrPayload, setQrPayload] = useState<string>('');
   const [qrTimestamp, setQrTimestamp] = useState<number>(() => Date.now());
+  const [isGeneratingPass, setIsGeneratingPass] = useState<boolean>(false);
+  const activePassTokenIdRef = useRef<string | null>(null);
+
   const [checkedInVenue, setCheckedInVenue] = useState<Venue | null>(null);
   const [checkedInSince, setCheckedInSince] = useState<Date | null>(null);
   const [activeCheckInId, setActiveCheckInId] = useState<string | null>(null);
+  const [activeRemoteCheckIn, setActiveRemoteCheckIn] = useState<ActiveCheckInRecord | null>(null);
   const [sessionElapsedText, setSessionElapsedText] = useState<string>('00:00');
+
+  // Listco Pro Airport Lounge state
+  const [monthlyLoungePasses, setMonthlyLoungePasses] = useState<PassTokenRecord[]>([]);
+  const currentMonthKey = getCurrentMonthKey();
+
+  const passPin = activePassToken?.pin || '';
+  const passTokenId = activePassToken?.tokenId || null;
+  const passExpiresAt = activePassToken?.expiresAt || null;
 
   // Restore persistent user session from localStorage if present
   useEffect(() => {
@@ -478,44 +402,163 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         setCheckedInVenue(null);
         setCheckedInSince(null);
         setActiveCheckInId(null);
+        setActiveRemoteCheckIn(null);
+        setActivePassToken(null);
+        setQrPayload('');
+        activePassTokenIdRef.current = null;
+        setMonthlyLoungePasses([]);
       }
     } catch (e) {}
   }, [user]);
 
-  // Firebase Auth State Listener to maintain persistent session across reloads
+  // Firebase Auth State Listener + Real-Time User Profile Subscription
   useEffect(() => {
-    const unsubscribe = onAuthStateChanged(auth, async (fbUser) => {
+    let unsubscribeProfile: (() => void) | null = null;
+
+    const unsubscribeAuth = onAuthStateChanged(auth, async (fbUser) => {
+      if (unsubscribeProfile) {
+        unsubscribeProfile();
+        unsubscribeProfile = null;
+      }
+
       setFirebaseUser(fbUser);
       if (fbUser) {
         const remoteProfile = await getUserProfileFromFirestore(fbUser.uid);
-        if (remoteProfile) {
-          setUser(remoteProfile);
-        } else {
+        if (!remoteProfile) {
           const newProfile: UserProfile = {
             id: fbUser.uid,
+            uid: fbUser.uid,
             name: fbUser.displayName || fbUser.email?.split('@')[0] || 'Üye',
             email: fbUser.email || '',
             company: 'Bağımsız Üye',
             role: 'member',
-            membershipTier: 'premium',
+            membershipTier: 'plus',
+            activePlan: 'plus',
             membershipStatus: 'active',
+            subscriptionStatus: 'active',
             dailyPassRemaining: 15,
-            totalDailyQuota: 30,
-            coffeeQuotaToday: 2,
+            monthlyDaysRemaining: 15,
+            totalDailyQuota: 15,
+            coffeeQuotaToday: 1,
+            loungeRightsRemaining: 0,
+            loungeUsedThisMonth: 0,
+            loungeMonthKey: getCurrentMonthKey(),
             communityPoints: 500,
-            avatarUrl: fbUser.photoURL || CURRENT_USER.avatarUrl
+            avatarUrl: fbUser.photoURL || DEFAULT_USER_AVATAR
           };
           setUser(newProfile);
           await syncUserProfile(newProfile);
         }
+
+        // Attach live listener so Admin order approvals / quota edits unlock PassTurnstilePage immediately
+        unsubscribeProfile = listenToUserProfile(fbUser.uid, (liveProfile) => {
+          if (!liveProfile) return;
+          const normalizedTier = normalizePassTier(liveProfile.activePlan ?? liveProfile.membershipTier);
+          const effectiveStatus = liveProfile.subscriptionStatus || liveProfile.membershipStatus || 'active';
+          const effectiveDays =
+            typeof liveProfile.monthlyDaysRemaining === 'number'
+              ? liveProfile.monthlyDaysRemaining
+              : liveProfile.dailyPassRemaining ?? 0;
+
+          setUser({
+            ...liveProfile,
+            id: liveProfile.id || fbUser.uid,
+            uid: fbUser.uid,
+            membershipTier: normalizedTier,
+            activePlan: liveProfile.activePlan === null ? null : normalizedTier,
+            membershipStatus: effectiveStatus,
+            subscriptionStatus: effectiveStatus,
+            dailyPassRemaining: effectiveDays,
+            monthlyDaysRemaining: effectiveDays
+          });
+        });
       }
     });
-    return () => unsubscribe();
+
+    return () => {
+      if (unsubscribeProfile) unsubscribeProfile();
+      unsubscribeAuth();
+    };
   }, []);
+
+  // Firestore Real-Time Active Check-In Sync (Cross-device & Page-reload persistent)
+  const effectiveUid = firebaseUser?.uid || user?.uid || user?.id || null;
+
+  useEffect(() => {
+    if (!effectiveUid || !firebaseUser) return;
+
+    const unsubscribeCheckIn = listenToUserActiveCheckIn(effectiveUid, (remoteCheckIn) => {
+      setActiveRemoteCheckIn(remoteCheckIn);
+      if (!remoteCheckIn) {
+        setCheckedInVenue(null);
+        setCheckedInSince(null);
+        setActiveCheckInId(null);
+        try {
+          localStorage.removeItem('listco_active_checkin');
+        } catch (e) {}
+      }
+    });
+
+    return () => unsubscribeCheckIn();
+  }, [effectiveUid, firebaseUser]);
+
+  // Resolve full Venue object whenever activeRemoteCheckIn or venues list updates
+  useEffect(() => {
+    if (!activeRemoteCheckIn) return;
+    const matchedVenue =
+      venues.find((v) => v.id === activeRemoteCheckIn.venueId) ||
+      MASTER_TURKEY_VENUES.find((v) => v.id === activeRemoteCheckIn.venueId) ||
+      venues[0];
+
+    if (matchedVenue) {
+      const checkInDate = activeRemoteCheckIn.createdAtIso
+        ? new Date(activeRemoteCheckIn.createdAtIso)
+        : activeRemoteCheckIn.timestamp
+          ? new Date(activeRemoteCheckIn.timestamp)
+          : new Date();
+
+      setCheckedInVenue(matchedVenue);
+      setActiveCheckInId(activeRemoteCheckIn.id);
+      setCheckedInSince(checkInDate);
+      try {
+        localStorage.setItem(
+          'listco_active_checkin',
+          JSON.stringify({
+            checkInId: activeRemoteCheckIn.id,
+            venue: matchedVenue,
+            since: checkInDate.toISOString()
+          })
+        );
+      } catch (e) {}
+    }
+  }, [activeRemoteCheckIn, venues]);
+
+  // Firestore Real-Time Pro Monthly Airport Lounge Passes Sync
+  useEffect(() => {
+    if (!effectiveUid || !firebaseUser || !user) {
+      setMonthlyLoungePasses([]);
+      return;
+    }
+    const userTier = normalizePassTier(user.activePlan ?? user.membershipTier);
+    if (userTier !== 'pro') {
+      setMonthlyLoungePasses([]);
+      return;
+    }
+
+    const unsubscribeLounge = listenToUserMonthlyLoungePasses(
+      effectiveUid,
+      currentMonthKey,
+      (passes) => {
+        setMonthlyLoungePasses(passes);
+      }
+    );
+
+    return () => unsubscribeLounge();
+  }, [effectiveUid, firebaseUser, user?.membershipTier, user?.activePlan, currentMonthKey]);
 
   /**
    * Non-destructive Firestore synchronization on mount + real-time listeners
-   * for `venues`, `companies`, `partner_accounts`, and `leads`.
+   * for `venues`, `companies`, `partner_accounts`, `leads`, and `orders`.
    */
   useEffect(() => {
     ensureMasterVenuesAndCompanies(false);
@@ -544,11 +587,18 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       }
     });
 
+    const unsubscribeOrders = listenToOrders((remoteOrders) => {
+      if (remoteOrders && remoteOrders.length > 0) {
+        setOrders(remoteOrders);
+      }
+    });
+
     return () => {
       unsubscribeVenues();
       unsubscribeCompanies();
       unsubscribeAccounts();
       unsubscribeLeads();
+      unsubscribeOrders();
     };
   }, []);
 
@@ -606,35 +656,237 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     return () => clearInterval(interval);
   }, [checkedInSince]);
 
-  // Auto decrement countdown
+  const selectedVenue = venues.find((v) => v.id === selectedVenueId) || venues[0];
+
+  // Cryptographic Pass Token + PIN Generator & Firestore Sync
+  const refreshPassToken = useCallback(
+    async (targetVenue?: Venue, silent: boolean = false) => {
+      const venue = targetVenue || selectedVenue;
+      if (!user || !venue) {
+        setActivePassToken(null);
+        setQrPayload('');
+        return;
+      }
+
+      const hasActivePlan =
+        user.membershipStatus === 'active' &&
+        user.activePlan !== null &&
+        Boolean(user.activePlan || user.membershipTier);
+
+      if (!hasActivePlan) {
+        setActivePassToken(null);
+        setQrPayload('');
+        return;
+      }
+
+      const userTier = normalizePassTier(user.activePlan ?? user.membershipTier);
+      const requiredVenueTier = resolveVenuePassTier(venue);
+
+      // Gate: Tier check
+      if (!canTierAccessVenue(userTier, requiredVenueTier)) {
+        if (activePassTokenIdRef.current) {
+          cancelPassTokenInFirestore(activePassTokenIdRef.current);
+          activePassTokenIdRef.current = null;
+        }
+        setActivePassToken(null);
+        setQrPayload('');
+        return;
+      }
+
+      // Gate: Monthly quota check (Pro is unlimited)
+      if (!isUnlimitedTier(userTier) && (user.dailyPassRemaining ?? 0) <= 0) {
+        if (activePassTokenIdRef.current) {
+          cancelPassTokenInFirestore(activePassTokenIdRef.current);
+          activePassTokenIdRef.current = null;
+        }
+        setActivePassToken(null);
+        setQrPayload('');
+        return;
+      }
+
+      // Gate: Double check-in protection (already checked in at another branch)
+      if (checkedInVenue && checkedInVenue.id !== venue.id) {
+        if (activePassTokenIdRef.current) {
+          cancelPassTokenInFirestore(activePassTokenIdRef.current);
+          activePassTokenIdRef.current = null;
+        }
+        setActivePassToken(null);
+        setQrPayload('');
+        return;
+      }
+
+      setIsGeneratingPass(true);
+      try {
+        const uid = firebaseUser?.uid || user.uid || user.id;
+        const generated = generateSecurePassToken({
+          uid,
+          venueId: venue.id,
+          tier: userTier,
+          ttlSeconds: 300
+        });
+
+        const tokenRecord: PassTokenRecord = {
+          tokenId: generated.tokenId,
+          uid,
+          userEmail: user.email,
+          userName: user.name,
+          venueId: venue.id,
+          venueName: venue.name,
+          tier: userTier,
+          pin: generated.pin,
+          tokenType: 'turnstile',
+          status: 'pending',
+          expiresAt: generated.expiresAt,
+          expiresAtMs: generated.expiresAtMs
+        };
+
+        const previousTokenId = activePassTokenIdRef.current;
+        activePassTokenIdRef.current = generated.tokenId;
+
+        setActivePassToken(tokenRecord);
+        setQrPayload(generated.qrPayload);
+        setQrTimestamp(Date.now());
+        setPassTimerSeconds(300);
+
+        if (firebaseUser) {
+          await savePassTokenToFirestore(tokenRecord, previousTokenId);
+        }
+
+        if (!silent) {
+          showToast(
+            lang === 'tr'
+              ? 'Yeni kriptografik turnike QR ve 6 haneli PIN kodu üretildi!'
+              : 'New cryptographic turnstile QR and 6-digit PIN generated!'
+          );
+        }
+      } finally {
+        setIsGeneratingPass(false);
+      }
+    },
+    [user, firebaseUser, selectedVenue, checkedInVenue, lang]
+  );
+
+  // Auto-generate cryptographic token when opening Pass screen or changing selected venue
   useEffect(() => {
+    if (currentScreen !== 'pass') return;
+    if (!user || checkedInVenue) return;
+
+    const needsNewToken =
+      !activePassToken ||
+      activePassToken.venueId !== selectedVenue.id ||
+      activePassToken.uid !== (firebaseUser?.uid || user.uid || user.id) ||
+      activePassToken.expiresAtMs <= Date.now();
+
+    if (needsNewToken) {
+      refreshPassToken(selectedVenue, true);
+    }
+  }, [currentScreen, user?.id, user?.membershipTier, user?.membershipStatus, user?.dailyPassRemaining, selectedVenue.id, checkedInVenue?.id, firebaseUser?.uid]);
+
+  // Auto decrement 5-minute countdown and cryptographically rotate on 0
+  useEffect(() => {
+    if (currentScreen !== 'pass' || !activePassToken || checkedInVenue) return;
+
     const timer = setInterval(() => {
       setPassTimerSeconds((prev) => {
         if (prev <= 1) {
-          generateNewPassPin();
+          refreshPassToken(selectedVenue, true);
           return 300;
         }
         return prev - 1;
       });
     }, 1000);
     return () => clearInterval(timer);
-  }, []);
+  }, [currentScreen, activePassToken?.tokenId, checkedInVenue?.id, selectedVenue.id, refreshPassToken]);
 
   const generateNewPassPin = () => {
-    const p1 = Math.floor(100 + Math.random() * 900);
-    const p2 = Math.floor(100 + Math.random() * 900);
-    setPassPin(`${p1}-${p2}`);
-    setQrTimestamp(Date.now());
-    setPassTimerSeconds(300);
+    refreshPassToken(selectedVenue, true);
   };
 
   const resetPassTimer = () => {
-    generateNewPassPin();
-    showToast(
-      lang === 'tr'
-        ? 'Dijital turnike QR ve 6 haneli PIN güvenlik kodu yenilendi!'
-        : 'Digital turnstile QR and 6-digit PIN refreshed!'
+    refreshPassToken(selectedVenue, false);
+  };
+
+  // Listco Pro Airport Lounge Remaining Quota & Single-Use Code Issuer
+  const userProfileMonthUsed =
+    user?.loungeMonthKey === currentMonthKey ? user.loungeUsedThisMonth ?? 0 : 0;
+  const effectiveLoungeUsed = Math.max(monthlyLoungePasses.length, userProfileMonthUsed);
+  const remainingLoungeCount =
+    typeof user?.loungeRightsRemaining === 'number'
+      ? Math.max(0, user.loungeRightsRemaining)
+      : Math.max(0, PRO_MONTHLY_LOUNGE_ALLOWANCE - effectiveLoungeUsed);
+
+  const issueAirportLoungePass = async (
+    airportCode: string,
+    airportName: string
+  ): Promise<PassTokenRecord | null> => {
+    if (!user) {
+      showToast('Havalimanı lounge kodu üretmek için lütfen giriş yapın.');
+      navigateTo('auth');
+      return null;
+    }
+
+    const userTier = normalizePassTier(user.activePlan ?? user.membershipTier);
+    if (user.membershipStatus !== 'active' || userTier !== 'pro') {
+      showToast('Havalimanı Lounge erişimi yalnızca aktif Listco Pro üyeleri için geçerlidir.');
+      return null;
+    }
+
+    if (remainingLoungeCount <= 0) {
+      showToast('Bu ayki 2 adet ücretsiz havalimanı lounge geçiş hakkınız dolmuştur.');
+      return null;
+    }
+
+    const uid = firebaseUser?.uid || user.uid || user.id;
+    const generated = generateSecureLoungeToken({
+      uid,
+      airportCode,
+      airportName,
+      monthKey: currentMonthKey
+    });
+
+    const loungeRecord: PassTokenRecord = {
+      tokenId: generated.tokenId,
+      uid,
+      userEmail: user.email,
+      userName: user.name,
+      venueId: airportCode,
+      venueName: airportName,
+      tier: 'pro',
+      pin: generated.pin,
+      referenceCode: generated.referenceCode,
+      tokenType: 'lounge',
+      airportCode,
+      airportName,
+      monthKey: currentMonthKey,
+      status: 'used',
+      expiresAt: generated.expiresAt,
+      expiresAtMs: generated.expiresAtMs
+    };
+
+    const nextUsedCount = effectiveLoungeUsed + 1;
+
+    setMonthlyLoungePasses((prev) => [loungeRecord, ...prev.filter((p) => p.tokenId !== loungeRecord.tokenId)]);
+    setUser((prev) =>
+      prev
+        ? {
+            ...prev,
+            loungeUsedThisMonth: nextUsedCount,
+            loungeRightsRemaining: Math.max(0, remainingLoungeCount - 1),
+            loungeMonthKey: currentMonthKey
+          }
+        : null
     );
+
+    if (firebaseUser) {
+      await recordAirportLoungePass({
+        tokenData: loungeRecord,
+        newUsedCount: nextUsedCount,
+        monthKey: currentMonthKey
+      });
+    }
+
+    showToast(`✈️ ${airportName} için tek kullanımlık Lounge QR kodunuz oluşturuldu!`);
+    return loungeRecord;
   };
 
   const showToast = (msg: string) => {
@@ -693,25 +945,111 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
   const isVenueSaved = (id: string) => savedVenueIds.includes(id);
 
-  // Live Check-in & Capacity Synchronization
-  const checkInToVenue = async (venue: Venue) => {
+  // Live Check-in & Capacity Synchronization (with Tier, Quota & Double Check-In Guard)
+  const checkInToVenue = async (venue: Venue): Promise<boolean> => {
     if (!user) {
-      showToast(lang === 'tr' ? 'Turnikeden geçiş yapabilmek için lütfen giriş yapın.' : 'Please sign in to access turnstile.');
+      showToast(
+        lang === 'tr'
+          ? 'Turnikeden geçiş yapabilmek için lütfen giriş yapın.'
+          : 'Please sign in to access turnstile.'
+      );
       navigateTo('auth');
-      return;
+      return false;
     }
+
+    const hasActivePlan =
+      user.membershipStatus === 'active' &&
+      user.activePlan !== null &&
+      Boolean(user.activePlan || user.membershipTier);
+
+    if (!hasActivePlan) {
+      showToast('Aktif Listco Pass aboneliğiniz bulunmuyor. Lütfen bir paket seçin.');
+      navigateTo('pricing');
+      return false;
+    }
+
+    const userTier = normalizePassTier(user.activePlan ?? user.membershipTier);
+    const requiredTier = resolveVenuePassTier(venue);
+
+    if (!canTierAccessVenue(userTier, requiredTier)) {
+      showToast(
+        `Bu şube ${getPassTierLabel(requiredTier)} ağında yer almaktadır. Giriş yapabilmek için paketinizi yükseltin.`
+      );
+      setSelectedPlanTier(requiredTier);
+      navigateTo('pricing');
+      return false;
+    }
+
+    if (!isUnlimitedTier(userTier) && (user.dailyPassRemaining ?? 0) <= 0) {
+      showToast('Aylık giriş hakkınız dolmuştur. Paketinizi yükseltebilirsiniz.');
+      return false;
+    }
+
+    // Double Check-In Guard (Local + Live Firestore Check)
+    if (checkedInVenue) {
+      showToast(
+        `Şu an ${checkedInVenue.name} şubesinde aktif girişiniz var. Yeni giriş için önce "Mekandan Çıkış Yap" butonuna basın.`
+      );
+      return false;
+    }
+
+    const uid = firebaseUser?.uid || user.uid || user.id;
+    if (firebaseUser) {
+      const existingActive = await getActiveCheckInForUser(uid);
+      if (existingActive) {
+        setActiveRemoteCheckIn(existingActive);
+        showToast(
+          `Şu an ${existingActive.venueName} şubesinde aktif girişiniz bulunuyor. Önce mevcut şubeden çıkış yapmalısınız.`
+        );
+        return false;
+      }
+    }
+
+    // Ensure a valid cryptographic token exists for this venue
+    let tokenForCheckIn = activePassToken;
+    if (!tokenForCheckIn || tokenForCheckIn.venueId !== venue.id) {
+      const generated = generateSecurePassToken({
+        uid,
+        venueId: venue.id,
+        tier: userTier,
+        ttlSeconds: 300
+      });
+      tokenForCheckIn = {
+        tokenId: generated.tokenId,
+        uid,
+        userEmail: user.email,
+        userName: user.name,
+        venueId: venue.id,
+        venueName: venue.name,
+        tier: userTier,
+        pin: generated.pin,
+        tokenType: 'turnstile',
+        status: 'pending',
+        expiresAt: generated.expiresAt,
+        expiresAtMs: generated.expiresAtMs
+      };
+      if (firebaseUser) {
+        await savePassTokenToFirestore(tokenForCheckIn, activePassTokenIdRef.current);
+      }
+      activePassTokenIdRef.current = generated.tokenId;
+      setActivePassToken(tokenForCheckIn);
+      setQrPayload(generated.qrPayload);
+    }
+
     const now = new Date();
     setCheckedInVenue(venue);
     setCheckedInSince(now);
 
-    setUser((prev) =>
-      prev
-        ? {
-            ...prev,
-            dailyPassRemaining: Math.max(0, prev.dailyPassRemaining - 1)
-          }
-        : null
-    );
+    if (!isUnlimitedTier(userTier)) {
+      setUser((prev) =>
+        prev
+          ? {
+              ...prev,
+              dailyPassRemaining: Math.max(0, prev.dailyPassRemaining - 1)
+            }
+          : null
+      );
+    }
 
     setVenues((prevList) =>
       prevList.map((v) =>
@@ -722,12 +1060,18 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     );
 
     const newCheckInId = await createCheckIn({
-      userId: user.id,
+      userId: uid,
       userName: user.name,
       venueId: venue.id,
       venueName: venue.name,
-      pinCode: passPin
+      pinCode: tokenForCheckIn.pin,
+      tokenId: tokenForCheckIn.tokenId,
+      tier: userTier
     });
+
+    // Token is now consumed; clear active pending token ref
+    activePassTokenIdRef.current = null;
+    setActivePassToken((prev) => (prev ? { ...prev, status: 'used' } : null));
 
     if (newCheckInId) {
       setActiveCheckInId(newCheckInId);
@@ -745,32 +1089,28 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
     const inHouseRecord: ActiveVenueCheckIn = {
       id: newCheckInId || 'chk_' + Date.now(),
-      userId: user.id,
+      userId: uid,
       userName: user.name,
       userCompany: user.company || 'Bireysel Listco Üyesi',
       userAvatarUrl: user.avatarUrl,
       venueId: venue.id,
       venueName: venue.name,
-      planTier:
-        user.membershipTier === 'premium'
-          ? 'Premium All-Access Pass'
-          : user.membershipTier === 'standard'
-          ? 'Standart Listco Pass'
-          : 'Flexi Pass',
+      planTier: getPassTierLabel(userTier),
       deskNumber: `Hot-Desk #${Math.floor(Math.random() * 25 + 1)}`,
       checkInTime: now.toISOString(),
       checkInTimestamp: now.getTime()
     };
-    setActiveVenueCheckIns((prev) => [inHouseRecord, ...prev.filter((c) => c.userId !== user.id)]);
+    setActiveVenueCheckIns((prev) => [inHouseRecord, ...prev.filter((c) => c.userId !== uid)]);
 
     showToast(
       lang === 'tr'
         ? `Danışma QR onaylandı! ${venue.name} şubesine giriş yaptınız. İyi çalışmalar! 🚀`
         : `QR approved! Checked in to ${venue.name}. Have a great work session! 🚀`
     );
+    return true;
   };
 
-  // Live Check-out: mark completed in Firestore & release desk
+  // Live Check-out: mark completed in Firestore with serverTimestamp & release desk
   const checkOutVenue = async () => {
     const venueToExit = checkedInVenue;
     const checkInIdToClose = activeCheckInId;
@@ -787,21 +1127,26 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       await completeCheckIn(checkInIdToClose, venueToExit.id);
     }
 
-    if (user) {
-      setActiveVenueCheckIns((prev) => prev.filter((c) => c.userId !== user.id));
+    const uid = firebaseUser?.uid || user?.uid || user?.id;
+    if (uid) {
+      setActiveVenueCheckIns((prev) => prev.filter((c) => c.userId !== uid));
     }
 
     setCheckedInVenue(null);
     setCheckedInSince(null);
     setActiveCheckInId(null);
+    setActiveRemoteCheckIn(null);
+    setActivePassToken(null);
+    setQrPayload('');
+    activePassTokenIdRef.current = null;
     try {
       localStorage.removeItem('listco_active_checkin');
     } catch (e) {}
 
     showToast(
       lang === 'tr'
-        ? `${venueToExit?.name || 'Mekandan'} çıkış yapıldı. Günlük pass geçmişinize kaydedildi.`
-        : `Checked out of ${venueToExit?.name || 'venue'}. Saved to your daily pass history.`
+        ? `${venueToExit?.name || 'Mekandan'} çıkış yapıldı. Oturumunuz tamamlandı olarak kaydedildi.`
+        : `Checked out of ${venueToExit?.name || 'venue'}. Saved as completed.`
     );
   };
 
@@ -904,7 +1249,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       email: operatorEmail,
       company: brandName,
       role: 'partner',
-      membershipTier: 'premium',
+      membershipTier: 'pro',
       membershipStatus: 'active',
       dailyPassRemaining: 999,
       totalDailyQuota: 999,
@@ -1040,8 +1385,43 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const addCorporateLead = async (newLead: CorporateLead): Promise<boolean> => {
     setCorporateLeads((prev) => [newLead, ...prev.filter((l) => l.id !== newLead.id)]);
     const ok = await addCorporateLeadToFirestore(newLead);
+    return ok;
+  };
+
+  const addLocalOrder = (newOrder: OrderRecord) => {
+    setOrders((prev) => [newOrder, ...prev.filter((o) => o.id !== newOrder.id)]);
+  };
+
+  const approveOrder = async (
+    order: OrderRecord,
+    approvedBy: string = 'admin@listco.work'
+  ): Promise<boolean> => {
+    setOrders((prev) =>
+      prev.map((o) => (o.id === order.id ? { ...o, status: 'approved', approvedBy } : o))
+    );
+    const res = await approveOrderAndActivatePlan(order, approvedBy);
+    if (res.success) {
+      showToast(
+        res.activatedUserId
+          ? `✅ Sipariş onaylandı (${order.referenceNo}) ve kullanıcının paketi otomatik aktifleştirildi!`
+          : `✅ Sipariş onaylandı (${order.referenceNo}) ve Firestore'a kaydedildi.`
+      );
+      return true;
+    }
+    showToast(`⚠️ Sipariş onaylanırken hata oluştu: ${res.error || 'Yetki hatası'}`);
+    return false;
+  };
+
+  const cancelOrder = async (
+    orderId: string,
+    cancelledBy: string = 'admin@listco.work'
+  ): Promise<boolean> => {
+    setOrders((prev) =>
+      prev.map((o) => (o.id === orderId ? { ...o, status: 'cancelled' } : o))
+    );
+    const ok = await cancelOrderInFirestore(orderId, cancelledBy);
     if (ok) {
-      showToast('✅ Yeni kurumsal talep kaydedildi.');
+      showToast('Sipariş iptal edildi ve Firestore güncellendi.');
     }
     return ok;
   };
@@ -1236,8 +1616,10 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       return false;
     }
     if (filters.passTier && filters.passTier !== 'all') {
-      if (filters.passTier === 'starter' && venue.passTierRequired !== 'starter') return false;
-      if (filters.passTier === 'standard' && venue.passTierRequired === 'premium') return false;
+      const venueTier = resolveVenuePassTier(venue);
+      if (filters.passTier === 'standart' && venueTier !== 'standart') return false;
+      if (filters.passTier === 'plus' && venueTier !== 'plus') return false;
+      if (filters.passTier === 'pro' && venueTier !== 'pro') return false;
     }
     if (filters.baristaCoffee && !venue.features.baristaCoffee) return false;
     if (filters.highSpeedFiber && !venue.features.highSpeedFiber) return false;
@@ -1272,8 +1654,6 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     ? [...venuesWithDistances].sort((a, b) => (a.distanceKm ?? 999999) - (b.distanceKm ?? 999999))
     : venuesWithDistances;
 
-  const selectedVenue = venues.find((v) => v.id === selectedVenueId) || venues[0];
-
   return (
     <AppContext.Provider
       value={{
@@ -1283,6 +1663,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         companies,
         partnerAccounts,
         corporateLeads,
+        orders,
         selectedVenue,
         setSelectedVenueId,
         user,
@@ -1315,6 +1696,12 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         passTimerSeconds,
         resetPassTimer,
         passPin,
+        passTokenId,
+        passExpiresAt,
+        qrPayload,
+        activePassToken,
+        isGeneratingPass,
+        refreshPassToken,
         qrTimestamp,
         generateNewPassPin,
         checkedInVenue,
@@ -1324,6 +1711,9 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         checkInToVenue,
         checkOutVenue,
         useCoffeeCredit,
+        monthlyLoungePasses,
+        remainingLoungeCount,
+        issueAirportLoungePass,
         activeVenueCheckIns,
         checkInMemberByPartner,
         checkOutMemberByPartner,
@@ -1343,16 +1733,10 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         addPartnerAccount,
         updateCorporateLead,
         addCorporateLead,
-        loginAsOperator,
-        gmailUser,
-        gmailAccessToken,
-        isGmailAuthenticated,
-        gmailMessages,
-        isGmailLoading,
-        loginToGmail,
-        logoutFromGmail,
-        loadGmailInbox,
-        sendAutomatedEmail
+        addLocalOrder,
+        approveOrder,
+        cancelOrder,
+        loginAsOperator
       }}
     >
       {children}

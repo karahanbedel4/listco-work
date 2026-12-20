@@ -1,9 +1,32 @@
-import React from 'react';
-import { ShieldCheck, MapPin, QrCode, Phone, Mail, Building, Award } from 'lucide-react';
+import React, { useState } from 'react';
+import { Phone, Mail, X } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
 
+type LegalDocKey = 'kvkk' | 'terms' | 'refund' | null;
+
+const LEGAL_CONTENT: Record<Exclude<LegalDocKey, null>, { title: string; body: string }> = {
+  kvkk: {
+    title: 'KVKK Aydınlatma Metni ve Gizlilik Politikası',
+    body: 'listco.work platformu üzerinden paylaştığınız ad, soyad, kurumsal e-posta, telefon ve şirket bilgileri 6698 sayılı Kişisel Verilerin Korunması Kanunu (KVKK) kapsamında yalnızca talep ettiğiniz üyelik, proforma fatura, ofis teklifi ve mekan iş ortaklığı süreçlerinin yürütülmesi amacıyla işlenir. Verileriniz üçüncü taraflarla izniniz olmadan paylaşılmaz. Talepleriniz için yonetim@listco.work adresinden bize ulaşabilirsiniz.'
+  },
+  terms: {
+    title: 'Kullanıcı ve Hizmet Sözleşmesi',
+    body: 'listco.work, Türkiye genelindeki anlaşmalı ortak çalışma alanları, toplantı odaları, hazır ofisler ve sanal ofis hizmetlerine erişim sağlayan bir B2B/B2C platformudur. Üyelik kapsamındaki geçiş hakları, şube çalışma saatleri ve rezervasyon politikaları ilgili paket ve kurumsal proforma sözleşmesinde belirtildiği şekilde uygulanır.'
+  },
+  refund: {
+    title: 'İptal ve İade Koşulları',
+    body: 'Bireysel ve kurumsal abonelik ön talepleri proforma onayı ve hizmet başlangıcı öncesinde herhangi bir kesinti olmaksızın iptal edilebilir. Aktif abonelik dönemlerine ilişkin değişiklik veya iptal talepleri için destek ekibimizle yonetim@listco.work üzerinden iletişime geçebilirsiniz.'
+  }
+};
+
 export const Footer: React.FC = () => {
-  const { navigateTo } = useApp();
+  const { navigateTo, setFilters, filters } = useApp();
+  const [activeLegalDoc, setActiveLegalDoc] = useState<LegalDocKey>(null);
+
+  const navigateToRegion = (city: string, query: string = '') => {
+    setFilters({ ...filters, city, query });
+    navigateTo('discovery');
+  };
 
   return (
     <footer className="w-full bg-slate-900 text-slate-300 pt-16 pb-12 border-t border-slate-800">
@@ -20,28 +43,14 @@ export const Footer: React.FC = () => {
               </span>
             </div>
             <p className="text-slate-400 text-sm leading-relaxed max-w-sm">
-              Türkiye'nin yeni nesil ortak çalışma ve hibrit ofis ağı. Listco Pass ile tek abonelikle yüzlerce coworking alanı, otel lobisi ve toplantı odasına anında giriş yapın.
+              Türkiye'nin esnek çalışma ve hibrit ofis ağı. Listco Pass ile tek üyelikle yüzlerce coworking alanı, toplantı odası ve hazır ofis seçeneğine erişin.
             </p>
-            <div className="flex flex-wrap gap-2 pt-2">
-              <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-slate-800 text-xs font-medium text-emerald-400 border border-slate-700">
-                <ShieldCheck className="w-3.5 h-3.5" />
-                BDDK & TCMB Uyumlu 3D Secure
-              </span>
-              <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-slate-800 text-xs font-medium text-brand-orange border border-slate-700">
-                <QrCode className="w-3.5 h-3.5" />
-                Turnike API Bağlantısı
-              </span>
-              <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-slate-800 text-xs font-medium text-emerald-400 border border-slate-700">
-                <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
-                Firebase: listcowork Bağlı
-              </span>
-            </div>
           </div>
 
           {/* Quick Platform Services */}
           <div className="space-y-3">
             <h4 className="font-display text-sm font-bold text-white uppercase tracking-wider">
-              Listco Pass Ekosistemi
+              Platform
             </h4>
             <ul className="space-y-2 text-sm">
               <li>
@@ -49,7 +58,7 @@ export const Footer: React.FC = () => {
                   onClick={() => navigateTo('discovery')}
                   className="text-slate-400 hover:text-white transition-colors text-left"
                 >
-                  Haritalı Arama & Keşif
+                  Mekanları Keşfet
                 </button>
               </li>
               <li>
@@ -65,7 +74,7 @@ export const Footer: React.FC = () => {
                   onClick={() => navigateTo('checkout')}
                   className="text-slate-400 hover:text-white transition-colors text-left"
                 >
-                  Kurumsal B2B Ekip Satın Al
+                  Kurumsal Teklif
                 </button>
               </li>
               <li>
@@ -73,7 +82,7 @@ export const Footer: React.FC = () => {
                   onClick={() => navigateTo('pass')}
                   className="text-slate-400 hover:text-white transition-colors text-left"
                 >
-                  Canlı Turnike & QR Pass
+                  Listco Pass QR Kartım
                 </button>
               </li>
               <li>
@@ -81,7 +90,7 @@ export const Footer: React.FC = () => {
                   onClick={() => navigateTo('onboarding')}
                   className="text-slate-400 hover:text-white transition-colors text-left"
                 >
-                  Mekanini Listele (/mekanini-listele)
+                  Mekanını Listele
                 </button>
               </li>
               <li>
@@ -89,7 +98,7 @@ export const Footer: React.FC = () => {
                   onClick={() => navigateTo('is-ortakligi-portali')}
                   className="text-slate-400 hover:text-white transition-colors text-left"
                 >
-                  İş Ortağı Portali (/is-ortakligi-portali)
+                  İş Ortağı Portalı
                 </button>
               </li>
             </ul>
@@ -103,40 +112,40 @@ export const Footer: React.FC = () => {
             <ul className="space-y-2 text-sm text-slate-400">
               <li>
                 <button
-                  onClick={() => navigateTo('discovery')}
-                  className="hover:text-white transition-colors"
+                  onClick={() => navigateToRegion('İstanbul', 'Levent')}
+                  className="hover:text-white transition-colors text-left"
                 >
                   İstanbul · Levent & Maslak
                 </button>
               </li>
               <li>
                 <button
-                  onClick={() => navigateTo('discovery')}
-                  className="hover:text-white transition-colors"
+                  onClick={() => navigateToRegion('İstanbul', 'Kadıköy')}
+                  className="hover:text-white transition-colors text-left"
                 >
-                  İstanbul · Kadıköy & Moda
+                  İstanbul · Kadıköy & Ataşehir
                 </button>
               </li>
               <li>
                 <button
-                  onClick={() => navigateTo('discovery')}
-                  className="hover:text-white transition-colors"
+                  onClick={() => navigateToRegion('Ankara', 'Çankaya')}
+                  className="hover:text-white transition-colors text-left"
                 >
                   Ankara · Çankaya & ODTÜ
                 </button>
               </li>
               <li>
                 <button
-                  onClick={() => navigateTo('discovery')}
-                  className="hover:text-white transition-colors"
+                  onClick={() => navigateToRegion('İzmir', 'Alsancak')}
+                  className="hover:text-white transition-colors text-left"
                 >
-                  İzmir · Alsancak & Konak
+                  İzmir · Alsancak & Bayraklı
                 </button>
               </li>
               <li>
                 <button
-                  onClick={() => navigateTo('discovery')}
-                  className="hover:text-white transition-colors"
+                  onClick={() => navigateToRegion('Bursa', 'Nilüfer')}
+                  className="hover:text-white transition-colors text-left"
                 >
                   Bursa · Nilüfer
                 </button>
@@ -150,20 +159,30 @@ export const Footer: React.FC = () => {
               Kurumsal & Destek
             </h4>
             <ul className="space-y-2 text-sm text-slate-400">
-              <li className="flex items-center gap-2">
-                <Mail className="w-4 h-4 text-brand-orange" />
-                <span>yonetim@listco.work</span>
+              <li>
+                <a
+                  href="mailto:yonetim@listco.work"
+                  className="flex items-center gap-2 hover:text-white transition-colors"
+                >
+                  <Mail className="w-4 h-4 text-brand-orange shrink-0" />
+                  <span>yonetim@listco.work</span>
+                </a>
               </li>
-              <li className="flex items-center gap-2">
-                <Phone className="w-4 h-4 text-emerald-400" />
-                <span>0534 826 65 70</span>
+              <li>
+                <a
+                  href="tel:+905348266570"
+                  className="flex items-center gap-2 hover:text-white transition-colors"
+                >
+                  <Phone className="w-4 h-4 text-emerald-400 shrink-0" />
+                  <span>0534 826 65 70</span>
+                </a>
               </li>
               <li className="pt-2">
                 <button
                   onClick={() => navigateTo('is-ortakligi-portali')}
                   className="text-brand-orange hover:underline font-medium text-xs block"
                 >
-                  İş Ortağı Portali →
+                  İş Ortağı Portalı →
                 </button>
               </li>
             </ul>
@@ -172,14 +191,71 @@ export const Footer: React.FC = () => {
 
         {/* Bottom Bar */}
         <div className="pt-8 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-slate-500">
-          <p>© {new Date().getFullYear()} listco.work Platformu · Kurumsal İletişim: yonetim@listco.work (0534 826 65 70)</p>
-          <div className="flex items-center gap-6">
-            <span className="hover:text-slate-400 cursor-pointer">KVKK & Gizlilik</span>
-            <span className="hover:text-slate-400 cursor-pointer">Kullanıcı Sözleşmesi</span>
-            <span className="hover:text-slate-400 cursor-pointer">İptal ve İade Koşulları</span>
+          <p>© {new Date().getFullYear()} listco.work · Kurumsal İletişim: yonetim@listco.work</p>
+          <div className="flex flex-wrap items-center gap-6">
+            <button
+              type="button"
+              onClick={() => setActiveLegalDoc('kvkk')}
+              className="hover:text-slate-300 transition-colors cursor-pointer"
+            >
+              KVKK & Gizlilik
+            </button>
+            <button
+              type="button"
+              onClick={() => setActiveLegalDoc('terms')}
+              className="hover:text-slate-300 transition-colors cursor-pointer"
+            >
+              Kullanıcı Sözleşmesi
+            </button>
+            <button
+              type="button"
+              onClick={() => setActiveLegalDoc('refund')}
+              className="hover:text-slate-300 transition-colors cursor-pointer"
+            >
+              İptal ve İade Koşulları
+            </button>
           </div>
         </div>
       </div>
+
+      {/* Legal Policy Modal */}
+      {activeLegalDoc && (
+        <div
+          onClick={() => setActiveLegalDoc(null)}
+          className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4"
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="bg-white text-slate-900 rounded-2xl max-w-lg w-full p-6 shadow-2xl border border-slate-200 space-y-4"
+          >
+            <div className="flex items-center justify-between border-b border-slate-100 pb-3">
+              <h3 className="font-display font-bold text-base text-slate-900">
+                {LEGAL_CONTENT[activeLegalDoc].title}
+              </h3>
+              <button
+                type="button"
+                onClick={() => setActiveLegalDoc(null)}
+                className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100"
+                aria-label="Kapat"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+            <p className="text-sm text-slate-600 leading-relaxed">
+              {LEGAL_CONTENT[activeLegalDoc].body}
+            </p>
+            <div className="pt-2 flex justify-end">
+              <button
+                type="button"
+                onClick={() => setActiveLegalDoc(null)}
+                className="px-4 py-2 rounded-xl bg-slate-900 text-white text-xs font-bold hover:bg-black transition-colors"
+              >
+                Anladım
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </footer>
   );
 };

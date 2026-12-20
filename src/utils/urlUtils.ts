@@ -28,8 +28,6 @@ export function getScreenUrl(screen: ScreenName, venueName?: string): string {
       return '/dashboard';
     case 'partner':
       return '/partner';
-    case 'gmail-center':
-      return '/gmail-center';
     case 'auth':
       return '/auth';
     default:
@@ -71,9 +69,6 @@ export function parseUrlPath(path: string): { screen: ScreenName; slug?: string 
   }
   if (path.startsWith('/partner')) {
     return { screen: 'partner' };
-  }
-  if (path.startsWith('/gmail-center')) {
-    return { screen: 'gmail-center' };
   }
   if (path.startsWith('/auth')) {
     return { screen: 'auth' };

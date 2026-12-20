@@ -14,7 +14,11 @@ import {
   Plus,
   Mail,
   Briefcase,
-  KeyRound
+  KeyRound,
+  CheckCircle2,
+  XCircle,
+  UserCog,
+  Crown
 } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 import {
@@ -22,8 +26,23 @@ import {
   OfficeCompany,
   PartnerAccount,
   CorporateLead,
-  SupportedWorkspaceModel
+  SupportedWorkspaceModel,
+  VenuePassTier,
+  PassTier,
+  UserProfile,
+  OrderRecord
 } from '../types';
+import {
+  resolveVenuePassTier,
+  getVenueTierBadgeMeta,
+  getPassTierLabel,
+  normalizePassTier
+} from '../utils/tierUtils';
+import {
+  listenToAllUsers,
+  updateUserSubscriptionInFirestore,
+  getPlanActivationDefaults
+} from '../services/firebase';
 
 export const SuperAdminCRMPage: React.FC = () => {
   const {
@@ -31,6 +50,7 @@ export const SuperAdminCRMPage: React.FC = () => {
     companies,
     partnerAccounts,
     corporateLeads,
+    orders,
     activeVenueCheckIns,
     updateVenueData,
     addNewVenue,
@@ -39,6 +59,8 @@ export const SuperAdminCRMPage: React.FC = () => {
     updatePartnerAccount,
     addPartnerAccount,
     updateCorporateLead,
+    approveOrder,
+    cancelOrder,
     showToast,
     navigateTo,
     user
@@ -72,15 +94,126 @@ export const SuperAdminCRMPage: React.FC = () => {
       currentRoleEmail.toLowerCase().includes(c.name.toLowerCase().split(' ')[0])
   );
 
-  // Main 5 Tabs
+  // Main 6 Tabs
   const [activeTab, setActiveTab] = useState<
-    'overview' | 'companies' | 'branches' | 'rbac' | 'logs_leads'
+    'overview' | 'companies' | 'branches' | 'rbac' | 'logs_leads' | 'users'
   >('branches');
 
   // Search & Filters for Branches Matrix
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedBrandFilter, setSelectedBrandFilter] = useState('all');
   const [selectedCityFilter, setSelectedCityFilter] = useState('all');
+
+  // Orders & Users Management State
+  const [processingOrderId, setProcessingOrderId] = useState<string | null>(null);
+  const [allUsers, setAllUsers] = useState<UserProfile[]>([]);
+  const [userSearchQuery, setUserSearchQuery] = useState('');
+  const [editingMember, setEditingMember] = useState<UserProfile | null>(null);
+  const [editMemberPlan, setEditMemberPlan] = useState<PassTier | 'none'>('plus');
+  const [editMemberStatus, setEditMemberStatus] = useState<'active' | 'inactive'>('active');
+  const [editMemberDays, setEditMemberDays] = useState<number>(15);
+  const [editMemberLounge, setEditMemberLounge] = useState<number>(0);
+  const [isSavingMember, setIsSavingMember] = useState(false);
+
+  // Subscribe to all Firestore users when Super Admin is signed in
+  useEffect(() => {
+    if (!isAdminLoggedIn || !isSuperAdmin) return;
+    const unsub = listenToAllUsers((usersList) => {
+      setAllUsers(usersList);
+    });
+    return () => unsub();
+  }, [isAdminLoggedIn, isSuperAdmin]);
+
+  const handleOpenEditMember = (member: UserProfile) => {
+    setEditingMember(member);
+    const hasPlan = member.activePlan !== null && Boolean(member.activePlan || member.membershipTier);
+    const tier = hasPlan ? normalizePassTier(member.activePlan ?? member.membershipTier) : 'none';
+    setEditMemberPlan(tier);
+    setEditMemberStatus(member.subscriptionStatus || member.membershipStatus || 'active');
+    setEditMemberDays(
+      typeof member.monthlyDaysRemaining === 'number'
+        ? member.monthlyDaysRemaining
+        : member.dailyPassRemaining ?? 0
+    );
+    setEditMemberLounge(
+      typeof member.loungeRightsRemaining === 'number'
+        ? member.loungeRightsRemaining
+        : tier === 'pro'
+          ? Math.max(0, 2 - (member.loungeUsedThisMonth ?? 0))
+          : 0
+    );
+  };
+
+  const handleMemberPlanSelectChange = (newPlan: PassTier | 'none') => {
+    setEditMemberPlan(newPlan);
+    if (newPlan === 'none') {
+      setEditMemberStatus('inactive');
+      setEditMemberDays(0);
+      setEditMemberLounge(0);
+    } else {
+      const defaults = getPlanActivationDefaults(newPlan);
+      setEditMemberStatus('active');
+      setEditMemberDays(defaults.monthlyDaysRemaining);
+      setEditMemberLounge(defaults.loungeRightsRemaining);
+    }
+  };
+
+  const handleSaveMemberSubscription = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!editingMember) return;
+    setIsSavingMember(true);
+    try {
+      const uid = editingMember.uid || editingMember.id;
+      const ok = await updateUserSubscriptionInFirestore(uid, {
+        activePlan: editMemberPlan === 'none' ? null : editMemberPlan,
+        subscriptionStatus: editMemberStatus,
+        monthlyDaysRemaining: editMemberDays,
+        loungeRightsRemaining: editMemberLounge
+      });
+      if (ok) {
+        setAllUsers((prev) =>
+          prev.map((u) =>
+            (u.uid || u.id) === uid
+              ? {
+                  ...u,
+                  activePlan: editMemberPlan === 'none' ? null : editMemberPlan,
+                  membershipTier: editMemberPlan === 'none' ? 'standart' : editMemberPlan,
+                  subscriptionStatus: editMemberStatus,
+                  membershipStatus: editMemberStatus,
+                  monthlyDaysRemaining: editMemberDays,
+                  dailyPassRemaining: editMemberDays,
+                  loungeRightsRemaining: editMemberLounge
+                }
+              : u
+          )
+        );
+        showToast(`✅ ${editingMember.name} üyesinin paket ve hakları Firestore'a kaydedildi.`);
+        setEditingMember(null);
+      } else {
+        showToast('⚠️ Üye güncellenemedi. Firestore yetkilerinizi kontrol edin.');
+      }
+    } finally {
+      setIsSavingMember(false);
+    }
+  };
+
+  const handleApproveOrderAction = async (order: OrderRecord) => {
+    setProcessingOrderId(order.id);
+    try {
+      await approveOrder(order, currentRoleEmail || 'admin@listco.work');
+    } finally {
+      setProcessingOrderId(null);
+    }
+  };
+
+  const handleCancelOrderAction = async (orderId: string) => {
+    setProcessingOrderId(orderId);
+    try {
+      await cancelOrder(orderId, currentRoleEmail || 'admin@listco.work');
+    } finally {
+      setProcessingOrderId(null);
+    }
+  };
 
   // Slide-over Drawer State for Editing / Adding a Venue (`venues`)
   const [isVenueDrawerOpen, setIsVenueDrawerOpen] = useState(false);
@@ -96,6 +229,7 @@ export const SuperAdminCRMPage: React.FC = () => {
   const [vAddress, setVAddress] = useState('');
   const [vDescription, setVDescription] = useState('');
   const [vStatus, setVStatus] = useState<'active' | 'closed' | 'maintenance'>('active');
+  const [vPassTier, setVPassTier] = useState<VenuePassTier>('standart');
   const [vOpenHours, setVOpenHours] = useState('08:00 - 22:00');
   const [vAvailableDesks, setVAvailableDesks] = useState(18);
   const [vTotalDesks, setVTotalDesks] = useState(50);
@@ -159,10 +293,10 @@ export const SuperAdminCRMPage: React.FC = () => {
 
   // Mail Sub-state inside Tab 5
   const [fromAddress, setFromAddress] = useState('bildirim@listco.work');
-  const [recipientEmail, setRecipientEmail] = useState('kurumsal@sirketiniz.com');
-  const [emailSubject, setEmailSubject] = useState('listco.work - Kurumsal Üyelik ve Turnike Onayı');
+  const [recipientEmail, setRecipientEmail] = useState('');
+  const [emailSubject, setEmailSubject] = useState('listco.work - Kurumsal Üyelik ve Aktivasyon Bilgilendirmesi');
   const [emailBody, setEmailBody] = useState(
-    'Sayın iş ortağımız,\n\nlistco.work kurumsal aboneliğiniz ve tüm Türkiye şubelerimizdeki QR turnike geçiş yetkiniz aktif edilmiştir.'
+    'Sayın iş ortağımız,\n\nlistco.work kurumsal aboneliğiniz ve tüm Türkiye şubelerimizdeki QR giriş yetkiniz aktif edilmiştir.'
   );
 
   // Login Handler
@@ -259,6 +393,7 @@ export const SuperAdminCRMPage: React.FC = () => {
         `${venue.city} ${venue.district} merkezinde yüksek hızlı fiber internetli ve tam donanımlı ortak çalışma alanı.`
     );
     setVStatus(venue.status || 'active');
+    setVPassTier(resolveVenuePassTier(venue));
     setVOpenHours(venue.openHours || '08:00 - 22:00');
     setVAvailableDesks(venue.availableHotDesks);
     setVTotalDesks(venue.totalHotDesks || 45);
@@ -306,6 +441,7 @@ export const SuperAdminCRMPage: React.FC = () => {
       'Ergonomik çalışma istasyonları, akustik toplantı odaları ve sınırsız barista kahve ikramıyla yeni nesil çalışma alanı.'
     );
     setVStatus('active');
+    setVPassTier('standart');
     setVOpenHours('08:00 - 22:00');
     setVAvailableDesks(25);
     setVTotalDesks(40);
@@ -320,7 +456,7 @@ export const SuperAdminCRMPage: React.FC = () => {
       'https://images.unsplash.com/photo-1497366216548-37526070297c?auto=format&fit=crop&w=1200&q=80';
     setVCoverImage(defaultImg);
     setVGalleryText(defaultImg);
-    setVPerksText('Barista Kahve, 950 Mbps Fiber, Akustik Kabin, Otopark, QR Turnike');
+    setVPerksText('Barista Kahve, Yüksek Hızlı Fiber Wi-Fi, Sessiz Çalışma Alanı, Otopark, Listco Pass Geçerli');
     setVSupportedModels(['listco_pass', 'private_office', 'meeting_room', 'virtual_office']);
     setVBarista(true);
     setVFiber(true);
@@ -413,7 +549,8 @@ export const SuperAdminCRMPage: React.FC = () => {
         currentOccupancyRate: occupancy,
         instantTurnstileAccess: vSupportedModels.includes('listco_pass'),
         verifiedPartner: true,
-        passTierRequired: 'standard',
+        passTier: vPassTier,
+        passTierRequired: vPassTier,
         features: {
           baristaCoffee: vBarista,
           highSpeedFiber: vFiber,
@@ -422,7 +559,7 @@ export const SuperAdminCRMPage: React.FC = () => {
           terrace: vTerrace,
           lounge: vLounge
         },
-        perks: perksList.length > 0 ? perksList : ['Barista Kahve', 'Fiber İnternet', 'QR Turnike'],
+        perks: perksList.length > 0 ? perksList : ['Barista Kahve', 'Yüksek Hızlı Fiber Wi-Fi', 'Listco Pass Geçerli'],
         coordinates: {
           lat: vCity === 'Ankara' ? 39.9116 : vCity === 'İzmir' ? 38.4361 : 41.0792,
           lng: vCity === 'Ankara' ? 32.8085 : vCity === 'İzmir' ? 27.1418 : 29.0112,
@@ -455,8 +592,8 @@ export const SuperAdminCRMPage: React.FC = () => {
             capacity: Number(vTotalDesks),
             hourlyPrice: 160,
             includedInPass: true,
-            passTypes: ['starter', 'standard', 'premium'],
-            features: ['Fiber İnternet', 'Barista Kahve', 'Ergonomik Koltuk'],
+            passTypes: ['standart', 'plus', 'pro'],
+            features: ['Yüksek Hızlı Fiber Wi-Fi', 'Barista Kahve', 'Ergonomik Koltuk'],
             imageUrl:
               vCoverImage ||
               'https://images.unsplash.com/photo-1497366216548-37526070297c?auto=format&fit=crop&w=1200&q=80'
@@ -468,7 +605,7 @@ export const SuperAdminCRMPage: React.FC = () => {
             capacity: 8,
             hourlyPrice: Number(vHourlyMeetingPrice),
             includedInPass: false,
-            passTypes: ['standard', 'premium'],
+            passTypes: ['plus', 'pro'],
             features: ['4K Sunum Ekranı', 'Video Konferans', 'Whiteboard'],
             imageUrl:
               'https://images.unsplash.com/photo-1504384308090-c894fdcc538d?auto=format&fit=crop&w=1200&q=80'
@@ -480,8 +617,8 @@ export const SuperAdminCRMPage: React.FC = () => {
             capacity: 10,
             hourlyPrice: 1200,
             includedInPass: false,
-            passTypes: ['premium'],
-            features: ['7/24 Özel Erişim', 'Yasal Adres & Sekreterya', 'Özel Karelaj'],
+            passTypes: ['pro'],
+            features: ['7/24 Özel Erişim', 'Yasal Adres & Sekreterya', 'Özel Alan'],
             imageUrl:
               'https://images.unsplash.com/photo-1497366811353-6870744d04b2?auto=format&fit=crop&w=1200&q=80'
           }
@@ -505,6 +642,8 @@ export const SuperAdminCRMPage: React.FC = () => {
       address: vAddress,
       description: vDescription,
       status: vStatus,
+      passTier: vPassTier,
+      passTierRequired: vPassTier,
       openHours: vOpenHours,
       availableHotDesks: Number(vAvailableDesks),
       totalHotDesks: Number(vTotalDesks),
@@ -1014,8 +1153,23 @@ export const SuperAdminCRMPage: React.FC = () => {
               }`}
             >
               <QrCode className="w-4 h-4" />
-              <span>5. Turnike Logları, Leadler & Mail ({corporateLeads.length})</span>
+              <span>5. Siparişler, Leadler & QR Logları ({orders.length + corporateLeads.length})</span>
             </button>
+
+            {isSuperAdmin && (
+              <button
+                type="button"
+                onClick={() => setActiveTab('users')}
+                className={`px-4 py-2.5 rounded-xl text-xs font-bold transition-all flex items-center gap-2 cursor-pointer ${
+                  activeTab === 'users'
+                    ? 'bg-orange-600 text-white shadow-sm'
+                    : 'text-slate-300 hover:text-white hover:bg-slate-700'
+                }`}
+              >
+                <UserCog className="w-4 h-4" />
+                <span>6. Kullanıcılar & Abonelikler ({allUsers.length})</span>
+              </button>
+            )}
           </div>
         </div>
 
@@ -1312,6 +1466,7 @@ export const SuperAdminCRMPage: React.FC = () => {
                     <tr className="bg-slate-900/90 text-slate-400 font-bold uppercase tracking-wider border-b border-slate-700">
                       <th className="py-4 px-5">Şube & Marka</th>
                       <th className="py-4 px-4">İl / İlçe</th>
+                      <th className="py-4 px-4">Erişim Katmanı</th>
                       <th className="py-4 px-4">Durum</th>
                       <th className="py-4 px-4">Masa Kapasitesi & Kota</th>
                       <th className="py-4 px-4">Toplantı / Hazır Ofis / Sanal Ofis</th>
@@ -1322,6 +1477,8 @@ export const SuperAdminCRMPage: React.FC = () => {
                   <tbody className="divide-y divide-slate-700/60 font-medium">
                     {visibleVenues.map((venue) => {
                       const status = venue.status || 'active';
+                      const venueTier = resolveVenuePassTier(venue);
+                      const tierBadge = getVenueTierBadgeMeta(venueTier);
                       return (
                         <tr key={venue.id} className="hover:bg-slate-700/40 transition-colors">
                           <td className="py-3.5 px-5">
@@ -1352,6 +1509,21 @@ export const SuperAdminCRMPage: React.FC = () => {
                           <td className="py-3.5 px-4">
                             <span className="font-bold text-white">{venue.city}</span>
                             <span className="block text-[11px] text-slate-400">{venue.district}</span>
+                          </td>
+
+                          <td className="py-3.5 px-4">
+                            <span
+                              className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-bold ${
+                                venueTier === 'pro'
+                                  ? 'bg-amber-400/15 text-amber-300 border border-amber-400/40'
+                                  : venueTier === 'plus'
+                                    ? 'bg-orange-500/20 text-orange-300 border border-orange-500/40'
+                                    : 'bg-slate-700 text-slate-200 border border-slate-600'
+                              }`}
+                            >
+                              {venueTier === 'pro' && <Crown className="w-3 h-3" />}
+                              <span>{tierBadge.label}</span>
+                            </span>
                           </td>
 
                           <td className="py-3.5 px-4">
@@ -1563,16 +1735,145 @@ export const SuperAdminCRMPage: React.FC = () => {
         ===================================================================== */}
         {activeTab === 'logs_leads' && (
           <div className="space-y-6 animate-in fade-in duration-200">
+            {/* Live Subscription & Proforma Orders (`orders`) */}
+            <div className="bg-slate-800 rounded-3xl border border-slate-700 p-6 shadow-xl space-y-4">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                <div>
+                  <h3 className="font-display text-base font-bold text-white">
+                    Abonelik & Kurumsal Proforma Siparişleri (`orders`)
+                  </h3>
+                  <p className="text-xs text-slate-400">
+                    Checkout akışından gelen bireysel abonelik ve kurumsal proforma ön talepleri
+                  </p>
+                </div>
+                <span className="px-2.5 py-1 rounded-full bg-emerald-950 text-emerald-400 border border-emerald-800 text-xs font-bold self-start sm:self-auto">
+                  {orders.length} Sipariş Kaydı
+                </span>
+              </div>
+
+              {orders.length === 0 ? (
+                <div className="p-6 rounded-2xl bg-slate-900/70 border border-slate-700/80 text-center text-xs text-slate-400">
+                  Henüz kayıtlı abonelik veya proforma siparişi bulunmuyor.
+                </div>
+              ) : (
+                <div className="overflow-x-auto">
+                  <table className="w-full text-left border-collapse text-xs">
+                    <thead>
+                      <tr className="border-b border-slate-700 text-[10px] font-bold text-slate-400 uppercase tracking-wider">
+                        <th className="py-2.5 px-3">Referans</th>
+                        <th className="py-2.5 px-3">Firma / Müşteri</th>
+                        <th className="py-2.5 px-3">Paket & Koltuk</th>
+                        <th className="py-2.5 px-3">Toplam Tutar</th>
+                        <th className="py-2.5 px-3">Durum</th>
+                        {isSuperAdmin && <th className="py-2.5 px-3 text-right">Operasyon Aksiyonu</th>}
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-slate-700/60">
+                      {orders.map((order) => {
+                        const isApproved = order.status === 'approved' || order.status === 'paid' || order.status === 'active';
+                        const isCancelled = order.status === 'cancelled';
+                        const isBusy = processingOrderId === order.id;
+
+                        return (
+                          <tr key={order.id} className="hover:bg-slate-900/50">
+                            <td className="py-3 px-3 font-mono font-bold text-orange-400">
+                              {order.referenceNo || order.id}
+                            </td>
+                            <td className="py-3 px-3">
+                              <p className="font-bold text-white">
+                                {order.companyTitle || order.contactName || 'Bireysel Müşteri'}
+                              </p>
+                              <p className="text-[11px] text-slate-400">
+                                {[order.contactName, order.email, order.phone].filter(Boolean).join(' · ')}
+                              </p>
+                            </td>
+                            <td className="py-3 px-3 text-slate-200">
+                              <span className="font-semibold">{order.planName || order.planTier}</span>
+                              <span className="text-slate-400 block text-[11px]">
+                                {order.seats || 1} kişi · {order.type === 'b2b_proforma' ? 'Kurumsal' : 'Bireysel'}
+                              </span>
+                              {order.items && order.items.length > 0 && (
+                                <div className="flex flex-wrap gap-1 mt-1">
+                                  {order.items.map((item) => (
+                                    <span
+                                      key={item.tier}
+                                      className="text-[10px] px-1.5 py-0.5 rounded bg-slate-800 text-slate-300 border border-slate-700"
+                                    >
+                                      {item.tierLabel || item.tier}: {item.count}
+                                    </span>
+                                  ))}
+                                </div>
+                              )}
+                            </td>
+                            <td className="py-3 px-3 font-display font-bold text-emerald-400">
+                              ₺{Number(order.totalAmount || 0).toLocaleString('tr-TR')}
+                            </td>
+                            <td className="py-3 px-3">
+                              <span
+                                className={`inline-flex px-2.5 py-0.5 rounded-full text-[10px] font-bold border ${
+                                  isApproved
+                                    ? 'bg-emerald-950 text-emerald-300 border-emerald-800'
+                                    : isCancelled
+                                      ? 'bg-red-950 text-red-300 border-red-800'
+                                      : 'bg-amber-950 text-amber-300 border-amber-800'
+                                }`}
+                              >
+                                {isApproved
+                                  ? 'Onaylandı & Aktif'
+                                  : isCancelled
+                                    ? 'İptal Edildi'
+                                    : order.status === 'proforma_sent'
+                                      ? 'Proforma İletildi'
+                                      : 'Onay Bekliyor'}
+                              </span>
+                            </td>
+                            {isSuperAdmin && (
+                              <td className="py-3 px-3 text-right">
+                                <div className="inline-flex items-center gap-1.5">
+                                  {!isApproved && !isCancelled && (
+                                    <button
+                                      type="button"
+                                      disabled={isBusy}
+                                      onClick={() => handleApproveOrderAction(order)}
+                                      className="px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-[11px] font-bold inline-flex items-center gap-1 transition-colors cursor-pointer disabled:opacity-50"
+                                    >
+                                      <CheckCircle2 className="w-3.5 h-3.5" />
+                                      <span>Ödemeyi Onayla &amp; Paketi Aktifleştir</span>
+                                    </button>
+                                  )}
+                                  {!isCancelled && (
+                                    <button
+                                      type="button"
+                                      disabled={isBusy}
+                                      onClick={() => handleCancelOrderAction(order.id)}
+                                      className="px-2.5 py-1.5 rounded-xl bg-slate-700 hover:bg-red-600 text-slate-200 hover:text-white text-[11px] font-bold inline-flex items-center gap-1 transition-colors cursor-pointer disabled:opacity-50"
+                                    >
+                                      <XCircle className="w-3.5 h-3.5" />
+                                      <span>İptal Et</span>
+                                    </button>
+                                  )}
+                                </div>
+                              </td>
+                            )}
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+            </div>
+
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
               {/* Corporate Leads (`leads`) */}
               <div className="lg:col-span-7 bg-slate-800 rounded-3xl border border-slate-700 p-6 shadow-xl space-y-4">
                 <div className="flex items-center justify-between">
                   <div>
                     <h3 className="font-display text-base font-bold text-white">
-                      Kurumsal Hazır Ofis, Sanal Ofis & B2B Pass Talepleri (`leads`)
+                      Kurumsal Teklif & Mekan Başvuru Talepleri (`leads`)
                     </h3>
                     <p className="text-xs text-slate-400">
-                      Şubelere gelen kurumsal teklif taleplerinin durumunu güncelleyin ve Firestore'a kaydedin
+                      Şube teklifleri, kurumsal abonelik ön talepleri ve yeni mekan başvurularını yönetin
                     </p>
                   </div>
                   <span className="px-2.5 py-1 rounded-full bg-orange-950 text-orange-400 border border-orange-800 text-xs font-bold">
@@ -1580,55 +1881,69 @@ export const SuperAdminCRMPage: React.FC = () => {
                   </span>
                 </div>
 
-                <div className="space-y-3">
-                  {corporateLeads.map((lead) => (
-                    <div
-                      key={lead.id}
-                      className="p-4 rounded-2xl bg-slate-900 border border-slate-700/80 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
-                    >
-                      <div className="space-y-1">
-                        <div className="flex items-center gap-2">
-                          <span className="font-display font-bold text-white text-sm">
-                            {lead.companyName}
-                          </span>
-                          <span className="text-[10px] font-bold px-2 py-0.5 rounded bg-blue-950 text-blue-300 border border-blue-800">
-                            {lead.requestedModel === 'private_office'
-                              ? 'Hazır Ofis'
-                              : lead.requestedModel === 'virtual_office'
-                              ? 'Sanal Ofis'
-                              : lead.requestedModel === 'corporate_pass'
-                              ? 'Kurumsal Pass'
-                              : 'Toplantı Odası'}{' '}
-                            · {lead.teamSize} Kişi
-                          </span>
+                {corporateLeads.length === 0 ? (
+                  <div className="p-6 rounded-2xl bg-slate-900/70 border border-slate-700/80 text-center text-xs text-slate-400">
+                    Henüz kayıtlı teklif veya başvuru talebi bulunmuyor.
+                  </div>
+                ) : (
+                  <div className="space-y-3">
+                    {corporateLeads.map((lead) => (
+                      <div
+                        key={lead.id}
+                        className="p-4 rounded-2xl bg-slate-900 border border-slate-700/80 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+                      >
+                        <div className="space-y-1">
+                          <div className="flex flex-wrap items-center gap-2">
+                            <span className="font-display font-bold text-white text-sm">
+                              {lead.companyName}
+                            </span>
+                            {lead.referenceNo && (
+                              <span className="text-[10px] font-mono font-bold px-2 py-0.5 rounded bg-slate-800 text-orange-300 border border-slate-700">
+                                {lead.referenceNo}
+                              </span>
+                            )}
+                            <span className="text-[10px] font-bold px-2 py-0.5 rounded bg-blue-950 text-blue-300 border border-blue-800">
+                              {lead.type === 'partner_application'
+                                ? 'Mekan Başvurusu'
+                                : lead.requestedModel === 'private_office'
+                                ? 'Hazır Ofis'
+                                : lead.requestedModel === 'virtual_office'
+                                ? 'Sanal Ofis'
+                                : lead.requestedModel === 'corporate_pass'
+                                ? 'Kurumsal Pass'
+                                : 'Toplantı Odası'}{' '}
+                              · {lead.teamSize} Kişi
+                            </span>
+                          </div>
+                          <p className="text-xs text-amber-400 font-semibold">{lead.targetVenueName}</p>
+                          <p className="text-[11px] text-slate-400">
+                            İletişim: {lead.contactPerson || lead.contactName} · {lead.contactPhone || lead.phone} ·{' '}
+                            {lead.contactEmail || lead.email}
+                          </p>
+                          {lead.notes && <p className="text-[11px] text-slate-300 italic">"{lead.notes}"</p>}
                         </div>
-                        <p className="text-xs text-amber-400 font-semibold">{lead.targetVenueName}</p>
-                        <p className="text-[11px] text-slate-400">
-                          İletişim: {lead.contactPerson} · {lead.contactPhone} · {lead.contactEmail}
-                        </p>
-                        {lead.notes && <p className="text-[11px] text-slate-300 italic">"{lead.notes}"</p>}
-                      </div>
 
-                      <div className="flex items-center gap-2 shrink-0">
-                        <select
-                          value={lead.status}
-                          onChange={(e) =>
-                            updateCorporateLead(lead.id, {
-                              status: e.target.value as CorporateLead['status']
-                            })
-                          }
-                          className="bg-slate-800 text-white text-xs font-bold px-3 py-2 rounded-xl border border-slate-600 focus:outline-none focus:border-orange-500 cursor-pointer"
-                        >
-                          <option value="new">🆕 Yeni Talep</option>
-                          <option value="contacted">📞 İletişime Geçildi</option>
-                          <option value="proposal_sent">📄 Teklif İletildi</option>
-                          <option value="won">✅ Sözleşme İmzalandı</option>
-                          <option value="lost">✕ İptal / Kapandı</option>
-                        </select>
+                        <div className="flex items-center gap-2 shrink-0">
+                          <select
+                            value={lead.status}
+                            onChange={(e) =>
+                              updateCorporateLead(lead.id, {
+                                status: e.target.value as CorporateLead['status']
+                              })
+                            }
+                            className="bg-slate-800 text-white text-xs font-bold px-3 py-2 rounded-xl border border-slate-600 focus:outline-none focus:border-orange-500 cursor-pointer"
+                          >
+                            <option value="new">Yeni Talep</option>
+                            <option value="contacted">İletişime Geçildi</option>
+                            <option value="proposal_sent">Teklif İletildi</option>
+                            <option value="won">Sözleşme İmzalandı</option>
+                            <option value="lost">İptal / Kapandı</option>
+                          </select>
+                        </div>
                       </div>
-                    </div>
-                  ))}
-                </div>
+                    ))}
+                  </div>
+                )}
               </div>
 
               {/* Live Turnstile Check-in Logs */}
@@ -1636,41 +1951,47 @@ export const SuperAdminCRMPage: React.FC = () => {
                 <div className="flex items-center justify-between">
                   <div>
                     <h3 className="font-display text-base font-bold text-white">
-                      Canlı Turnike & QR Check-in Logları
+                      Canlı QR Check-in Logları
                     </h3>
                     <p className="text-xs text-slate-400">Şu an şubelerde bulunan aktif Listco Pass üyeleri</p>
                   </div>
-                  <span className="w-2.5 h-2.5 rounded-full bg-emerald-400 animate-ping" />
+                  <span className="w-2.5 h-2.5 rounded-full bg-emerald-400" />
                 </div>
 
-                <div className="space-y-2.5">
-                  {activeVenueCheckIns.map((chk) => (
-                    <div
-                      key={chk.id}
-                      className="p-3.5 rounded-2xl bg-slate-900 border border-slate-700/80 flex items-center justify-between gap-3"
-                    >
-                      <div className="flex items-center gap-3 min-w-0">
-                        <img
-                          src={
-                            chk.userAvatarUrl ||
-                            'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=200&q=80'
-                          }
-                          alt={chk.userName}
-                          className="w-9 h-9 rounded-full object-cover shrink-0"
-                        />
-                        <div className="min-w-0">
-                          <p className="font-bold text-white text-xs truncate">
-                            {chk.userName} ({chk.userCompany})
-                          </p>
-                          <p className="text-[11px] text-orange-400 truncate">{chk.venueName}</p>
+                {activeVenueCheckIns.length === 0 ? (
+                  <div className="p-5 rounded-2xl bg-slate-900/70 border border-slate-700/80 text-center text-xs text-slate-400">
+                    Şu an şubelerde aktif QR girişi bulunmuyor.
+                  </div>
+                ) : (
+                  <div className="space-y-2.5">
+                    {activeVenueCheckIns.map((chk) => (
+                      <div
+                        key={chk.id}
+                        className="p-3.5 rounded-2xl bg-slate-900 border border-slate-700/80 flex items-center justify-between gap-3"
+                      >
+                        <div className="flex items-center gap-3 min-w-0">
+                          <img
+                            src={
+                              chk.userAvatarUrl ||
+                              'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=200&q=80'
+                            }
+                            alt={chk.userName}
+                            className="w-9 h-9 rounded-full object-cover shrink-0"
+                          />
+                          <div className="min-w-0">
+                            <p className="font-bold text-white text-xs truncate">
+                              {chk.userName} ({chk.userCompany})
+                            </p>
+                            <p className="text-[11px] text-orange-400 truncate">{chk.venueName}</p>
+                          </div>
                         </div>
+                        <span className="font-mono text-[11px] text-emerald-400 font-bold shrink-0">
+                          {chk.deskNumber}
+                        </span>
                       </div>
-                      <span className="font-mono text-[11px] text-emerald-400 font-bold shrink-0">
-                        {chk.deskNumber}
-                      </span>
-                    </div>
-                  ))}
-                </div>
+                    ))}
+                  </div>
+                )}
 
                 {/* Quick Corporate Mail Notification Box */}
                 <form
@@ -1726,6 +2047,137 @@ export const SuperAdminCRMPage: React.FC = () => {
             </div>
           </div>
         )}
+
+        {/* =====================================================================
+            TAB 6: KULLANICILAR & ABONELİK YÖNETİMİ (`users` KOLEKSİYONU)
+        ===================================================================== */}
+        {activeTab === 'users' && isSuperAdmin && (
+          <div className="bg-slate-800 rounded-3xl border border-slate-700 shadow-xl overflow-hidden animate-in fade-in duration-200">
+            <div className="p-6 border-b border-slate-700 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+              <div>
+                <h2 className="font-display text-lg font-extrabold text-white">
+                  Kayıtlı Kullanıcılar &amp; Abonelik Hakları (`users`)
+                </h2>
+                <p className="text-xs text-slate-400 mt-0.5">
+                  Üyelerin aktif paketini, kalan aylık gün hakkını ve havalimanı lounge hakkını manuel olarak güncelleyin.
+                </p>
+              </div>
+              <div className="relative">
+                <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+                <input
+                  type="text"
+                  value={userSearchQuery}
+                  onChange={(e) => setUserSearchQuery(e.target.value)}
+                  placeholder="Ad veya e-posta ara..."
+                  className="bg-slate-900 text-white text-xs pl-9 pr-3 py-2.5 rounded-xl border border-slate-700 focus:outline-none focus:border-orange-500 w-60"
+                />
+              </div>
+            </div>
+
+            <div className="overflow-x-auto">
+              <table className="w-full text-left border-collapse text-xs">
+                <thead>
+                  <tr className="bg-slate-900/90 text-slate-400 font-bold uppercase tracking-wider border-b border-slate-700">
+                    <th className="py-4 px-5">Üye Adı &amp; E-Posta</th>
+                    <th className="py-4 px-4">Rol</th>
+                    <th className="py-4 px-4">Aktif Paket</th>
+                    <th className="py-4 px-4">Durum</th>
+                    <th className="py-4 px-4">Kalan Gün</th>
+                    <th className="py-4 px-4">Kalan Lounge</th>
+                    <th className="py-4 px-5 text-right">İşlem</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-700/60">
+                  {allUsers
+                    .filter((u) => {
+                      if (!userSearchQuery.trim()) return true;
+                      const q = userSearchQuery.toLowerCase();
+                      return (
+                        (u.name || '').toLowerCase().includes(q) ||
+                        (u.email || '').toLowerCase().includes(q)
+                      );
+                    })
+                    .map((member) => {
+                      const hasPlan = member.activePlan !== null && Boolean(member.activePlan || member.membershipTier);
+                      const tier = hasPlan ? normalizePassTier(member.activePlan ?? member.membershipTier) : null;
+                      const status = member.subscriptionStatus || member.membershipStatus || 'active';
+                      const daysRemaining =
+                        typeof member.monthlyDaysRemaining === 'number'
+                          ? member.monthlyDaysRemaining
+                          : member.dailyPassRemaining ?? 0;
+                      const loungeRemaining =
+                        typeof member.loungeRightsRemaining === 'number'
+                          ? member.loungeRightsRemaining
+                          : tier === 'pro'
+                            ? Math.max(0, 2 - (member.loungeUsedThisMonth ?? 0))
+                            : 0;
+
+                      return (
+                        <tr key={member.uid || member.id} className="hover:bg-slate-700/40 transition-colors">
+                          <td className="py-3.5 px-5">
+                            <p className="font-display font-bold text-white text-sm">{member.name || 'Üye'}</p>
+                            <p className="font-mono text-[11px] text-slate-400">{member.email}</p>
+                          </td>
+                          <td className="py-3.5 px-4">
+                            <span className="px-2 py-0.5 rounded bg-slate-900 border border-slate-700 text-[11px] font-bold text-slate-300 uppercase">
+                              {member.role || 'member'}
+                            </span>
+                          </td>
+                          <td className="py-3.5 px-4">
+                            <span
+                              className={`px-2.5 py-1 rounded-lg text-[11px] font-bold ${
+                                tier === 'pro'
+                                  ? 'bg-amber-400/15 text-amber-300 border border-amber-400/40'
+                                  : tier === 'plus'
+                                    ? 'bg-orange-500/20 text-orange-300 border border-orange-500/40'
+                                    : tier
+                                      ? 'bg-slate-700 text-slate-200 border border-slate-600'
+                                      : 'bg-slate-900 text-slate-500 border border-slate-800'
+                              }`}
+                            >
+                              {tier ? getPassTierLabel(tier) : 'Paket Yok'}
+                            </span>
+                          </td>
+                          <td className="py-3.5 px-4">
+                            <span
+                              className={`px-2.5 py-0.5 rounded-full text-[10px] font-bold border ${
+                                status === 'active'
+                                  ? 'bg-emerald-950 text-emerald-300 border-emerald-800'
+                                  : 'bg-red-950 text-red-300 border-red-800'
+                              }`}
+                            >
+                              {status === 'active' ? 'Aktif' : 'Pasif'}
+                            </span>
+                          </td>
+                          <td className="py-3.5 px-4 font-mono font-bold text-white">
+                            {daysRemaining} gün
+                          </td>
+                          <td className="py-3.5 px-4 font-mono font-bold text-amber-300">
+                            {loungeRemaining} hak
+                          </td>
+                          <td className="py-3.5 px-5 text-right">
+                            <button
+                              type="button"
+                              onClick={() => handleOpenEditMember(member)}
+                              className="px-3.5 py-2 bg-slate-700 hover:bg-orange-600 text-white rounded-xl text-xs font-bold transition-colors inline-flex items-center gap-1.5 cursor-pointer"
+                            >
+                              <Edit3 className="w-3.5 h-3.5" />
+                              <span>Paketi Düzenle</span>
+                            </button>
+                          </td>
+                        </tr>
+                      );
+                    })}
+                </tbody>
+              </table>
+              {allUsers.length === 0 && (
+                <div className="p-8 text-center text-xs text-slate-400">
+                  Firestore `users` koleksiyonunda kayıtlı kullanıcı bulunamadı.
+                </div>
+              )}
+            </div>
+          </div>
+        )}
       </div>
 
       {/* =====================================================================
@@ -1756,7 +2208,7 @@ export const SuperAdminCRMPage: React.FC = () => {
 
               {/* Drawer Form */}
               <form id="venue-drawer-form" onSubmit={handleSaveVenueDrawer} className="space-y-5 text-xs">
-                {/* 1. Basic Identity & Status */}
+                {/* 1. Basic Identity, Status & Listco Pass Access Tier */}
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                   <div className="sm:col-span-2">
                     <label className="block font-bold text-slate-300 uppercase mb-1">Şube Adı *</label>
@@ -1779,6 +2231,48 @@ export const SuperAdminCRMPage: React.FC = () => {
                       <option value="maintenance">🟡 Bakımda</option>
                       <option value="closed">🔴 Pasif (Gizli)</option>
                     </select>
+                  </div>
+                </div>
+
+                {/* Listco Pass Access Tier (`passTier`) Selector */}
+                <div className="p-4 rounded-2xl bg-slate-800/80 border border-orange-500/30 space-y-2.5">
+                  <div className="flex items-center justify-between">
+                    <label className="text-[11px] font-bold text-orange-400 uppercase tracking-wider">
+                      Listco Pass Erişim Katmanı (`passTier`)
+                    </label>
+                    <span className="text-[10px] text-slate-400">
+                      Turnike QR kilidi ve Keşfet filtresi bu alana göre çalışır
+                    </span>
+                  </div>
+                  <div className="grid grid-cols-3 gap-2">
+                    {(
+                      [
+                        { id: 'standart', label: 'Listco Standart', desc: 'Tüm paketlere açık' },
+                        { id: 'plus', label: 'Listco Plus', desc: 'Plus, Nomad & Pro' },
+                        { id: 'pro', label: 'Listco Pro', desc: 'Yalnızca Pro üyeler' }
+                      ] as { id: VenuePassTier; label: string; desc: string }[]
+                    ).map((tierOpt) => {
+                      const active = vPassTier === tierOpt.id;
+                      return (
+                        <button
+                          key={tierOpt.id}
+                          type="button"
+                          onClick={() => setVPassTier(tierOpt.id)}
+                          className={`p-3 rounded-xl border text-left transition-all cursor-pointer ${
+                            active
+                              ? tierOpt.id === 'pro'
+                                ? 'bg-amber-400/15 border-amber-400 text-amber-300'
+                                : tierOpt.id === 'plus'
+                                  ? 'bg-orange-600/20 border-orange-500 text-orange-300'
+                                  : 'bg-slate-700 border-white text-white'
+                              : 'bg-slate-900 border-slate-700 text-slate-400 hover:border-slate-500'
+                          }`}
+                        >
+                          <div className="font-display font-bold text-xs">{tierOpt.label}</div>
+                          <div className="text-[10px] opacity-80 mt-0.5">{tierOpt.desc}</div>
+                        </button>
+                      );
+                    })}
                   </div>
                 </div>
 
@@ -2406,6 +2900,113 @@ export const SuperAdminCRMPage: React.FC = () => {
                 >
                   <Save className="w-4 h-4" />
                   <span>Yetkileri Firestore'a Kaydet</span>
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* =====================================================================
+          MODAL FOR EDITING USER SUBSCRIPTION & QUOTAS (`users/{uid}`)
+      ===================================================================== */}
+      {editingMember && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 backdrop-blur-xs p-4">
+          <div className="w-full max-w-md bg-slate-900 border border-slate-700 rounded-3xl p-6 sm:p-7 shadow-2xl space-y-5">
+            <div className="flex items-center justify-between border-b border-slate-800 pb-3">
+              <div>
+                <h3 className="font-display text-base font-extrabold text-white">
+                  Üye Paket &amp; Kota Düzenle
+                </h3>
+                <p className="text-[11px] text-slate-400 font-mono mt-0.5">
+                  {editingMember.name} · {editingMember.email}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setEditingMember(null)}
+                className="text-slate-400 hover:text-white"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            <form onSubmit={handleSaveMemberSubscription} className="space-y-4 text-xs">
+              <div>
+                <label className="block font-bold text-slate-300 uppercase mb-1">
+                  Aktif Paket (`activePlan`)
+                </label>
+                <select
+                  value={editMemberPlan}
+                  onChange={(e) => handleMemberPlanSelectChange(e.target.value as PassTier | 'none')}
+                  className="w-full px-3.5 py-2.5 rounded-xl bg-slate-800 border border-slate-700 text-white font-bold"
+                >
+                  <option value="standart">Listco Standart (8 Gün)</option>
+                  <option value="plus">Listco Plus (15 Gün)</option>
+                  <option value="pro">Listco Pro (30 Gün + 2 Lounge)</option>
+                  <option value="nomad">Nomad Weekly Pass (7 Gün)</option>
+                  <option value="none">Paket Yok (Pasif)</option>
+                </select>
+              </div>
+
+              <div>
+                <label className="block font-bold text-slate-300 uppercase mb-1">
+                  Abonelik Durumu (`subscriptionStatus`)
+                </label>
+                <select
+                  value={editMemberStatus}
+                  onChange={(e) => setEditMemberStatus(e.target.value as 'active' | 'inactive')}
+                  className="w-full px-3.5 py-2.5 rounded-xl bg-slate-800 border border-slate-700 text-white font-bold"
+                >
+                  <option value="active">🟢 Aktif</option>
+                  <option value="inactive">🔴 Pasif</option>
+                </select>
+              </div>
+
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="block font-bold text-slate-300 uppercase mb-1">
+                    Kalan Gün Hakkı
+                  </label>
+                  <input
+                    type="number"
+                    min="0"
+                    max="999"
+                    value={editMemberDays}
+                    onChange={(e) => setEditMemberDays(Number(e.target.value))}
+                    className="w-full px-3.5 py-2.5 rounded-xl bg-slate-800 border border-slate-700 text-emerald-400 font-bold"
+                  />
+                </div>
+                <div>
+                  <label className="block font-bold text-slate-300 uppercase mb-1">
+                    Kalan Lounge Hakkı
+                  </label>
+                  <input
+                    type="number"
+                    min="0"
+                    max="20"
+                    value={editMemberLounge}
+                    onChange={(e) => setEditMemberLounge(Number(e.target.value))}
+                    className="w-full px-3.5 py-2.5 rounded-xl bg-slate-800 border border-slate-700 text-amber-300 font-bold"
+                  />
+                </div>
+              </div>
+
+              <div className="pt-2 flex justify-end gap-2">
+                <button
+                  type="button"
+                  onClick={() => setEditingMember(null)}
+                  className="px-4 py-2.5 rounded-xl bg-slate-800 text-slate-300 font-bold"
+                >
+                  İptal
+                </button>
+                <button
+                  type="submit"
+                  disabled={isSavingMember}
+                  className="px-5 py-2.5 rounded-xl bg-orange-600 hover:bg-orange-700 text-white font-bold flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+                >
+                  <Save className="w-4 h-4" />
+                  <span>{isSavingMember ? 'Kaydediliyor...' : "Firestore'a Kaydet"}</span>
                 </button>
               </div>
             </form>

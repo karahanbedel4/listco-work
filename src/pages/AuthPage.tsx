@@ -72,7 +72,7 @@ export const AuthPage: React.FC = () => {
         email: 'admin@listco.work',
         company: 'listco.work Teknoloji A.Ş.',
         role: 'admin',
-        membershipTier: 'premium',
+        membershipTier: 'pro',
         membershipStatus: 'active',
         dailyPassRemaining: 999,
         totalDailyQuota: 999,
@@ -104,7 +104,7 @@ export const AuthPage: React.FC = () => {
           email: cred.user.email || email.trim(),
           company: orgName,
           role: 'member',
-          membershipTier: 'standard',
+          membershipTier: 'plus',
           membershipStatus: 'active',
           dailyPassRemaining: 15,
           totalDailyQuota: 15,
@@ -123,7 +123,7 @@ export const AuthPage: React.FC = () => {
           email: cred.user.email || email.trim(),
           company: orgName,
           role: 'member',
-          membershipTier: 'standard',
+          membershipTier: 'plus',
           membershipStatus: 'active',
           dailyPassRemaining: 15,
           totalDailyQuota: 15,
@@ -146,7 +146,7 @@ export const AuthPage: React.FC = () => {
         email: email.trim(),
         company: orgName,
         role: 'member',
-        membershipTier: 'standard',
+        membershipTier: 'plus',
         membershipStatus: 'active',
         dailyPassRemaining: 15,
         totalDailyQuota: 15,
@@ -172,7 +172,7 @@ export const AuthPage: React.FC = () => {
         email: res.user.email || '',
         company: 'Google ile Giriş',
         role: selectedRole,
-        membershipTier: selectedRole === 'partner' ? 'premium' : 'standard',
+        membershipTier: selectedRole === 'partner' ? 'pro' : 'plus',
         membershipStatus: 'active',
         dailyPassRemaining: 15,
         totalDailyQuota: 15,
@@ -192,7 +192,7 @@ export const AuthPage: React.FC = () => {
         email: 'kullanici@gmail.com',
         company: 'Google ile Giriş',
         role: selectedRole,
-        membershipTier: selectedRole === 'partner' ? 'premium' : 'standard',
+        membershipTier: selectedRole === 'partner' ? 'pro' : 'plus',
         membershipStatus: 'active',
         dailyPassRemaining: 15,
         totalDailyQuota: 15,
@@ -282,11 +282,11 @@ export const AuthPage: React.FC = () => {
 
             {/* Bottom B2B Help */}
             <div className="relative z-10 pt-4 mt-4 border-t border-white/10 flex items-center justify-between text-xs text-slate-400">
-              <span>Kurumsal B2B Danışmanı</span>
+              <span>Kurumsal Destek</span>
               <div className="flex items-center gap-3">
                 <button
                   type="button"
-                  onClick={() => showToast('📞 B2B Danışma Hattımız arandı: 0850 555 5478 (Hızlı Teklif)')}
+                  onClick={() => showToast('Kurumsal Destek Hattı: +90 534 826 65 70')}
                   className="text-emerald-400 hover:underline font-bold"
                 >
                   Bizi Arayın

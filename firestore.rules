@@ -1,55 +1,211 @@
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
-    // Helper functions
+
+    // Default deny catch-all
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // ===============================================================
+    // Helper Functions
+    // ===============================================================
     function isAuthenticated() {
       return request.auth != null;
     }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
     function isOwner(userId) {
       return isAuthenticated() && request.auth.uid == userId;
     }
 
-    // Users collection
-    match /users/{userId} {
-      allow read: if true;
-      allow write: if true; // Allows demo self-registration and profile updates
+    function isAdmin() {
+      return isAuthenticated() && (
+        request.auth.token.email == 'admin@listco.work' ||
+        (exists(/databases/$(database)/documents/users/$(request.auth.uid)) &&
+         get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin')
+      );
     }
 
-    // Venues catalog
+    function isPartner() {
+      return isAuthenticated() && (
+        exists(/databases/$(database)/documents/users/$(request.auth.uid)) &&
+        get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'partner'
+      );
+    }
+
+    function isValidEmailField(data, field) {
+      return field in data && data[field] is string && data[field].size() >= 5 && data[field].size() <= 160;
+    }
+
+    function isValidLeadCreate() {
+      let d = request.resource.data;
+      return d.keys().size() <= 40 &&
+             (isValidEmailField(d, 'email') || isValidEmailField(d, 'contactEmail')) &&
+             (!('status' in d) || d.status == 'new');
+    }
+
+    function isValidOrderCreate() {
+      let d = request.resource.data;
+      return d.keys().size() <= 40 &&
+             d.contactName is string && d.contactName.size() >= 2 && d.contactName.size() <= 120 &&
+             isValidEmailField(d, 'email') &&
+             d.totalAmount is number && d.totalAmount >= 0 &&
+             d.seats is number && d.seats >= 1 && d.seats <= 5000 &&
+             (!('status' in d) || d.status == 'pending_review');
+    }
+
+    function isValidPassTokenCreate(tokenId) {
+      let d = request.resource.data;
+      return d.keys().size() <= 20 &&
+             d.uid == request.auth.uid &&
+             d.tokenId is string && d.tokenId == tokenId &&
+             d.venueId is string && d.venueId.size() >= 1 && d.venueId.size() <= 128 &&
+             d.pin is string && d.pin.size() >= 6 && d.pin.size() <= 20 &&
+             d.expiresAt is string && d.expiresAt.size() >= 10 && d.expiresAt.size() <= 64 &&
+             d.status in ['pending', 'used'] &&
+             (d.status == 'pending' || ('tokenType' in d && d.tokenType == 'lounge'));
+    }
+
+    function isValidPassTokenStatusUpdate() {
+      let incoming = request.resource.data;
+      let existing = resource.data;
+      let changed = incoming.diff(existing).affectedKeys();
+      return existing.status == 'pending' &&
+             incoming.uid == existing.uid &&
+             incoming.tokenId == existing.tokenId &&
+             incoming.venueId == existing.venueId &&
+             incoming.pin == existing.pin &&
+             incoming.status in ['used', 'cancelled', 'expired'] &&
+             changed.hasOnly(['status', 'usedAt', 'cancelledAt', 'checkInId', 'verifiedBy']);
+    }
+
+    // ===============================================================
+    // Venues Catalog (`venues`)
+    // Public read; write restricted to authenticated Admin or Partner
+    // ===============================================================
     match /venues/{venueId} {
       allow read: if true;
-      allow write: if true; // Allows host onboarding and partner live capacity toggling
+      allow create, update: if isAdmin() || isPartner();
+      allow delete: if isAdmin();
     }
 
-    // Check-in and turnstile logs
-    match /checkins/{checkInId} {
-      allow read: if true;
-      allow create, update: if true;
-    }
-
-    // B2B and individual subscription orders
-    match /orders/{orderId} {
-      allow read, write: if true;
-    }
-
-    // Office Companies / Brands (Workinton, Kolektif House, Han Spaces, etc.)
+    // ===============================================================
+    // Office Brands / Companies (`companies`)
+    // Public read; write restricted to Admin
+    // ===============================================================
     match /companies/{companyId} {
-      allow read, write: if true;
+      allow read: if true;
+      allow write: if isAdmin();
     }
 
-    // Partner Operator Accounts & RBAC Permissions
-    match /partner_accounts/{accountId} {
-      allow read, write: if true;
+    // ===============================================================
+    // Users Profiles (`users`)
+    // Private to owner or Admin (prevent self role escalation)
+    // ===============================================================
+    match /users/{userId} {
+      allow read: if isOwner(userId) || isAdmin();
+      allow create: if isAdmin() || (
+                       isOwner(userId) &&
+                       (!('role' in request.resource.data) || request.resource.data.role == 'member')
+                     );
+      allow update: if isAdmin() || (
+                       isOwner(userId) &&
+                       (!('role' in request.resource.data) || request.resource.data.role == resource.data.role)
+                     ) || (
+                       isPartner() &&
+                       request.resource.data.diff(resource.data).affectedKeys().hasOnly(['monthlyDaysRemaining', 'dailyPassRemaining', 'updatedAt'])
+                     );
+      allow delete: if isAdmin();
     }
 
-    // Corporate & B2B Leads
+    // ===============================================================
+    // B2B / Venue / Partner Leads (`leads`)
+    // Validated public create; read/update restricted to Admin or owner
+    // ===============================================================
     match /leads/{leadId} {
-      allow read, write: if true;
+      allow create: if isValidLeadCreate();
+      allow read: if isAdmin() || (isAuthenticated() && resource.data.userId == request.auth.uid);
+      allow update, delete: if isAdmin();
     }
 
-    // Test collection for initial health check
+    // ===============================================================
+    // Proforma & Subscription Orders (`orders`)
+    // Validated public create; read/update restricted to Admin or owner
+    // ===============================================================
+    match /orders/{orderId} {
+      allow create: if isValidOrderCreate();
+      allow read: if isAdmin() || (isAuthenticated() && resource.data.userId == request.auth.uid);
+      allow update, delete: if isAdmin();
+    }
+
+    // ===============================================================
+    // Turnstile Check-Ins (`checkins`)
+    // Supports queries by uid or userId for cross-device active session sync
+    // ===============================================================
+    match /checkins/{checkInId} {
+      allow read: if isAdmin() || isPartner() || (
+                    isAuthenticated() && (
+                      resource.data.uid == request.auth.uid ||
+                      resource.data.userId == request.auth.uid
+                    )
+                  );
+      allow create: if (
+                       isAdmin() ||
+                       isPartner() ||
+                       (
+                         isAuthenticated() &&
+                         request.resource.data.uid == request.auth.uid &&
+                         request.resource.data.userId == request.auth.uid
+                       )
+                     ) &&
+                     isValidId(checkInId) &&
+                     request.resource.data.status == 'active' &&
+                     request.resource.data.keys().size() <= 24;
+      allow update: if isAdmin() || isPartner() || (
+                       isAuthenticated() &&
+                       (resource.data.uid == request.auth.uid || resource.data.userId == request.auth.uid) &&
+                       request.resource.data.uid == resource.data.uid &&
+                       request.resource.data.userId == resource.data.userId &&
+                       request.resource.data.status in ['active', 'completed']
+                     );
+      allow delete: if isAdmin();
+    }
+
+    // ===============================================================
+    // Dynamic Turnstile & Lounge Pass Tokens (`pass_tokens`)
+    // Owners create/read their own tokens; Admins & Partners verify/update status
+    // ===============================================================
+    match /pass_tokens/{tokenId} {
+      allow read: if isAdmin() || isPartner() || (
+                    isAuthenticated() && resource.data.uid == request.auth.uid
+                  );
+      allow create: if isAuthenticated() &&
+                       isValidId(tokenId) &&
+                       isValidPassTokenCreate(tokenId);
+      allow update: if isAdmin() ||
+                       (isPartner() && isValidPassTokenStatusUpdate()) ||
+                       (isAuthenticated() && resource.data.uid == request.auth.uid && isValidPassTokenStatusUpdate());
+      allow delete: if isAdmin();
+    }
+
+    // ===============================================================
+    // Partner Operator Accounts (`partner_accounts`)
+    // ===============================================================
+    match /partner_accounts/{accountId} {
+      allow read: if isAdmin() || (isAuthenticated() && resource.data.email == request.auth.token.email);
+      allow write: if isAdmin();
+    }
+
+    // ===============================================================
+    // Connection Health Check (`test`)
+    // ===============================================================
     match /test/{docId} {
-      allow read, write: if true;
+      allow read: if true;
+      allow write: if isAdmin();
     }
   }
 }

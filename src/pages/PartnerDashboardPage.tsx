@@ -33,11 +33,18 @@ import {
   Image as ImageIcon,
   Video,
   Upload,
-  Plus
+  Plus,
+  KeyRound,
+  Loader2
 } from 'lucide-react';
 import { useApp } from '../context/AppContext';
-import { Venue } from '../types';
+import { Venue, ActiveVenueCheckIn } from '../types';
 import { compressAndWatermarkImage, validateVideoUrl } from '../utils/mediaUtils';
+import {
+  verifyPassTokenAndCheckIn,
+  listenToBranchActiveCheckIns,
+  completeCheckIn
+} from '../services/firebase';
 
 export const PartnerDashboardPage: React.FC = () => {
   const {
@@ -52,7 +59,6 @@ export const PartnerDashboardPage: React.FC = () => {
     showToast,
     navigateTo,
     activeVenueCheckIns,
-    checkInMemberByPartner,
     checkOutMemberByPartner
   } = useApp();
 
@@ -85,11 +91,20 @@ export const PartnerDashboardPage: React.FC = () => {
     return () => clearInterval(timer);
   }, []);
 
-  // Camera QR Scanner State
+  // Camera QR Scanner & Live Firestore PIN Verification State
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const [isCameraActive, setIsCameraActive] = useState<boolean>(false);
   const [cameraError, setCameraError] = useState<string | null>(null);
   const [manualPinInput, setManualPinInput] = useState('');
+  const [receptionPinInput, setReceptionPinInput] = useState('');
+  const [isVerifyingPin, setIsVerifyingPin] = useState(false);
+  const [pinVerifyFeedback, setPinVerifyFeedback] = useState<{
+    type: 'success' | 'error';
+    message: string;
+    detail?: string;
+  } | null>(null);
+  const [firestoreBranchCheckIns, setFirestoreBranchCheckIns] = useState<ActiveVenueCheckIn[]>([]);
+  const [checkingOutId, setCheckingOutId] = useState<string | null>(null);
   const [lastScannedResult, setLastScannedResult] = useState<{
     name: string;
     company: string;
@@ -228,6 +243,19 @@ export const PartnerDashboardPage: React.FC = () => {
     }
   }, [selectedBranchId, venues]);
 
+  // Live Firestore listener for active check-ins in the selected branch
+  useEffect(() => {
+    setPinVerifyFeedback(null);
+    if (!selectedBranchId || !user || (user.role !== 'partner' && user.role !== 'admin')) {
+      setFirestoreBranchCheckIns([]);
+      return;
+    }
+    const unsub = listenToBranchActiveCheckIns(selectedBranchId, (records) => {
+      setFirestoreBranchCheckIns(records);
+    });
+    return () => unsub();
+  }, [selectedBranchId, user?.id, user?.role]);
+
   // Clean camera up on unmount or tab switch
   useEffect(() => {
     return () => {
@@ -256,7 +284,7 @@ export const PartnerDashboardPage: React.FC = () => {
     setCameraError(null);
     try {
       if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
-        setCameraError('Bu tarayıcı veya cihaz kamera akışını desteklemiyor. Hızlı Test butonunu kullanabilirsiniz.');
+        setCameraError('Bu tarayıcı veya cihaz kamera akışını desteklemiyor. Aşağıdaki Manuel PIN alanı ile üye girişini onaylayabilirsiniz.');
         return;
       }
       const stream = await navigator.mediaDevices.getUserMedia({
@@ -267,10 +295,10 @@ export const PartnerDashboardPage: React.FC = () => {
         videoRef.current.play();
       }
       setIsCameraActive(true);
-      showToast('Kamera açıldı! Üyenin Listco Pass QR kodunu vizörün içine tutun.');
+      showToast('Kamera açıldı. Üyenin Listco Pass QR kodunu vizörün içine tutun.');
     } catch (err) {
       console.warn('Camera stream error:', err);
-      setCameraError('Kamera izni verilmedi veya cihazda kamera bulunamadı. Hızlı Test veya Manuel PIN ile onaylayabilirsiniz.');
+      setCameraError('Kamera izni verilmedi veya cihazda kamera bulunamadı. Manuel PIN kodu ile üye girişini onaylayabilirsiniz.');
     }
   };
 
@@ -283,34 +311,78 @@ export const PartnerDashboardPage: React.FC = () => {
     setIsCameraActive(false);
   };
 
-  const handleSimulateMemberScan = (
-    memberName: string = 'Emre Yılmaz',
-    companyName: string = 'Trendyol A.Ş.',
-    tier: string = 'Premium Pass'
-  ) => {
-    playSuccessChime();
-    const desk = `Hot-Desk #${Math.floor(Math.random() * 20 + 1)}`;
-    checkInMemberByPartner(selectedBranchId, {
-      name: memberName,
-      company: companyName,
-      planTier: tier,
-      deskNumber: desk
-    });
+  const handleVerifyReceptionPin = async (rawPin: string) => {
+    const cleaned = rawPin.trim();
+    if (!cleaned || !selectedBranchId) return;
 
-    setLastScannedResult({
-      name: memberName,
-      company: companyName,
-      tier,
-      time: new Date().toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit' }),
-      desk
-    });
+    const currentVenue = venues.find((v) => v.id === selectedBranchId) || defaultVenue;
+    setIsVerifyingPin(true);
+    setPinVerifyFeedback(null);
+
+    try {
+      const result = await verifyPassTokenAndCheckIn({
+        venueId: selectedBranchId,
+        venueName: currentVenue?.name || name || 'Listco Şube',
+        pinInput: cleaned,
+        verifiedBy: user?.email || 'partner@listco.work'
+      });
+
+      if (result.ok) {
+        playSuccessChime();
+        const confirmedName = result.memberName || 'Listco Üyesi';
+        const confirmedTier = result.tierLabel || 'Standart';
+        const confirmedDesk = result.deskNumber || 'Hot-Desk';
+
+        setPinVerifyFeedback({
+          type: 'success',
+          message: `Giriş Onaylandı: ${confirmedName} — ${confirmedTier}`,
+          detail: `${confirmedDesk} atandı · Aylık erişim hakkından 1 gün düşüldü · Üye canlı listede aktif.`
+        });
+
+        setLastScannedResult({
+          name: confirmedName,
+          company: result.memberEmail || 'Listco Pass Üyesi',
+          tier: confirmedTier,
+          time: new Date().toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit' }),
+          desk: confirmedDesk
+        });
+
+        setReceptionPinInput('');
+        setManualPinInput('');
+        showToast(`✅ Giriş Onaylandı: ${confirmedName} — ${confirmedTier}`);
+      } else {
+        const errMsg = result.error || 'Kod geçersiz, kullanılmış veya süresi dolmuş';
+        setPinVerifyFeedback({
+          type: 'error',
+          message: errMsg
+        });
+        showToast(`⚠️ ${errMsg}`);
+      }
+    } finally {
+      setIsVerifyingPin(false);
+    }
   };
 
-  const handleManualPinSubmit = (e: React.FormEvent) => {
+  const handleReceptionPinSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!manualPinInput.trim()) return;
-    handleSimulateMemberScan(`Üye (PIN: ${manualPinInput.trim()})`, 'Kurumsal Üye', 'Standart Listco Pass');
-    setManualPinInput('');
+    await handleVerifyReceptionPin(receptionPinInput);
+  };
+
+  const handleManualPinSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    await handleVerifyReceptionPin(manualPinInput);
+  };
+
+  const handlePartnerCheckOut = async (member: ActiveVenueCheckIn) => {
+    setCheckingOutId(member.id);
+    try {
+      await completeCheckIn(member.id, selectedBranchId);
+      checkOutMemberByPartner(member.id);
+      setFirestoreBranchCheckIns((prev) => prev.filter((item) => item.id !== member.id));
+      showToast(`✅ ${member.userName} çıkışı onaylandı ve masa serbest bırakıldı.`);
+    } finally {
+      setCheckingOutId(null);
+    }
   };
 
   const formatDuration = (startTimestamp: number) => {
@@ -385,7 +457,7 @@ export const PartnerDashboardPage: React.FC = () => {
     }
   };
 
-  if (!user || user.role !== 'partner') {
+  if (!user || (user.role !== 'partner' && user.role !== 'admin')) {
     return (
       <div className="min-h-screen bg-slate-50 pt-28 pb-20">
         <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 space-y-12">
@@ -463,11 +535,17 @@ export const PartnerDashboardPage: React.FC = () => {
     );
   }
 
-  // Filter in-house members for selected branch
-  const currentBranchCheckIns = activeVenueCheckIns.filter(
-    (c) =>
-      c.venueId === selectedBranchId ||
-      c.venueName.toLowerCase().includes(name.toLowerCase().split(' ')[0])
+  // Merge live Firestore active check-ins for selected branch with any local check-ins (deduplicated)
+  const localBranchCheckIns = activeVenueCheckIns.filter((c) => c.venueId === selectedBranchId);
+  const checkInMap = new Map<string, ActiveVenueCheckIn>();
+  firestoreBranchCheckIns.forEach((rec) => checkInMap.set(rec.id, rec));
+  localBranchCheckIns.forEach((rec) => {
+    if (!checkInMap.has(rec.id)) {
+      checkInMap.set(rec.id, rec);
+    }
+  });
+  const currentBranchCheckIns = Array.from(checkInMap.values()).sort(
+    (a, b) => b.checkInTimestamp - a.checkInTimestamp
   );
 
   const filteredInHouseMembers = currentBranchCheckIns.filter(
@@ -654,9 +732,98 @@ export const PartnerDashboardPage: React.FC = () => {
 
         {/* TAB 1: RECEPTION QR SCANNER TERMINAL & LIVE IN-HOUSE MEMBERS */}
         {activeTab === 'terminal' && (
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
-            {/* LEFT: QR Camera Scanner & Fast Simulation (5 cols) */}
-            <div className="lg:col-span-5 bg-white rounded-3xl border border-slate-200 p-6 shadow-xs space-y-5">
+          <div className="space-y-6">
+            {/* TOP PROMINENT CARD: LIVE TURNSTILE / RECEPTION PIN VERIFICATION */}
+            <div className="bg-white rounded-3xl border-2 border-slate-200 p-6 sm:p-7 shadow-sm space-y-5">
+              <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
+                <div className="flex items-start gap-3.5">
+                  <div className="w-11 h-11 rounded-2xl bg-slate-900 text-brand-orange flex items-center justify-center shrink-0 shadow-xs">
+                    <KeyRound className="w-5 h-5" />
+                  </div>
+                  <div>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <h2 className="font-display text-lg font-extrabold text-slate-900">
+                        Turnike / Resepsiyon PIN Doğrulama
+                      </h2>
+                      <span className="text-[10px] font-bold uppercase tracking-wider px-2.5 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200">
+                        Canlı Firestore Doğrulama
+                      </span>
+                    </div>
+                    <p className="text-xs text-slate-500 mt-0.5">
+                      <span className="font-bold text-slate-700">{selectedVenueObj?.name || name}</span> şubesine gelen üyenin telefonundaki 6 haneli tek kullanımlık PIN kodunu girin.
+                    </p>
+                  </div>
+                </div>
+
+                <form
+                  onSubmit={handleReceptionPinSubmit}
+                  className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5 w-full md:w-auto"
+                >
+                  <input
+                    type="text"
+                    inputMode="numeric"
+                    maxLength={12}
+                    value={receptionPinInput}
+                    onChange={(e) => setReceptionPinInput(e.target.value)}
+                    placeholder="6 haneli PIN (Örn: 482917)"
+                    className="w-full sm:w-64 px-4 py-3 rounded-xl border-2 border-slate-300 focus:border-brand-orange focus:ring-2 focus:ring-brand-orange/20 focus:outline-none font-mono text-base font-extrabold tracking-widest text-slate-900 placeholder:font-sans placeholder:tracking-normal placeholder:font-medium placeholder:text-xs bg-slate-50"
+                  />
+                  <button
+                    type="submit"
+                    disabled={isVerifyingPin || receptionPinInput.replace(/\D/g, '').length < 6}
+                    className="px-6 py-3 rounded-xl bg-brand-orange hover:bg-orange-600 disabled:opacity-50 text-white font-display text-xs font-extrabold shadow-md transition-colors flex items-center justify-center gap-2 cursor-pointer shrink-0"
+                  >
+                    {isVerifyingPin ? (
+                      <>
+                        <Loader2 className="w-4 h-4 animate-spin" />
+                        <span>Doğrulanıyor...</span>
+                      </>
+                    ) : (
+                      <>
+                        <ShieldCheck className="w-4 h-4" />
+                        <span>Doğrula ve Giriş Ver</span>
+                      </>
+                    )}
+                  </button>
+                </form>
+              </div>
+
+              {pinVerifyFeedback && (
+                <div
+                  className={`p-4 rounded-2xl border flex items-start justify-between gap-3 ${
+                    pinVerifyFeedback.type === 'success'
+                      ? 'bg-emerald-50 border-emerald-300 text-emerald-950'
+                      : 'bg-rose-50 border-rose-300 text-rose-950'
+                  }`}
+                >
+                  <div className="flex items-start gap-3">
+                    {pinVerifyFeedback.type === 'success' ? (
+                      <CheckCircle2 className="w-5 h-5 text-emerald-600 shrink-0 mt-0.5" />
+                    ) : (
+                      <AlertCircle className="w-5 h-5 text-rose-600 shrink-0 mt-0.5" />
+                    )}
+                    <div>
+                      <p className="font-display font-extrabold text-sm">{pinVerifyFeedback.message}</p>
+                      {pinVerifyFeedback.detail && (
+                        <p className="text-xs opacity-85 mt-0.5">{pinVerifyFeedback.detail}</p>
+                      )}
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setPinVerifyFeedback(null)}
+                    className="p-1 rounded-lg hover:bg-black/5 transition-colors cursor-pointer"
+                    aria-label="Kapat"
+                  >
+                    <X className="w-4 h-4" />
+                  </button>
+                </div>
+              )}
+            </div>
+
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
+              {/* LEFT: QR Camera Scanner (5 cols) */}
+              <div className="lg:col-span-5 bg-white rounded-3xl border border-slate-200 p-6 shadow-xs space-y-5">
               <div className="flex items-center justify-between border-b border-slate-100 pb-3">
                 <div className="flex items-center gap-2">
                   <div className="w-8 h-8 rounded-lg bg-orange-100 text-brand-orange flex items-center justify-center">
@@ -666,7 +833,7 @@ export const PartnerDashboardPage: React.FC = () => {
                     <h3 className="font-display text-sm font-bold text-slate-900">
                       Danışma QR Okuyucu
                     </h3>
-                    <p className="text-[11px] text-slate-400">Multinet / Edenred Modeli Kamera</p>
+                    <p className="text-[11px] text-slate-400">Hızlı QR Doğrulama Kamerası</p>
                   </div>
                 </div>
 
@@ -744,46 +911,22 @@ export const PartnerDashboardPage: React.FC = () => {
                 </div>
               )}
 
-              {/* 1-Click Fast Member Scan Simulators for Testing */}
-              <div className="space-y-2 pt-2">
-                <span className="text-[11px] font-bold text-slate-400 uppercase tracking-wider block">
-                  Hızlı Banko Girişi Simüle Et (1-Tık Test)
-                </span>
-                <div className="grid grid-cols-2 gap-2">
-                  <button
-                    type="button"
-                    onClick={() => handleSimulateMemberScan('Canberk Öz', 'Insider', 'Premium Pass')}
-                    className="p-2.5 bg-slate-50 hover:bg-orange-50 border border-slate-200 hover:border-brand-orange rounded-xl text-left transition-all"
-                  >
-                    <p className="font-bold text-xs text-slate-900">Canberk Öz</p>
-                    <p className="text-[10px] text-slate-500">Insider · Premium Pass</p>
-                  </button>
-
-                  <button
-                    type="button"
-                    onClick={() => handleSimulateMemberScan('Selin Kaya', 'Dream Games', 'Standart Listco Pass')}
-                    className="p-2.5 bg-slate-50 hover:bg-orange-50 border border-slate-200 hover:border-brand-orange rounded-xl text-left transition-all"
-                  >
-                    <p className="font-bold text-xs text-slate-900">Selin Kaya</p>
-                    <p className="text-[10px] text-slate-500">Dream Games · Standart</p>
-                  </button>
-                </div>
-              </div>
-
               {/* Manual PIN / Code Entry */}
               <form onSubmit={handleManualPinSubmit} className="pt-2 border-t border-slate-100 flex gap-2">
                 <input
                   type="text"
+                  inputMode="numeric"
                   value={manualPinInput}
                   onChange={(e) => setManualPinInput(e.target.value)}
-                  placeholder="Üye 6 haneli Pass PIN veya ID"
-                  className="flex-1 px-3.5 py-2.5 rounded-xl border border-slate-300 text-xs font-semibold focus:outline-none focus:ring-2 focus:ring-brand-orange"
+                  placeholder="Üye 6 haneli Pass PIN kodu"
+                  className="flex-1 px-3.5 py-2.5 rounded-xl border border-slate-300 text-xs font-mono font-semibold focus:outline-none focus:ring-2 focus:ring-brand-orange"
                 />
                 <button
                   type="submit"
-                  className="px-4 py-2.5 rounded-xl bg-slate-900 hover:bg-black text-white text-xs font-bold transition-colors"
+                  disabled={isVerifyingPin}
+                  className="px-4 py-2.5 rounded-xl bg-slate-900 hover:bg-black disabled:opacity-50 text-white text-xs font-bold transition-colors cursor-pointer"
                 >
-                  Onayla
+                  {isVerifyingPin ? '...' : 'Doğrula'}
                 </button>
               </form>
 
@@ -818,11 +961,11 @@ export const PartnerDashboardPage: React.FC = () => {
                   <div className="flex items-center gap-2">
                     <span className="w-2.5 h-2.5 rounded-full bg-emerald-500 animate-pulse" />
                     <h3 className="font-display text-lg font-bold text-slate-900">
-                      Canlı İçerideki Üyeler & Süre Takibi
+                      Şu An İçeride Olan Üyeler ({inHouseCount})
                     </h3>
                   </div>
                   <p className="text-xs text-slate-500 mt-0.5">
-                    Şu anda alanda oturan üyeler, giriş saatleri ve canlı süre sayaçları.
+                    Bu şubede aktif check-in kaydı bulunan üyeler, paket katmanları ve canlı süre sayaçları.
                   </p>
                 </div>
 
@@ -832,7 +975,7 @@ export const PartnerDashboardPage: React.FC = () => {
                     type="text"
                     value={memberSearchQuery}
                     onChange={(e) => setMemberSearchQuery(e.target.value)}
-                    placeholder="Üye veya firma ara..."
+                    placeholder="Üye veya e-posta ara..."
                     className="pl-8 pr-3 py-1.5 rounded-xl border border-slate-200 text-xs focus:outline-none focus:ring-2 focus:ring-brand-orange w-full sm:w-48 bg-slate-50"
                   />
                   <Search className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2" />
@@ -842,9 +985,9 @@ export const PartnerDashboardPage: React.FC = () => {
               {/* Members List */}
               {filteredInHouseMembers.length === 0 ? (
                 <div className="p-8 text-center space-y-2 border border-dashed border-slate-200 rounded-2xl">
-                  <p className="text-sm font-bold text-slate-700">Şu an kayıtlı aktif üye yok</p>
+                  <p className="text-sm font-bold text-slate-700">Şu an içeride aktif üye bulunmuyor</p>
                   <p className="text-xs text-slate-400">
-                    Kameradan QR okutarak veya sol taraftaki hızlı simülasyonla ilk üye girişini yapabilirsiniz.
+                    Yukarıdaki Turnike / Resepsiyon PIN Doğrulama alanından üyenin 6 haneli kodunu onayladığınızda kayıt burada anlık olarak görünür.
                   </p>
                 </div>
               ) : (
@@ -894,11 +1037,16 @@ export const PartnerDashboardPage: React.FC = () => {
 
                         <button
                           type="button"
-                          onClick={() => checkOutMemberByPartner(member.id)}
-                          className="px-3.5 py-2 rounded-xl bg-red-50 hover:bg-red-100 text-red-700 text-xs font-bold flex items-center gap-1.5 transition-colors shadow-2xs"
+                          disabled={checkingOutId === member.id}
+                          onClick={() => handlePartnerCheckOut(member)}
+                          className="px-3.5 py-2 rounded-xl bg-red-50 hover:bg-red-100 disabled:opacity-50 text-red-700 text-xs font-bold flex items-center gap-1.5 transition-colors shadow-2xs cursor-pointer"
                           title="Üyenin çıkışını onayla ve masayı serbest bırak"
                         >
-                          <LogOut className="w-3.5 h-3.5" />
+                          {checkingOutId === member.id ? (
+                            <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                          ) : (
+                            <LogOut className="w-3.5 h-3.5" />
+                          )}
                           <span>Çıkış Yap</span>
                         </button>
                       </div>
@@ -914,9 +1062,10 @@ export const PartnerDashboardPage: React.FC = () => {
                   <span>Danışma & Banko Geçiş Modeli Nasıl Çalışır?</span>
                 </p>
                 <p className="leading-relaxed">
-                  Listco Pass; Multinet, Ticket ve Edenred mantığında çalışır. Üye alana girdiğinde bankodaki görevliye telefonundaki QR kodunu gösterir. Danışmadaki görevli kamerayla okuttuğu anda üyenin paketi doğrulanır, masa kontenjanı düşer ve sayaç başlatılır. Çıkarken tek tıkla çıkışı verilir.
+                  Üye alana girdiğinde telefonundaki 6 haneli tek kullanımlık Listco Pass PIN kodunu veya QR kodunu gösterir. Danışma görevlisi kodu onayladığında üyenin aktif paketi doğrulanır, aylık kotasından 1 gün düşülür ve canlı giriş kaydı oluşturulur. Çıkarken tek tıkla çıkışı tamamlanır.
                 </p>
               </div>
+            </div>
             </div>
           </div>
         )}
@@ -1019,7 +1168,7 @@ export const PartnerDashboardPage: React.FC = () => {
 
                 <div>
                   <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1">
-                    Speedtest WiFi (Mbps)
+                    İnternet Altyapı Kapasitesi (Referans)
                   </label>
                   <input
                     type="number"

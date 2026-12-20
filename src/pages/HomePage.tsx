@@ -21,7 +21,7 @@ import {
 } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 import { ImageWithFallback } from '../components/common/ImageWithFallback';
-import { MOCK_VENUES, MOCK_HOT_DEALS } from '../data/mockData';
+import { MOCK_HOT_DEALS } from '../data/mockData';
 import { useSEO } from '../hooks/useSEO';
 import { LocationPermissionModal } from '../components/common/LocationPermissionModal';
 import { TURKEY_LOCATIONS } from '../data/locationsData';
@@ -45,7 +45,8 @@ export const HomePage: React.FC = () => {
     clearLocation,
     isLocating,
     userLocation,
-    filteredVenues
+    filteredVenues,
+    venues
   } = useApp();
 
   const [activeTab, setActiveTab] = useState<'pass' | 'meeting' | 'ready_office' | 'virtual_office'>('pass');
@@ -61,7 +62,7 @@ export const HomePage: React.FC = () => {
   const [dropdownSearch, setDropdownSearch] = useState('');
 
   const getVenueCountForLocation = (city: string, district?: string) => {
-    return MOCK_VENUES.filter((v) => {
+    return venues.filter((v) => {
       if (city !== 'Tüm Türkiye' && v.city !== city) return false;
       if (district && !v.district.toLowerCase().includes(district.toLowerCase()) && !v.name.toLowerCase().includes(district.toLowerCase()) && !v.address.toLowerCase().includes(district.toLowerCase())) return false;
       return true;
@@ -114,9 +115,9 @@ export const HomePage: React.FC = () => {
         {/* Immersive Workspace Architectural Backdrop */}
         <div className="absolute inset-0 w-full h-full overflow-hidden">
           <div
-            className="absolute inset-0 w-full h-full bg-cover bg-center opacity-30"
+            className="absolute inset-0 w-full h-full bg-cover bg-center opacity-35"
             style={{
-              backgroundImage: `url('https://lh3.googleusercontent.com/aida-public/AB6AXuD1xxdSyvGfmI_UyBDnROGhu2Q7Z6mBHB8499GbjZ-SxkyypiMalSl33NMaL2K_zy4n0fGdSmff0uQXjsOkrYxPdy6b2mHQFzw5zrwrZdUphTJ1DCCEgaQlD_-jgS-lFR9eH2DJEc0aZCXvQrlutqzDAaozP5lI5niOaIiYknOXba0c4ZhhMnnHJW51-dvsLk30lTKOF2WU0dh_5srjoS86kkybfUUzZn4HX9CACXU')`
+              backgroundImage: `url('https://images.unsplash.com/photo-1497366216548-37526070297c?auto=format&fit=crop&w=1920&q=80')`
             }}
           />
           <div className="absolute inset-0 bg-gradient-to-r from-slate-950/90 via-slate-900/60 to-transparent"></div>
@@ -413,14 +414,14 @@ export const HomePage: React.FC = () => {
               <span>Tasarruf Hesapla</span>
               <span>🧮</span>
             </button>
-            <button
-              type="button"
-              onClick={() => navigateTo('checkout')}
-              className="px-5 py-2.5 rounded-xl bg-slate-900 hover:bg-black text-white text-xs font-semibold shadow-xs transition-all flex items-center gap-2 cursor-pointer"
-            >
-              <span>Kurumsal Demo</span>
-              <ArrowRight className="w-4 h-4" />
-            </button>
+              <button
+                type="button"
+                onClick={() => navigateTo('checkout')}
+                className="px-5 py-2.5 rounded-xl bg-slate-900 hover:bg-black text-white text-xs font-semibold shadow-xs transition-all flex items-center gap-2 cursor-pointer"
+              >
+                <span>Kurumsal Teklif Al</span>
+                <ArrowRight className="w-4 h-4" />
+              </button>
           </div>
         </div>
       </section>
@@ -517,7 +518,7 @@ export const HomePage: React.FC = () => {
                 className="px-6 py-3.5 rounded-xl bg-white/10 hover:bg-white/15 text-white border border-white/20 font-display text-xs font-bold flex items-center justify-center gap-2 transition-all"
               >
                 <Building2 className="w-4 h-4 text-brand-orange" />
-                <span>B2B Ekip & Şirket Teklifi Al</span>
+                <span>Kurumsal Teklif Al</span>
               </button>
             </div>
           </div>
@@ -612,7 +613,7 @@ export const HomePage: React.FC = () => {
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-            {MOCK_VENUES.slice(0, 3).map((venue) => (
+            {venues.slice(0, 3).map((venue) => (
               <div
                 key={venue.id}
                 onClick={() => navigateTo('detail', venue.id)}
@@ -630,8 +631,8 @@ export const HomePage: React.FC = () => {
                       Listco Pass
                     </div>
                     <div className="absolute bottom-3 left-3 right-3 bg-white/95 backdrop-blur-md px-3 py-1.5 rounded-xl text-xs font-semibold text-slate-800 flex items-center justify-between shadow-xs">
-                      <span>{venue.speedtestMbps} Mbps Fiber</span>
-                      <span className="text-emerald-700 font-bold">{venue.availableHotDesks} Boş Masa</span>
+                      <span>Yüksek Hızlı Fiber Wi-Fi</span>
+                      <span className="text-emerald-700 font-bold">Müsaitlik: Uygun</span>
                     </div>
                   </div>
 
@@ -651,10 +652,10 @@ export const HomePage: React.FC = () => {
 
                 <div className="px-5 pb-5 pt-2 border-t border-slate-100 flex items-center justify-between">
                   <span className="text-xs font-semibold text-slate-500">
-                    Turnike Doğrulanmış
+                    Listco Pass Geçerli
                   </span>
                   <span className="inline-flex items-center gap-1 text-xs font-bold text-brand-orange group-hover:text-orange-600 transition-colors">
-                    <span>Listco Pass ile Masanı Aç</span>
+                    <span>Şubeyi İncele</span>
                     <ArrowRight className="w-3.5 h-3.5" />
                   </span>
                 </div>
@@ -685,7 +686,7 @@ export const HomePage: React.FC = () => {
               onClick={() => navigateTo('onboarding')}
               className="px-6 py-3.5 rounded-xl bg-brand-orange hover:bg-orange-600 text-white font-display text-xs font-bold flex items-center justify-center gap-2 shadow-lg transition-all cursor-pointer"
             >
-              <span>Yeni Mekan Başvurusu Yap (/mekanini-listele)</span>
+              <span>Yeni Mekan Başvurusu Yap</span>
               <ArrowRight className="w-4 h-4" />
             </button>
             <button
@@ -693,7 +694,7 @@ export const HomePage: React.FC = () => {
               className="px-6 py-3.5 rounded-xl bg-white/10 hover:bg-white/15 text-white border border-white/20 font-display text-xs font-bold flex items-center justify-center gap-2 transition-all cursor-pointer"
             >
               <ShieldCheck className="w-4 h-4 text-orange-400" />
-              <span>İş Ortağı Portal Girişi (/is-ortakligi-portali)</span>
+              <span>İş Ortağı Portal Girişi</span>
             </button>
           </div>
         </div>
@@ -702,10 +703,10 @@ export const HomePage: React.FC = () => {
       {/* HOW IT WORKS (NASIL ÇALIŞIR) */}
       <section className="py-12 sm:py-16 max-w-[1240px] mx-auto px-4 sm:px-6 lg:px-8 text-center">
         <h2 className="font-display text-2xl sm:text-3xl font-extrabold text-slate-900 mb-3">
-          3 Adımda Masanızda Çalışmaya Başlayın
+          3 Adımda Çalışmaya Başlayın
         </h2>
         <p className="text-slate-500 text-sm max-w-xl mx-auto mb-10">
-          Geleneksel sözleşmeler, depozitolar ve telefon görüşmelerine veda edin.
+          Geleneksel ofis sözleşmeleri, depozitolar ve uzun onay süreçleri olmadan esnek çalışın.
         </p>
 
         <div className="grid grid-cols-1 md:grid-cols-3 gap-6 sm:gap-8">
@@ -715,7 +716,7 @@ export const HomePage: React.FC = () => {
             </div>
             <h3 className="font-display text-base font-bold text-slate-900">Mekanını Seç</h3>
             <p className="text-xs text-slate-500 leading-relaxed">
-              Konumuna ve ihtiyacına en uygun şubeyi anlık doluluk ve internet hızına göre haritada keşfet.
+              Konumuna ve çalışma ihtiyaçlarına en uygun şubeyi Türkiye genelindeki ağımızda keşfet.
             </p>
           </div>
 
@@ -723,9 +724,9 @@ export const HomePage: React.FC = () => {
             <div className="w-12 h-12 rounded-xl bg-blue-50 text-blue-600 font-display text-lg font-extrabold flex items-center justify-center mx-auto">
               02
             </div>
-            <h3 className="font-display text-base font-bold text-slate-900">Turnikeden QR ile Geç</h3>
+            <h3 className="font-display text-base font-bold text-slate-900">QR Kod ile Giriş Yap</h3>
             <p className="text-xs text-slate-500 leading-relaxed">
-              Mekana vardığında telefonundaki 5 dakikalık canlı turnike kodunu okut; kapı saniyeler içinde açılsın.
+              Mekana vardığında telefonundaki Listco Pass QR kodunu danışmada göster ve hemen giriş yap.
             </p>
           </div>
 
@@ -733,9 +734,9 @@ export const HomePage: React.FC = () => {
             <div className="w-12 h-12 rounded-xl bg-emerald-50 text-emerald-600 font-display text-lg font-extrabold flex items-center justify-center mx-auto">
               03
             </div>
-            <h3 className="font-display text-base font-bold text-slate-900">Masanı Kap & Üret</h3>
+            <h3 className="font-display text-base font-bold text-slate-900">İşine Odaklan</h3>
             <p className="text-xs text-slate-500 leading-relaxed">
-              Ergonomik sandalyeni seç, gigabit Wi-Fi'a bağlan ve ücretsiz barista kahveni yudumlayarak çalış.
+              Ergonomik masanı seç, yüksek hızlı fiber Wi-Fi ağına bağlan ve barista kahveni yudumlayarak çalış.
             </p>
           </div>
         </div>

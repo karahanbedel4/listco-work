@@ -20,7 +20,6 @@ import { VenueDetailPage } from './pages/VenueDetailPage';
 import { SubscriptionsPage } from './pages/SubscriptionsPage';
 import { UserDashboardPage } from './pages/UserDashboardPage';
 import { PartnerDashboardPage } from './pages/PartnerDashboardPage';
-import { GmailCenterPage } from './pages/GmailCenterPage';
 import { SuperAdminCRMPage } from './pages/SuperAdminCRMPage';
 import { IsOrtakligiPortaliPage } from './pages/IsOrtakligiPortaliPage';
 
@@ -37,7 +36,7 @@ const ScreenRouter: React.FC = () => {
   } = useApp();
 
   return (
-    <div className="flex flex-col min-h-screen">
+    <div className="flex flex-col min-h-screen overflow-x-hidden">
       <Header />
 
       {/* Smart Active Session Sticky Alert Bar (Strictly Single Line, Compact) */}
@@ -90,7 +89,6 @@ const ScreenRouter: React.FC = () => {
         {currentScreen === 'pricing' && <SubscriptionsPage />}
         {currentScreen === 'dashboard' && <UserDashboardPage />}
         {currentScreen === 'partner' && <PartnerDashboardPage />}
-        {currentScreen === 'gmail-center' && <GmailCenterPage />}
         {currentScreen === 'admin-crm' && <SuperAdminCRMPage />}
         {currentScreen === 'is-ortakligi-portali' && <IsOrtakligiPortaliPage />}
       </main>

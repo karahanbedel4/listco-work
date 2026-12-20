@@ -1,36 +1,32 @@
 import React, { useState } from 'react';
 import {
-  Building2,
   MapPin,
   Wifi,
-  Volume2,
   Coffee,
   CheckCircle2,
   ChevronRight,
   ChevronLeft,
   ShieldCheck,
   Zap,
-  Sliders,
-  DollarSign,
-  AlertCircle,
-  Sparkles,
-  Layers,
-  Clock,
-  Laptop,
   Image as ImageIcon,
   Video,
   Upload,
   Play,
   X,
   Check,
-  Plus
+  Plus,
+  Building2,
+  User,
+  Mail,
+  Phone,
+  FileText,
+  ArrowRight
 } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 import { compressAndWatermarkImage } from '../utils/mediaUtils';
-import { updateVenueInFirestore } from '../services/firebase';
+import { generateReferenceNo } from '../services/firebase';
 import { Venue } from '../types';
 
-// High-definition curated presets for workspace imagery
 const PRESET_COWORKING_PHOTOS = [
   {
     id: 'open-space',
@@ -52,37 +48,41 @@ const PRESET_COWORKING_PHOTOS = [
   },
   {
     id: 'meeting-room',
-    label: 'Akustik Akıllı Toplantı Odası',
+    label: 'Akustik Toplantı Odası',
     url: 'https://images.unsplash.com/photo-1504384308090-c894fdcc538d?auto=format&fit=crop&w=1200&q=80',
     tag: 'Toplantı'
   },
   {
     id: 'private-office',
-    label: 'Özel Yönetici & Ekip Odası',
+    label: 'Özel Ekip & Hazır Ofis',
     url: 'https://images.unsplash.com/photo-1497366811353-6870744d04b2?auto=format&fit=crop&w=1200&q=80',
     tag: 'Hazır Ofis'
   },
   {
     id: 'terrace-view',
-    label: 'Panoramik Şehir Manzaralı Teras',
+    label: 'Manzaralı Teras Çalışma Alanı',
     url: 'https://images.unsplash.com/photo-1517502884422-41eaead166d4?auto=format&fit=crop&w=1200&q=80',
     tag: 'Teras'
   }
 ];
 
 export const OnboardingPage: React.FC = () => {
-  const { navigateTo, showToast, addNewVenue, user } = useApp();
+  const { navigateTo, showToast, addNewVenue, addCorporateLead, user } = useApp();
 
   const [step, setStep] = useState<number>(1);
+  const [submittedRef, setSubmittedRef] = useState<string | null>(null);
 
-  // Form State - Step 1
-  const [branchName, setBranchName] = useState('Kolektif House Ataşehir');
+  // Step 1: Venue & Authorized Contact (clean empty defaults)
+  const [branchName, setBranchName] = useState('');
   const [city, setCity] = useState('İstanbul');
-  const [district, setDistrict] = useState('Ataşehir');
-  const [address, setAddress] = useState('Barbaros Mah. Mor Sümbül Sok. No:5, Ataşehir / İstanbul');
-  const [openHours, setOpenHours] = useState('08:00 - 21:00');
+  const [district, setDistrict] = useState('');
+  const [address, setAddress] = useState('');
+  const [openHours, setOpenHours] = useState('08:30 - 20:00');
+  const [contactName, setContactName] = useState(user?.name || '');
+  const [contactEmail, setContactEmail] = useState(user?.email || '');
+  const [contactPhone, setContactPhone] = useState('');
 
-  // Form State - Step 2 (Visual Media & Video)
+  // Step 2: Media & Video
   const [coverImage, setCoverImage] = useState<string>(PRESET_COWORKING_PHOTOS[0].url);
   const [galleryImages, setGalleryImages] = useState<string[]>([
     PRESET_COWORKING_PHOTOS[0].url,
@@ -90,25 +90,37 @@ export const OnboardingPage: React.FC = () => {
     PRESET_COWORKING_PHOTOS[3].url
   ]);
   const [customImageUrl, setCustomImageUrl] = useState('');
-  const [videoUrl, setVideoUrl] = useState('https://www.youtube.com/watch?v=ScMzIvxBSi4');
+  const [videoUrl, setVideoUrl] = useState('');
   const [activePreviewImageIndex, setActivePreviewImageIndex] = useState(0);
   const [isVideoModalOpen, setIsVideoModalOpen] = useState(false);
 
-  // Step 3 metrics
-  const [downloadSpeed, setDownloadSpeed] = useState<number>(850);
-  const [noiseLevel, setNoiseLevel] = useState<number>(44);
-  const [boothCount, setBoothCount] = useState<number>(4);
+  // Step 3: Amenities & Workspace Features (honest standards, no fake sensor telemetry)
+  const [hasHighSpeedFiber, setHasHighSpeedFiber] = useState<boolean>(true);
+  const [hasQuietArea, setHasQuietArea] = useState<boolean>(true);
   const [hasBarista, setHasBarista] = useState<boolean>(true);
-  const [hasParking, setHasParking] = useState<boolean>(true);
+  const [hasParking, setHasParking] = useState<boolean>(false);
+  const [hasMeetingRooms, setHasMeetingRooms] = useState<boolean>(true);
+  const [hasPrivateOffices, setHasPrivateOffices] = useState<boolean>(true);
+  const [boothCount, setBoothCount] = useState<number>(2);
 
-  // Step 4 capacity & reception check-in
-  const [dailyHotDeskQuota, setDailyHotDeskQuota] = useState<number>(20);
+  // Step 4: Capacity & Reception QR
+  const [dailyHotDeskQuota, setDailyHotDeskQuota] = useState<number>(15);
   const [autoCloseThreshold, setAutoCloseThreshold] = useState<number>(85);
   const [hourlyMeetingPrice, setHourlyMeetingPrice] = useState<number>(450);
-  const [checkInMethod, setCheckInMethod] = useState('Danışma QR Terminali (Multinet Modeli - Tavsiye Edilen)');
+  const [checkInMethod, setCheckInMethod] = useState('Danışma QR Terminali');
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   const handleNext = () => {
+    if (step === 1) {
+      if (!branchName.trim() || !district.trim() || !address.trim()) {
+        showToast('Lütfen şube adı, ilçe ve açık adres bilgilerini eksiksiz doldurun.');
+        return;
+      }
+      if (!contactName.trim() || !contactEmail.trim() || !contactPhone.trim()) {
+        showToast('Lütfen yetkili ad soyad, e-posta ve telefon bilgilerini girin.');
+        return;
+      }
+    }
     if (step < 4) {
       setStep(step + 1);
       window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -131,8 +143,8 @@ export const OnboardingPage: React.FC = () => {
       setCoverImage(processed);
       setActivePreviewImageIndex(0);
       setCustomImageUrl('');
-      showToast('⚡ Fotoğraf sıkıştırıldı, 1MB altına düşürüldü, listco.work bandı eklendi ve kaydedildi!');
-    } catch (err) {
+      showToast('Fotoğraf optimize edildi ve galeriye eklendi.');
+    } catch {
       showToast('Görsel işlenirken hata oluştu.');
     }
   };
@@ -141,7 +153,7 @@ export const OnboardingPage: React.FC = () => {
     const file = e.target.files?.[0];
     if (file) {
       if (file.size > 5 * 1024 * 1024) {
-        showToast('⚠️ Dosya çok büyük (Max 5MB). Lütfen daha küçük bir görsel seçin.');
+        showToast('Dosya boyutu en fazla 5MB olabilir.');
         return;
       }
       try {
@@ -149,9 +161,9 @@ export const OnboardingPage: React.FC = () => {
         setGalleryImages((prev) => [processed, ...prev]);
         setCoverImage(processed);
         setActivePreviewImageIndex(0);
-        showToast('⚡ Fotoğraf sıkıştırıldı, listco.work bandı işlendi ve veritabanına eklendi!');
-      } catch (err) {
-        showToast('Dosya sıkıştırma hatası.');
+        showToast('Fotoğraf yüklendi ve galeriye eklendi.');
+      } catch {
+        showToast('Dosya yüklenirken hata oluştu.');
       }
     }
   };
@@ -165,8 +177,8 @@ export const OnboardingPage: React.FC = () => {
       setCoverImage(processed);
       const idx = galleryImages.indexOf(processed);
       setActivePreviewImageIndex(idx >= 0 ? idx : 0);
-      showToast('⚡ Kapak fotoğrafı güncellendi ve listco.work bandı uygulandı!');
-    } catch (err) {
+      showToast('Kapak fotoğrafı güncellendi.');
+    } catch {
       showToast('Görsel seçilemedi.');
     }
   };
@@ -185,108 +197,176 @@ export const OnboardingPage: React.FC = () => {
   };
 
   const handleSubmitBranch = async () => {
-    setIsSubmitting(true);
-    const newVenueId = 'venue_' + branchName.toLowerCase().replace(/[^a-z0-9]+/g, '_') + '_' + Date.now();
-    const detectedBrand = branchName.split(' ')[0] || 'Workinton';
-    const newVenue: Venue = {
-      id: newVenueId,
-      slug: branchName.toLowerCase().replace(/[^a-z0-9]+/g, '-'),
-      companyId: `comp_${detectedBrand.toLowerCase()}`,
-      brandName: user?.company || detectedBrand,
-      name: branchName,
-      description: `${city} ${district} bölgesinde yüksek hızlı fiber internet ve akustik çalışma alanlarıyla donatılmış prestijli şube.`,
-      city: city,
-      district: district,
-      address: address,
-      shortLocation: `${district}, ${city}`,
-      isPopularHub: true,
-      supportedModels: ['listco_pass', 'private_office', 'meeting_room', 'virtual_office'],
-      status: 'active',
-      dailyPassQuota: dailyHotDeskQuota,
-      coverImage: coverImage,
-      galleryImages: galleryImages,
-      videoUrl: videoUrl,
-      openHours: openHours,
-      speedtestMbps: downloadSpeed,
-      noiseLevelDb: noiseLevel,
-      rating: 4.9,
-      reviewCount: 1,
-      metroDistanceText: 'Metro çıkışı 1 dk',
-      reviews: [],
-      availableHotDesks: dailyHotDeskQuota,
-      totalHotDesks: dailyHotDeskQuota,
-      currentOccupancyRate: 15,
-      instantTurnstileAccess: true,
-      verifiedPartner: true,
-      passTierRequired: 'standard',
-      features: {
-        baristaCoffee: hasBarista,
-        highSpeedFiber: true,
-        quietBooths: boothCount > 0,
-        parking: hasParking,
-        terrace: true,
-        lounge: true
-      },
-      perks: [
-        hasBarista ? 'Barista Kahve' : 'Kahve',
-        `${downloadSpeed} Mbps Fiber`,
-        hasParking ? 'Otopark' : 'Merkezi Konum',
-        'QR Turnike'
-      ],
-      coordinates: {
-        lat: city === 'Ankara' ? 39.9334 : city === 'İzmir' ? 38.4237 : 41.0082,
-        lng: city === 'Ankara' ? 32.8597 : city === 'İzmir' ? 27.1428 : 28.9784,
-        xPercent: 50,
-        yPercent: 50
-      },
-      hourlyMeetingPrice: hourlyMeetingPrice,
-      dailyGuestPrice: 450,
-      monthlyReadyOfficePrice: 24000,
-      monthlyVirtualOfficePrice: 1850,
-      subUnits: [
-        {
-          id: 'sub_1',
-          name: 'Hot Desk Alanı',
-          type: 'hotdesk',
-          capacity: dailyHotDeskQuota,
-          hourlyPrice: 150,
-          includedInPass: true,
-          passTypes: ['standard', 'premium'],
-          features: ['Fiber İnternet', 'Priz', 'Ergonomik Masa'],
-          imageUrl: coverImage
-        },
-        {
-          id: 'sub_2',
-          name: 'Akustik Toplantı Odası',
-          type: 'meeting',
-          capacity: 8,
-          hourlyPrice: hourlyMeetingPrice,
-          includedInPass: false,
-          passTypes: ['premium'],
-          features: ['Sunum Ekranı', 'Whiteboard', 'Akustik Yalıtım'],
-          imageUrl: coverImage
-        },
-        {
-          id: 'sub_3',
-          name: '6 Kişilik Hazır Ofis',
-          type: 'private',
-          capacity: 6,
-          hourlyPrice: 950,
-          includedInPass: false,
-          passTypes: ['premium'],
-          features: ['7/24 Kartlı Giriş', 'Yasal Adres', 'Sekreterya'],
-          imageUrl: coverImage
-        }
-      ]
-    };
+    if (!branchName.trim() || !district.trim() || !contactName.trim() || !contactEmail.trim()) {
+      showToast('Lütfen Adım 1 üzerindeki mekan ve yetkili iletişim bilgilerini tamamlayın.');
+      setStep(1);
+      return;
+    }
 
-    await addNewVenue(newVenue, user?.email || 'partner@listco.work');
-    setIsSubmitting(false);
-    showToast('🎉 Tebrikler! Şubeniz ve medya dosyalarınız Firebase veritabanına kalıcı olarak kaydedildi!');
-    navigateTo('partner');
+    setIsSubmitting(true);
+    const refNo = generateReferenceNo();
+
+    const selectedPerks = [
+      hasHighSpeedFiber ? 'Yüksek Hızlı Fiber Wi-Fi' : null,
+      hasQuietArea ? 'Sessiz Çalışma Alanı' : null,
+      hasBarista ? 'Barista Kahve' : null,
+      hasParking ? 'Otopark / Vale' : null,
+      hasMeetingRooms ? 'Toplantı Odası' : null,
+      hasPrivateOffices ? 'Hazır Ofis' : null,
+      'Listco Pass Geçerli'
+    ].filter(Boolean) as string[];
+
+    try {
+      // 1. Always submit a real partner application lead to Firestore `leads`
+      const detectedBrandName = branchName.trim().split(' ')[0] || 'Partner';
+      await addCorporateLead({
+        id: `lead_partner_${Date.now()}`,
+        referenceNo: refNo,
+        type: 'partner_application',
+        companyName: branchName.trim(),
+        contactPerson: contactName.trim(),
+        contactName: contactName.trim(),
+        contactEmail: contactEmail.trim(),
+        email: contactEmail.trim(),
+        contactPhone: contactPhone.trim(),
+        phone: contactPhone.trim(),
+        requestedModel: 'partner_application',
+        targetVenueId: 'new_partner_submission',
+        targetVenueName: `${branchName.trim()} (${district.trim()}, ${city})`,
+        targetBrandName: user?.company || detectedBrandName,
+        city,
+        teamSize: dailyHotDeskQuota,
+        status: 'new',
+        estimatedMonthlyBudgetTRY: 0,
+        notes: `Mekan Başvurusu | Adres: ${address.trim()} | Çalışma Saatleri: ${openHours} | Günlük Pass Kotası: ${dailyHotDeskQuota} | Toplantı Odası: ₺${hourlyMeetingPrice}/saat | Geçiş Yöntemi: ${checkInMethod} | Olanaklar: ${selectedPerks.join(', ')}`,
+        userId: user?.id,
+        createdAt: new Date().toISOString()
+      });
+
+      // 2. If logged in as Admin or Partner, also create the venue directly in Firestore `venues`
+      if (user?.role === 'admin' || user?.role === 'partner') {
+        const cleanSlug = branchName
+          .trim()
+          .toLowerCase()
+          .replace(/[^a-z0-9]+/g, '-')
+          .replace(/(^-|-$)/g, '');
+        const newVenueId = `venue_${cleanSlug || 'sube'}_${Date.now()}`;
+        const detectedBrand = branchName.trim().split(' ')[0] || 'Listco Partner';
+
+        const supportedModels: Venue['supportedModels'] = ['listco_pass'];
+        if (hasPrivateOffices) supportedModels.push('private_office', 'virtual_office');
+        if (hasMeetingRooms) supportedModels.push('meeting_room');
+
+        const newVenue: Venue = {
+          id: newVenueId,
+          slug: cleanSlug || newVenueId,
+          companyId: `comp_${detectedBrand.toLowerCase()}`,
+          brandName: user?.company || detectedBrand,
+          name: branchName.trim(),
+          description: `${city} ${district.trim()} bölgesinde yüksek hızlı fiber internet ve konforlu ortak çalışma alanlarıyla hizmet veren ofis şubesi.`,
+          city,
+          district: district.trim(),
+          address: address.trim(),
+          shortLocation: `${district.trim()}, ${city}`,
+          isPopularHub: false,
+          supportedModels,
+          status: 'active',
+          dailyPassQuota: dailyHotDeskQuota,
+          coverImage,
+          galleryImages,
+          videoUrl: videoUrl.trim() || undefined,
+          openHours: openHours.trim(),
+          speedtestMbps: 500,
+          noiseLevelDb: 42,
+          rating: 4.9,
+          reviewCount: 0,
+          metroDistanceText: 'Merkezi Ulaşım',
+          reviews: [],
+          availableHotDesks: dailyHotDeskQuota,
+          totalHotDesks: dailyHotDeskQuota,
+          currentOccupancyRate: 0,
+          instantTurnstileAccess: true,
+          verifiedPartner: true,
+          passTier: 'standart',
+          passTierRequired: 'standart',
+          features: {
+            baristaCoffee: hasBarista,
+            highSpeedFiber: hasHighSpeedFiber,
+            quietBooths: hasQuietArea && boothCount > 0,
+            parking: hasParking,
+            terrace: false,
+            lounge: true
+          },
+          perks: selectedPerks,
+          coordinates: {
+            lat: city === 'Ankara' ? 39.9334 : city === 'İzmir' ? 38.4237 : 41.0082,
+            lng: city === 'Ankara' ? 32.8597 : city === 'İzmir' ? 27.1428 : 28.9784,
+            xPercent: 50,
+            yPercent: 50
+          },
+          hourlyMeetingPrice,
+          dailyGuestPrice: 450,
+          monthlyReadyOfficePrice: 24000,
+          monthlyVirtualOfficePrice: 1850,
+          subUnits: [
+            {
+              id: 'sub_1',
+              name: 'Açık Çalışma Masası (Hot-Desk)',
+              type: 'hotdesk',
+              capacity: dailyHotDeskQuota,
+              hourlyPrice: 150,
+              includedInPass: true,
+              passTypes: ['standart', 'plus', 'pro'],
+              features: ['Yüksek Hızlı Fiber Wi-Fi', 'Priz', 'Ergonomik Masa'],
+              imageUrl: coverImage
+            },
+            ...(hasMeetingRooms
+              ? [
+                  {
+                    id: 'sub_2',
+                    name: 'Toplantı Odası',
+                    type: 'meeting' as const,
+                    capacity: 8,
+                    hourlyPrice: hourlyMeetingPrice,
+                    includedInPass: false,
+                    passTypes: ['plus' as const, 'pro' as const],
+                    features: ['Sunum Ekranı', 'Whiteboard', 'Akustik Yalıtım'],
+                    imageUrl: coverImage
+                  }
+                ]
+              : []),
+            ...(hasPrivateOffices
+              ? [
+                  {
+                    id: 'sub_3',
+                    name: 'Özel Hazır Ofis',
+                    type: 'private' as const,
+                    capacity: 6,
+                    hourlyPrice: 950,
+                    includedInPass: false,
+                    passTypes: ['pro' as const],
+                    features: ['Kartlı Giriş', 'Yasal Adres', 'Sekreterya'],
+                    imageUrl: coverImage
+                  }
+                ]
+              : [])
+          ]
+        };
+
+        await addNewVenue(newVenue, user.email || contactEmail.trim());
+      }
+
+      setSubmittedRef(refNo);
+      showToast(`Başvurunuz başarıyla alındı. Referans No: ${refNo}`);
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    } catch (err) {
+      console.error('Partner onboarding error:', err);
+      showToast('Başvuru kaydedilirken bir sorun oluştu. Lütfen tekrar deneyin.');
+    } finally {
+      setIsSubmitting(false);
+    }
   };
 
-  // Extract YouTube ID for embed preview
   const getYouTubeEmbedUrl = (url: string) => {
     if (!url) return null;
     const match = url.match(/(?:youtu\.be\/|youtube\.com\/(?:embed\/|v\/|watch\?v=|watch\?.+&v=))([\w-]{11})/);
@@ -295,21 +375,87 @@ export const OnboardingPage: React.FC = () => {
 
   const activeDisplayImage = galleryImages[activePreviewImageIndex] || coverImage;
 
+  // Success Screen
+  if (submittedRef) {
+    return (
+      <div className="min-h-screen bg-slate-50 pt-24 pb-20">
+        <div className="max-w-2xl mx-auto px-4 sm:px-6">
+          <div className="bg-white rounded-3xl border border-slate-200 p-8 sm:p-10 shadow-sm text-center space-y-6">
+            <div className="w-16 h-16 rounded-2xl bg-emerald-50 border border-emerald-200 flex items-center justify-center mx-auto">
+              <CheckCircle2 className="w-9 h-9 text-emerald-600" />
+            </div>
+
+            <div className="space-y-2">
+              <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-slate-100 text-slate-700 text-xs font-bold">
+                <FileText className="w-3.5 h-3.5 text-brand-orange" />
+                Referans No: {submittedRef}
+              </span>
+              <h1 className="font-display text-2xl sm:text-3xl font-extrabold text-slate-900">
+                Mekan Başvurunuz Başarıyla Alındı
+              </h1>
+              <p className="text-sm text-slate-600 leading-relaxed max-w-lg mx-auto">
+                <strong>{branchName}</strong> şubeniz için iş ortaklığı kaydınız sistemimize işlendi. Partner operasyon ekibimiz{' '}
+                <strong>{contactPhone}</strong> üzerinden sizinle iletişime geçerek mekan doğrulama ve QR terminal kurulumunu tamamlayacaktır.
+              </p>
+            </div>
+
+            <div className="bg-slate-50 rounded-2xl border border-slate-200 p-4 text-left text-xs space-y-2">
+              <div className="flex justify-between">
+                <span className="text-slate-500">Şube Adı</span>
+                <span className="font-bold text-slate-900">{branchName}</span>
+              </div>
+              <div className="flex justify-between">
+                <span className="text-slate-500">Konum</span>
+                <span className="font-semibold text-slate-800">{district}, {city}</span>
+              </div>
+              <div className="flex justify-between">
+                <span className="text-slate-500">Günlük Pass Kotası</span>
+                <span className="font-semibold text-slate-800">{dailyHotDeskQuota} Masa / Gün</span>
+              </div>
+              <div className="flex justify-between">
+                <span className="text-slate-500">Yetkili</span>
+                <span className="font-semibold text-slate-800">{contactName} ({contactEmail})</span>
+              </div>
+            </div>
+
+            <div className="flex flex-col sm:flex-row items-center justify-center gap-3 pt-2">
+              <button
+                type="button"
+                onClick={() => navigateTo(user?.role === 'partner' || user?.role === 'admin' ? 'partner' : 'home')}
+                className="w-full sm:w-auto px-6 py-3 rounded-xl bg-slate-900 hover:bg-black text-white font-bold text-sm flex items-center justify-center gap-2 transition-colors"
+              >
+                <span>{user?.role === 'partner' || user?.role === 'admin' ? 'Partner Paneline Dön' : 'Ana Sayfaya Dön'}</span>
+                <ArrowRight className="w-4 h-4" />
+              </button>
+              <button
+                type="button"
+                onClick={() => navigateTo('discovery')}
+                className="w-full sm:w-auto px-6 py-3 rounded-xl bg-white border border-slate-300 hover:bg-slate-50 text-slate-700 font-bold text-sm transition-colors"
+              >
+                Mekanları İncele
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div className="min-h-screen bg-slate-50 pt-24 pb-16">
       <div className="max-w-[1240px] mx-auto px-4 sm:px-6 lg:px-8">
-        {/* Top Header Badge & Title */}
+        {/* Top Header */}
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-8">
           <div>
             <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-orange-50 text-brand-orange text-xs font-bold tracking-wider uppercase mb-2">
-              <span className="w-2 h-2 rounded-full bg-brand-orange animate-ping" />
-              Partner Portal · Şube & Görsel Sihirbazı
+              <Building2 className="w-3.5 h-3.5" />
+              Mekan Ekle · Partner Kayıt Akışı
             </div>
             <h1 className="font-display text-2xl sm:text-3xl font-extrabold text-slate-900 tracking-tight">
-              Yeni Şube, Görsel & Kapasite Kayıt Akışı
+              Çalışma Alanınızı listco.work Ağına Ekleyin
             </h1>
             <p className="text-slate-600 text-sm mt-1">
-              Listco Pass™ ağına katılmak için şube fotoğraflarını, tanıtım videosunu, kapasitesini ve danışma QR sistemini yapılandırın.
+              Mekan bilgilerinizi, fotoğraflarınızı ve günlük Pass kontenjanınızı tanımlayarak kurumsal ağımıza başvurun.
             </p>
           </div>
 
@@ -318,23 +464,20 @@ export const OnboardingPage: React.FC = () => {
               <ShieldCheck className="w-5 h-5" />
             </div>
             <div>
-              <p className="text-[11px] text-slate-400 font-semibold uppercase">Doğrulama Durumu</p>
-              <p className="text-xs font-bold text-slate-900 flex items-center gap-1">
-                <span>Kurumsal Partner</span>
-                <CheckCircle2 className="w-3.5 h-3.5 text-emerald-500 fill-emerald-500" />
-              </p>
+              <p className="text-[11px] text-slate-400 font-semibold uppercase">Sıfır Listeleme Ücreti</p>
+              <p className="text-xs font-bold text-slate-900">Kullanım Bazlı Hak Ediş</p>
             </div>
           </div>
         </div>
 
         {/* 4-Step Progress Tracker */}
         <div className="bg-white rounded-2xl p-4 sm:p-6 border border-slate-200 shadow-xs mb-8">
-          <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+          <div className="grid grid-cols-2 md:grid-cols-4 gap-3 sm:gap-4">
             {[
-              { num: 1, title: 'Konum & Bilgiler', desc: 'Adres & Çalışma Saatleri' },
-              { num: 2, title: 'Fotoğraf & Video', desc: 'Görseller & Tanıtım Videosu' },
-              { num: 3, title: 'Deneyim Metrikleri', desc: 'Speedtest & Akustik dB' },
-              { num: 4, title: 'Kapasite & Danışma QR', desc: 'Multinet Modeli Giriş & Yayın' }
+              { num: 1, title: 'Konum & Yetkili', desc: 'Şube Adresi ve İletişim' },
+              { num: 2, title: 'Fotoğraf & Video', desc: 'Görseller ve Tanıtım' },
+              { num: 3, title: 'Olanaklar', desc: 'Altyapı ve Çalışma Alanları' },
+              { num: 4, title: 'Kapasite & Onay', desc: 'Kota, Fiyat ve Başvuru' }
             ].map((s) => (
               <div
                 key={s.num}
@@ -344,7 +487,7 @@ export const OnboardingPage: React.FC = () => {
                     ? 'border-brand-orange bg-orange-50/50 ring-1 ring-brand-orange'
                     : step > s.num
                     ? 'border-emerald-200 bg-emerald-50/30'
-                    : 'border-slate-200 bg-slate-50 opacity-60'
+                    : 'border-slate-200 bg-slate-50 opacity-70'
                 }`}
               >
                 <div className="flex items-center justify-between mb-1.5">
@@ -368,32 +511,32 @@ export const OnboardingPage: React.FC = () => {
           </div>
         </div>
 
-        {/* Form Body Split: 7 Cols Inputs, 5 Cols Live Preview */}
+        {/* Form Body Split */}
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
           {/* Main Form (7 cols) */}
           <div className="lg:col-span-7 bg-white rounded-2xl border border-slate-200 p-6 sm:p-8 shadow-xs">
-            {/* STEP 1: Konum & Temel Bilgiler */}
+            {/* STEP 1 */}
             {step === 1 && (
-              <div className="space-y-6 animate-in fade-in duration-200">
+              <div className="space-y-5">
                 <div className="border-b border-slate-100 pb-4">
                   <h3 className="font-display text-lg font-bold text-slate-900">
-                    Adım 1: Şube Konumu ve Çalışma Saatleri
+                    Adım 1: Şube Bilgileri ve Yetkili İletişim
                   </h3>
                   <p className="text-xs text-slate-500 mt-1">
-                    Üyelerin mekanınızı haritada kolayca bulabilmesi için konum ve açık saatleri girin.
+                    Üyelerin mekanınızı kolayca bulabilmesi için konum bilgilerini ve operasyon yetkilisi iletişimini girin.
                   </p>
                 </div>
 
                 <div>
                   <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">
-                    Şube / Coworking Ticari Adı *
+                    Şube / Mekan Adı *
                   </label>
                   <input
                     type="text"
                     value={branchName}
                     onChange={(e) => setBranchName(e.target.value)}
                     className="w-full px-4 py-3 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-brand-orange"
-                    placeholder="Örn: Kolektif House Maslak"
+                    placeholder="Örn: Maslak Çalışma Merkezi"
                   />
                 </div>
 
@@ -412,6 +555,8 @@ export const OnboardingPage: React.FC = () => {
                       <option value="İzmir">İzmir</option>
                       <option value="Bursa">Bursa</option>
                       <option value="Antalya">Antalya</option>
+                      <option value="Kocaeli">Kocaeli</option>
+                      <option value="Eskişehir">Eskişehir</option>
                     </select>
                   </div>
                   <div>
@@ -423,56 +568,102 @@ export const OnboardingPage: React.FC = () => {
                       value={district}
                       onChange={(e) => setDistrict(e.target.value)}
                       className="w-full px-4 py-3 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-brand-orange"
-                      placeholder="Örn: Ataşehir veya Levent"
+                      placeholder="Örn: Levent, Kadıköy, Çankaya"
                     />
                   </div>
                 </div>
 
                 <div>
                   <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">
-                    Tam Açık Adres ve Kat Bilgisi *
+                    Açık Adres ve Kat Bilgisi *
                   </label>
                   <textarea
                     rows={2}
                     value={address}
                     onChange={(e) => setAddress(e.target.value)}
                     className="w-full px-4 py-3 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-brand-orange"
-                    placeholder="Plaza adı, kat no ve sokak adresi"
+                    placeholder="Mahalle, cadde, bina ve kat bilgisi"
                   />
                 </div>
 
                 <div>
                   <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">
-                    Haftalık Çalışma Saatleri *
+                    Çalışma Saatleri *
                   </label>
                   <input
                     type="text"
                     value={openHours}
                     onChange={(e) => setOpenHours(e.target.value)}
                     className="w-full px-4 py-3 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-brand-orange"
-                    placeholder="Örn: 08:30 - 21:00 (Hafta sonu 09:00 - 18:00)"
+                    placeholder="Örn: 08:30 - 20:00 (Hafta içi)"
                   />
+                </div>
+
+                <div className="pt-4 border-t border-slate-100 space-y-4">
+                  <h4 className="text-xs font-bold text-slate-900 uppercase tracking-wider">
+                    Yetkili İletişim Bilgileri
+                  </h4>
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                    <div>
+                      <label className="block text-[11px] font-bold text-slate-600 mb-1">Ad Soyad *</label>
+                      <div className="relative">
+                        <User className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+                        <input
+                          type="text"
+                          value={contactName}
+                          onChange={(e) => setContactName(e.target.value)}
+                          placeholder="Adınız Soyadınız"
+                          className="w-full pl-9 pr-3 py-2.5 rounded-xl border border-slate-300 text-xs focus:outline-none focus:ring-2 focus:ring-brand-orange"
+                        />
+                      </div>
+                    </div>
+                    <div>
+                      <label className="block text-[11px] font-bold text-slate-600 mb-1">E-posta *</label>
+                      <div className="relative">
+                        <Mail className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+                        <input
+                          type="email"
+                          value={contactEmail}
+                          onChange={(e) => setContactEmail(e.target.value)}
+                          placeholder="ornek@sirketiniz.com"
+                          className="w-full pl-9 pr-3 py-2.5 rounded-xl border border-slate-300 text-xs focus:outline-none focus:ring-2 focus:ring-brand-orange"
+                        />
+                      </div>
+                    </div>
+                    <div>
+                      <label className="block text-[11px] font-bold text-slate-600 mb-1">Telefon *</label>
+                      <div className="relative">
+                        <Phone className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+                        <input
+                          type="tel"
+                          value={contactPhone}
+                          onChange={(e) => setContactPhone(e.target.value)}
+                          placeholder="05XX XXX XX XX"
+                          className="w-full pl-9 pr-3 py-2.5 rounded-xl border border-slate-300 text-xs focus:outline-none focus:ring-2 focus:ring-brand-orange"
+                        />
+                      </div>
+                    </div>
+                  </div>
                 </div>
               </div>
             )}
 
-            {/* STEP 2: Fotoğraf & Tanıtım Videosu Ekleme */}
+            {/* STEP 2 */}
             {step === 2 && (
-              <div className="space-y-6 animate-in fade-in duration-200">
+              <div className="space-y-6">
                 <div className="border-b border-slate-100 pb-4">
                   <h3 className="font-display text-lg font-bold text-slate-900 flex items-center gap-2">
                     <ImageIcon className="w-5 h-5 text-brand-orange" />
-                    <span>Adım 2: Şube Fotoğrafları & Tanıtım Videosu</span>
+                    <span>Adım 2: Şube Fotoğrafları ve Tanıtım Videosu</span>
                   </h3>
                   <p className="text-xs text-slate-500 mt-1">
-                    Mekanınızı yayınlamadan önce zengin görseller ve tanıtım videosu ekleyin; sağdaki canlı önizlemede anında görün.
+                    Mekanınızı en iyi yansıtan görselleri ekleyin; sağdaki önizlemede canlı olarak görüntüleyin.
                   </p>
                 </div>
 
-                {/* 1. Direct Image URL & File Upload */}
                 <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200 space-y-3">
                   <label className="block text-xs font-bold text-slate-800 uppercase tracking-wider">
-                    Özel Mekan Fotoğrafı Yükle veya Bağlantı Ekle
+                    Fotoğraf Yükle veya Bağlantı Ekle
                   </label>
 
                   <div className="flex flex-col sm:flex-row gap-2">
@@ -480,7 +671,7 @@ export const OnboardingPage: React.FC = () => {
                       type="url"
                       value={customImageUrl}
                       onChange={(e) => setCustomImageUrl(e.target.value)}
-                      placeholder="https://... fotoğraf URL bağlantısı yapıştırın"
+                      placeholder="https://... fotoğraf bağlantısı"
                       className="flex-1 px-3.5 py-2.5 rounded-xl border border-slate-300 text-xs focus:outline-none focus:ring-2 focus:ring-brand-orange bg-white"
                     />
                     <button
@@ -497,26 +688,16 @@ export const OnboardingPage: React.FC = () => {
                     <label className="cursor-pointer inline-flex items-center gap-2 px-4 py-2 bg-white border border-slate-300 hover:border-brand-orange text-slate-700 rounded-xl text-xs font-bold transition-all shadow-2xs">
                       <Upload className="w-3.5 h-3.5 text-brand-orange" />
                       <span>Cihazdan Fotoğraf Seç</span>
-                      <input
-                        type="file"
-                        accept="image/*"
-                        onChange={handleFileUpload}
-                        className="hidden"
-                      />
+                      <input type="file" accept="image/*" onChange={handleFileUpload} className="hidden" />
                     </label>
-                    <span className="text-[11px] text-slate-400">JPG, PNG, WebP desteklenir.</span>
+                    <span className="text-[11px] text-slate-400">JPG, PNG, WebP (Maks. 5MB)</span>
                   </div>
                 </div>
 
-                {/* 2. Curated High-Quality Presets */}
                 <div>
                   <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-2">
-                    Hızlı Seçim: Doğrulanmış Stüdyo Çekimleri
+                    Örnek Ofis Görselleri
                   </label>
-                  <p className="text-[11px] text-slate-500 mb-3">
-                    Henüz profesyonel fotoğrafınız yoksa aşağıdaki yüksek kaliteli stüdyo karelerinden seçip vitrinde sergileyebilirsiniz.
-                  </p>
-
                   <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
                     {PRESET_COWORKING_PHOTOS.map((preset) => {
                       const isSelected = coverImage === preset.url;
@@ -538,12 +719,8 @@ export const OnboardingPage: React.FC = () => {
                             />
                           </div>
                           <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-transparent to-transparent flex flex-col justify-end p-2">
-                            <span className="text-[10px] font-bold text-white leading-tight">
-                              {preset.label}
-                            </span>
-                            <span className="text-[9px] text-orange-300 font-semibold mt-0.5">
-                              {preset.tag}
-                            </span>
+                            <span className="text-[10px] font-bold text-white leading-tight">{preset.label}</span>
+                            <span className="text-[9px] text-orange-300 font-semibold mt-0.5">{preset.tag}</span>
                           </div>
                           {isSelected && (
                             <div className="absolute top-1.5 right-1.5 w-5 h-5 rounded-full bg-brand-orange text-white flex items-center justify-center shadow-xs">
@@ -556,36 +733,31 @@ export const OnboardingPage: React.FC = () => {
                   </div>
                 </div>
 
-                {/* 3. Promo Video URL */}
-                <div className="p-4 rounded-2xl bg-orange-50/60 border border-orange-200 space-y-2">
+                <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200 space-y-2">
                   <div className="flex items-center gap-2">
                     <Video className="w-4 h-4 text-brand-orange" />
                     <label className="text-xs font-bold text-slate-900 uppercase tracking-wide">
-                      Mekan Tanıtım Videosu (YouTube / Vimeo / MP4)
+                      Tanıtım Videosu
                     </label>
                   </div>
-                  <p className="text-xs text-slate-600">
-                    Kullanıcılar ilanınıza tıkladığında veya önizlemede mekanın video turunu izleyebilirler.
-                  </p>
                   <div className="relative">
                     <input
                       type="url"
                       value={videoUrl}
                       onChange={(e) => setVideoUrl(e.target.value)}
-                      placeholder="https://www.youtube.com/watch?v=... veya Vimeo / MP4 video linki"
-                      className="w-full pl-9 pr-4 py-2.5 rounded-xl border border-orange-200 text-xs font-semibold text-slate-900 focus:outline-none focus:ring-2 focus:ring-brand-orange bg-white"
+                      placeholder="https://www.youtube.com/watch?v=..."
+                      className="w-full pl-9 pr-4 py-2.5 rounded-xl border border-slate-300 text-xs font-medium text-slate-900 focus:outline-none focus:ring-2 focus:ring-brand-orange bg-white"
                     />
-                    <Play className="w-4 h-4 text-brand-orange absolute left-3 top-1/2 -translate-y-1/2" />
+                    <Play className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
                   </div>
                 </div>
 
-                {/* 4. Active Gallery List */}
                 <div>
                   <div className="flex items-center justify-between mb-2">
                     <label className="text-xs font-bold text-slate-700 uppercase tracking-wider">
                       Aktif Galeri ({galleryImages.length} Fotoğraf)
                     </label>
-                    <span className="text-[11px] text-slate-400">Kapak yapmak için fotoğrafa tıklayın</span>
+                    <span className="text-[11px] text-slate-400">Kapak seçmek için tıklayın</span>
                   </div>
                   <div className="flex items-center gap-2.5 overflow-x-auto pb-2">
                     {galleryImages.map((img, idx) => {
@@ -625,105 +797,130 @@ export const OnboardingPage: React.FC = () => {
               </div>
             )}
 
-            {/* STEP 3: Deneyim ve Donanım Metrikleri */}
+            {/* STEP 3: Olanaklar & Çalışma Standartları */}
             {step === 3 && (
-              <div className="space-y-6 animate-in fade-in duration-200">
+              <div className="space-y-6">
                 <div className="border-b border-slate-100 pb-4">
                   <h3 className="font-display text-lg font-bold text-slate-900">
-                    Adım 3: Donanım ve Akustik Standartları
+                    Adım 3: Mekan Olanakları ve Çalışma Standartları
                   </h3>
                   <p className="text-xs text-slate-500 mt-1">
-                    Listco Pass üyeleri yüksek hız ve akustik konfor bekler. Doğrulanmış değerleri girin.
+                    Şubenizde sunulan teknik altyapı ve çalışma alanı imkanlarını işaretleyin.
                   </p>
                 </div>
 
-                {/* Speedtest Slider */}
-                <div>
-                  <div className="flex items-center justify-between mb-2">
-                    <label className="text-xs font-bold text-slate-700 uppercase tracking-wider flex items-center gap-1.5">
-                      <Wifi className="w-4 h-4 text-blue-600" />
-                      Speedtest Fiber İndirme Hızı (Mbps)
-                    </label>
-                    <span className="font-display text-sm font-bold text-blue-600 bg-blue-50 px-2.5 py-1 rounded-lg">
-                      {downloadSpeed} Mbps
-                    </span>
-                  </div>
-                  <input
-                    type="range"
-                    min="100"
-                    max="1000"
-                    step="50"
-                    value={downloadSpeed}
-                    onChange={(e) => setDownloadSpeed(Number(e.target.value))}
-                    className="w-full accent-blue-600 cursor-pointer h-2 bg-slate-200 rounded-lg"
-                  />
-                </div>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                  <label className="flex items-start gap-3 p-4 rounded-xl border border-slate-200 bg-slate-50/70 cursor-pointer hover:border-brand-orange/60 transition-colors">
+                    <input
+                      type="checkbox"
+                      checked={hasHighSpeedFiber}
+                      onChange={(e) => setHasHighSpeedFiber(e.target.checked)}
+                      className="w-4 h-4 mt-0.5 accent-brand-orange rounded"
+                    />
+                    <div>
+                      <span className="text-xs font-bold text-slate-900 block">Yüksek Hızlı Fiber Wi-Fi</span>
+                      <span className="text-[11px] text-slate-500">Kesintisiz kurumsal internet altyapısı</span>
+                    </div>
+                  </label>
 
-                {/* Noise Level Slider */}
-                <div>
-                  <div className="flex items-center justify-between mb-2">
-                    <label className="text-xs font-bold text-slate-700 uppercase tracking-wider flex items-center gap-1.5">
-                      <Volume2 className="w-4 h-4 text-emerald-600" />
-                      Akustik Arka Plan Gürültü Seviyesi (dB)
-                    </label>
-                    <span className="font-display text-sm font-bold text-emerald-600 bg-emerald-50 px-2.5 py-1 rounded-lg">
-                      {noiseLevel} dB (Kütüphane Sessizliği)
-                    </span>
-                  </div>
-                  <input
-                    type="range"
-                    min="35"
-                    max="65"
-                    step="1"
-                    value={noiseLevel}
-                    onChange={(e) => setNoiseLevel(Number(e.target.value))}
-                    className="w-full accent-emerald-600 cursor-pointer h-2 bg-slate-200 rounded-lg"
-                  />
-                </div>
+                  <label className="flex items-start gap-3 p-4 rounded-xl border border-slate-200 bg-slate-50/70 cursor-pointer hover:border-brand-orange/60 transition-colors">
+                    <input
+                      type="checkbox"
+                      checked={hasQuietArea}
+                      onChange={(e) => setHasQuietArea(e.target.checked)}
+                      className="w-4 h-4 mt-0.5 accent-brand-orange rounded"
+                    />
+                    <div>
+                      <span className="text-xs font-bold text-slate-900 block">Sessiz Çalışma Alanı</span>
+                      <span className="text-[11px] text-slate-500">Odaklanma bölgeleri ve görüşme kabinleri</span>
+                    </div>
+                  </label>
 
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 pt-2">
-                  <label className="flex items-center gap-2.5 p-3 rounded-xl border border-slate-200 bg-slate-50/50 cursor-pointer text-xs font-semibold text-slate-800">
+                  <label className="flex items-start gap-3 p-4 rounded-xl border border-slate-200 bg-slate-50/70 cursor-pointer hover:border-brand-orange/60 transition-colors">
                     <input
                       type="checkbox"
                       checked={hasBarista}
                       onChange={(e) => setHasBarista(e.target.checked)}
-                      className="w-4 h-4 accent-brand-orange rounded"
+                      className="w-4 h-4 mt-0.5 accent-brand-orange rounded"
                     />
-                    <span>Barista Kahve</span>
+                    <div>
+                      <span className="text-xs font-bold text-slate-900 block">Barista Kahve & İkram</span>
+                      <span className="text-[11px] text-slate-500">Sıcak/soğuk içecek ve mutfak alanı</span>
+                    </div>
                   </label>
-                  <label className="flex items-center gap-2.5 p-3 rounded-xl border border-slate-200 bg-slate-50/50 cursor-pointer text-xs font-semibold text-slate-800">
+
+                  <label className="flex items-start gap-3 p-4 rounded-xl border border-slate-200 bg-slate-50/70 cursor-pointer hover:border-brand-orange/60 transition-colors">
                     <input
                       type="checkbox"
                       checked={hasParking}
                       onChange={(e) => setHasParking(e.target.checked)}
-                      className="w-4 h-4 accent-brand-orange rounded"
+                      className="w-4 h-4 mt-0.5 accent-brand-orange rounded"
                     />
-                    <span>Otopark / Vale</span>
+                    <div>
+                      <span className="text-xs font-bold text-slate-900 block">Otopark / Vale</span>
+                      <span className="text-[11px] text-slate-500">Üyelere özel veya anlaşmalı otopark</span>
+                    </div>
                   </label>
-                  <div className="flex items-center justify-between p-3 rounded-xl border border-slate-200 bg-slate-50/50 text-xs font-semibold text-slate-800">
-                    <span>Telefon Kabini:</span>
-                    <span className="font-bold text-brand-orange">{boothCount} Adet</span>
-                  </div>
+
+                  <label className="flex items-start gap-3 p-4 rounded-xl border border-slate-200 bg-slate-50/70 cursor-pointer hover:border-brand-orange/60 transition-colors">
+                    <input
+                      type="checkbox"
+                      checked={hasMeetingRooms}
+                      onChange={(e) => setHasMeetingRooms(e.target.checked)}
+                      className="w-4 h-4 mt-0.5 accent-brand-orange rounded"
+                    />
+                    <div>
+                      <span className="text-xs font-bold text-slate-900 block">Toplantı Odası Kiralama</span>
+                      <span className="text-[11px] text-slate-500">Saatlik veya günlük rezervasyon imkanı</span>
+                    </div>
+                  </label>
+
+                  <label className="flex items-start gap-3 p-4 rounded-xl border border-slate-200 bg-slate-50/70 cursor-pointer hover:border-brand-orange/60 transition-colors">
+                    <input
+                      type="checkbox"
+                      checked={hasPrivateOffices}
+                      onChange={(e) => setHasPrivateOffices(e.target.checked)}
+                      className="w-4 h-4 mt-0.5 accent-brand-orange rounded"
+                    />
+                    <div>
+                      <span className="text-xs font-bold text-slate-900 block">Hazır Ofis & Sanal Ofis</span>
+                      <span className="text-[11px] text-slate-500">Ekiplere özel kapalı ofis ve yasal adres</span>
+                    </div>
+                  </label>
+                </div>
+
+                <div>
+                  <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">
+                    Görüşme / Telefon Kabini Sayısı
+                  </label>
+                  <input
+                    type="number"
+                    min={0}
+                    max={50}
+                    value={boothCount}
+                    onChange={(e) => setBoothCount(Math.max(0, Number(e.target.value)))}
+                    className="w-40 px-4 py-2.5 rounded-xl border border-slate-300 text-sm font-bold text-slate-900 focus:outline-none focus:ring-2 focus:ring-brand-orange"
+                  />
                 </div>
               </div>
             )}
 
-            {/* STEP 4: Kapasite, Fiyat ve Danışma QR Terminali (Multinet Modeli) */}
+            {/* STEP 4: Kapasite & Başvuru Onayı */}
             {step === 4 && (
-              <div className="space-y-6 animate-in fade-in duration-200">
+              <div className="space-y-6">
                 <div className="border-b border-slate-100 pb-4">
                   <h3 className="font-display text-lg font-bold text-slate-900">
-                    Adım 4: Günlük Pass Kontenjanı ve Danışma QR Terminali
+                    Adım 4: Günlük Pass Kontenjanı ve Danışma QR Girişi
                   </h3>
                   <p className="text-xs text-slate-500 mt-1">
-                    Kendi sabit üyelerinizi mağdur etmemek için Listco Pass üyelerine ayrılan kontenjanı sınırlayabilirsiniz.
+                    Sabit üyelerinizi koruyacak şekilde Listco Pass misafirlerine ayırmak istediğiniz günlük masa sayısını belirleyin.
                   </p>
                 </div>
 
                 <div>
                   <div className="flex items-center justify-between mb-2">
                     <label className="text-xs font-bold text-slate-700 uppercase tracking-wider">
-                      Günlük Listco Pass Hot-Desk Masası Kotası
+                      Günlük Listco Pass Hot-Desk Kotası
                     </label>
                     <span className="font-display text-sm font-bold text-brand-orange bg-orange-50 px-2.5 py-1 rounded-lg">
                       {dailyHotDeskQuota} Masa / Gün
@@ -740,16 +937,13 @@ export const OnboardingPage: React.FC = () => {
                   />
                 </div>
 
-                {/* Automatic Capacity Protection */}
                 <div className="p-4 bg-orange-50/70 border border-orange-200 rounded-xl space-y-2">
                   <div className="flex items-center gap-2 text-xs font-bold text-orange-950 uppercase tracking-wide">
                     <Zap className="w-4 h-4 text-brand-orange" />
-                    Otomatik Giriş Kapatma & Doluluk Koruma Eşiği
+                    Doluluk Koruma Eşiği
                   </div>
                   <p className="text-xs text-orange-900 leading-relaxed">
-                    Şubenizdeki genel doluluk oranı{' '}
-                    <strong className="font-bold">%{autoCloseThreshold}</strong> seviyesine ulaştığında,
-                    sistem yeni Listco Pass girişlerini otomatik olarak kilitler ve uygulamada "Dolu" gösterir.
+                    Şube doluluğu <strong className="font-bold">%{autoCloseThreshold}</strong> seviyesine ulaştığında yeni Listco Pass girişlerini geçici olarak duraklatabilirsiniz.
                   </p>
                   <input
                     type="range"
@@ -760,61 +954,54 @@ export const OnboardingPage: React.FC = () => {
                     onChange={(e) => setAutoCloseThreshold(Number(e.target.value))}
                     className="w-full accent-brand-orange cursor-pointer mt-2"
                   />
-                  <div className="flex justify-between text-[11px] text-orange-800 font-semibold">
-                    <span>%60 (Erken Koruma)</span>
-                    <span>%{autoCloseThreshold} Seçili</span>
-                    <span>%95 (Maksimum Verim)</span>
-                  </div>
                 </div>
 
                 <div>
                   <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">
-                    Harici Toplantı Odası Saatlik Taban Fiyatı (TL)
+                    Toplantı Odası Saatlik Başlangıç Fiyatı (TL)
                   </label>
                   <div className="relative">
-                    <span className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 font-bold">
-                      ₺
-                    </span>
+                    <span className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 font-bold">₺</span>
                     <input
                       type="number"
+                      min={0}
                       value={hourlyMeetingPrice}
-                      onChange={(e) => setHourlyMeetingPrice(Number(e.target.value))}
+                      onChange={(e) => setHourlyMeetingPrice(Math.max(0, Number(e.target.value)))}
                       className="w-full pl-8 pr-4 py-3 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-brand-orange font-bold text-slate-800"
                     />
                   </div>
                 </div>
 
-                {/* Check-in Method Selection (Multinet / Ticket / Edenred Reception Model) */}
                 <div>
                   <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">
-                    Geçiş & Check-in Kontrol Metodu
+                    Tercih Edilen Check-in Yöntemi
                   </label>
                   <select
                     value={checkInMethod}
                     onChange={(e) => setCheckInMethod(e.target.value)}
                     className="w-full px-4 py-3 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-brand-orange bg-white font-medium"
                   >
-                    <option value="Danışma QR Terminali (Multinet Modeli - Tavsiye Edilen)">
-                      Danışma QR Terminali (Multinet & Edenred Modeli - Donanım Yatırımı Gerektirmez)
+                    <option value="Danışma QR Terminali">
+                      Danışma QR Terminali
                     </option>
-                    <option value="Kamera & Tablet Resepsiyon Girişi">
-                      Tablet / Banko Resepsiyon Kamerasıyla QR Okutma
+                    <option value="Tablet / Resepsiyon Kamerası">
+                      Tablet veya Telefon Kamerası ile QR Doğrulama
                     </option>
-                    <option value="Turnike API & Webhook Donanımı">
-                      Opsiyonel: Fiziksel Turnike / Kapı Röle Entegrasyonu (Mifare / ZKTeco)
+                    <option value="Kartlı Geçiş / Turnike Entegrasyonu">
+                      Mevcut Kartlı Geçiş / Turnike ile Entegrasyon
                     </option>
                   </select>
                 </div>
 
-                <div className="p-4 rounded-xl bg-slate-50 border border-slate-200 space-y-3">
+                <div className="p-4 rounded-xl bg-slate-50 border border-slate-200 space-y-2">
                   <div className="flex items-center gap-2 text-xs font-bold text-slate-800">
                     <CheckCircle2 className="w-4 h-4 text-emerald-600" />
-                    <span>Listco Host Gelir Modeli & Danışma Kolaylığı</span>
+                    <span>İş Ortaklığı Avantajları</span>
                   </div>
                   <ul className="text-xs text-slate-600 space-y-1.5 list-disc pl-4">
-                    <li>Listco Pass üzerinden gerçekleşen her tekil giriş başına sabit hak ediş (₺115 net).</li>
-                    <li>Bankodaki personel herhangi bir tablet veya telefon kamerasıyla üyenin QR kodunu okutup girişi hemen onaylayabilir.</li>
-                    <li>Sıfır sabit listeleme veya turnike altyapı ücreti.</li>
+                    <li>Atıl masa kapasitenizden düzenli ek gelir elde edin.</li>
+                    <li>Listco Pass kullanıcılarına hazır ofis ve toplantı odası çapraz satışı yapın.</li>
+                    <li>Sabit listeleme ücreti veya kurulum maliyeti yoktur.</li>
                   </ul>
                 </div>
               </div>
@@ -839,7 +1026,7 @@ export const OnboardingPage: React.FC = () => {
                 <button
                   type="button"
                   onClick={handleNext}
-                  className="px-6 py-2.5 rounded-xl bg-slate-900 hover:bg-brand-navy text-white font-semibold text-xs flex items-center gap-1.5 shadow-sm min-h-[44px]"
+                  className="px-6 py-2.5 rounded-xl bg-slate-900 hover:bg-black text-white font-semibold text-xs flex items-center gap-1.5 shadow-sm min-h-[44px]"
                 >
                   <span>Devam Et</span>
                   <ChevronRight className="w-4 h-4" />
@@ -849,14 +1036,14 @@ export const OnboardingPage: React.FC = () => {
                   type="button"
                   disabled={isSubmitting}
                   onClick={handleSubmitBranch}
-                  className="px-8 py-3 rounded-xl bg-brand-orange hover:bg-orange-600 text-white font-display text-sm font-bold flex items-center gap-2 shadow-md hover:shadow-lg transition-all min-h-[44px]"
+                  className="px-7 py-3 rounded-xl bg-brand-orange hover:bg-orange-600 disabled:opacity-60 text-white font-display text-sm font-bold flex items-center gap-2 shadow-md transition-all min-h-[44px]"
                 >
                   {isSubmitting ? (
-                    <span>Doğrulanıyor...</span>
+                    <span>Kaydediliyor...</span>
                   ) : (
                     <>
-                      <Zap className="w-4 h-4 fill-white" />
-                      <span>Şubeyi Canlıya Al & QR Terminalini Başlat</span>
+                      <CheckCircle2 className="w-4 h-4" />
+                      <span>Mekan Başvurusunu Gönder</span>
                     </>
                   )}
                 </button>
@@ -864,52 +1051,41 @@ export const OnboardingPage: React.FC = () => {
             </div>
           </div>
 
-          {/* Sticky Live Card Simulation Preview (5 cols) */}
-          <div className="lg:col-span-5 sticky top-32">
+          {/* Sticky Live Card Preview (5 cols) */}
+          <div className="lg:col-span-5 lg:sticky lg:top-28">
             <div className="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm space-y-4">
               <div className="flex items-center justify-between pb-3 border-b border-slate-100">
-                <div className="flex items-center gap-2">
-                  <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
-                  <span className="text-xs font-bold text-slate-900 uppercase tracking-wider">
-                    Canlı Vitrin Önizlemesi
-                  </span>
-                </div>
-                <span className="text-[11px] font-bold text-emerald-600 bg-emerald-50 px-2 py-0.5 rounded-full border border-emerald-200/50">
-                  Yayında Görünecek Hali
+                <span className="text-xs font-bold text-slate-900 uppercase tracking-wider">
+                  Vitrin Kartı Önizlemesi
+                </span>
+                <span className="text-[11px] font-bold text-emerald-700 bg-emerald-50 px-2.5 py-0.5 rounded-full">
+                  Listco Pass Geçerli
                 </span>
               </div>
 
-              {/* Realistic Mockup Venue Card */}
-              <div className="rounded-2xl overflow-hidden border border-slate-200 shadow-sm bg-white hover:shadow-md transition-shadow">
-                {/* Main Image with Badges & Video Play Button */}
+              <div className="rounded-2xl overflow-hidden border border-slate-200 bg-white">
                 <div className="relative aspect-video bg-slate-900 overflow-hidden group">
                   <img
                     src={activeDisplayImage}
-                    alt={branchName}
-                    className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105"
+                    alt={branchName || 'Mekan önizleme'}
+                    className="w-full h-full object-cover"
                     onError={(e) => {
-                      // Fallback to high-res open space if broken
                       (e.currentTarget as HTMLImageElement).src = PRESET_COWORKING_PHOTOS[0].url;
                     }}
                   />
 
-                  {/* Top Badges */}
                   <div className="absolute top-3 left-3 flex flex-wrap gap-1.5 items-center">
-                    <span className="bg-slate-950/85 backdrop-blur-md text-white text-[10px] font-extrabold px-2.5 py-1 rounded-full flex items-center gap-1 shadow-sm">
+                    <span className="bg-slate-950/85 text-white text-[10px] font-bold px-2.5 py-1 rounded-full flex items-center gap-1">
                       <Zap className="w-3 h-3 text-brand-orange fill-brand-orange" />
                       Danışma QR Girişi
                     </span>
-                    <span className="bg-emerald-600/90 backdrop-blur-md text-white text-[10px] font-bold px-2 py-0.5 rounded-full shadow-sm">
-                      Doğrulanmış Mekan
-                    </span>
                   </div>
 
-                  {/* Video Play Overlay Button */}
-                  {videoUrl && (
+                  {videoUrl.trim() && (
                     <button
                       type="button"
                       onClick={() => setIsVideoModalOpen(true)}
-                      className="absolute bottom-3 right-3 bg-slate-950/85 hover:bg-brand-orange backdrop-blur-md text-white text-xs font-bold px-3 py-1.5 rounded-full flex items-center gap-1.5 shadow-md transition-all group-hover:scale-105"
+                      className="absolute bottom-3 right-3 bg-slate-950/85 hover:bg-brand-orange text-white text-xs font-bold px-3 py-1.5 rounded-full flex items-center gap-1.5 transition-colors"
                     >
                       <Play className="w-3.5 h-3.5 fill-white" />
                       <span>Tanıtım Videosu</span>
@@ -917,7 +1093,6 @@ export const OnboardingPage: React.FC = () => {
                   )}
                 </div>
 
-                {/* Photo Gallery Thumbnail Switcher */}
                 {galleryImages.length > 1 && (
                   <div className="p-2.5 bg-slate-50 border-b border-slate-100 flex items-center gap-2 overflow-x-auto">
                     {galleryImages.map((img, idx) => (
@@ -927,62 +1102,51 @@ export const OnboardingPage: React.FC = () => {
                         onClick={() => setActivePreviewImageIndex(idx)}
                         className={`relative w-12 h-9 rounded-md overflow-hidden border-2 shrink-0 transition-all ${
                           activePreviewImageIndex === idx
-                            ? 'border-brand-orange ring-1 ring-brand-orange'
+                            ? 'border-brand-orange'
                             : 'border-slate-200 opacity-70 hover:opacity-100'
                         }`}
                       >
-                        <img src={img} alt="Thumbnail" className="w-full h-full object-cover" />
+                        <img src={img} alt="Küçük görsel" className="w-full h-full object-cover" />
                       </button>
                     ))}
-                    <span className="text-[10px] text-slate-400 font-medium ml-1 shrink-0">
-                      Fotoğraf {activePreviewImageIndex + 1}/{galleryImages.length}
-                    </span>
                   </div>
                 )}
 
-                {/* Card Content Details */}
                 <div className="p-4 space-y-3">
                   <div className="flex items-center justify-between text-xs text-slate-500">
                     <span className="flex items-center gap-1 font-medium text-slate-600">
                       <MapPin className="w-3.5 h-3.5 text-brand-orange shrink-0" />
-                      {district}, {city}
+                      {district || 'İlçe'}, {city}
                     </span>
-                    <span className="text-amber-600 font-bold bg-amber-50 px-2 py-0.5 rounded-full text-[11px]">
-                      ★ 4.9 (Yeni Şube)
+                    <span className="text-emerald-700 font-bold bg-emerald-50 px-2 py-0.5 rounded-full text-[11px]">
+                      Müsaitlik: Uygun
                     </span>
                   </div>
 
                   <h4 className="font-display font-extrabold text-slate-900 text-base leading-snug">
-                    {branchName || 'Şube Adı'}
+                    {branchName || 'Şube Adınız Burada Görünür'}
                   </h4>
 
-                  {/* Performance Indicators */}
-                  <div className="grid grid-cols-3 gap-2 py-2 border-y border-slate-100 text-center">
-                    <div className="bg-slate-50 rounded-lg p-1.5">
-                      <span className="text-[10px] text-slate-400 block font-semibold">FİBER İNTERNET</span>
-                      <span className="font-display text-xs font-bold text-blue-600 flex items-center justify-center gap-1 mt-0.5">
-                        <Wifi className="w-3 h-3" />
-                        {downloadSpeed} Mbps
+                  <div className="flex flex-wrap gap-1.5 py-2 border-y border-slate-100">
+                    {hasHighSpeedFiber && (
+                      <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-slate-700 bg-slate-100 px-2.5 py-1 rounded-lg">
+                        <Wifi className="w-3 h-3 text-blue-600" />
+                        Yüksek Hızlı Fiber Wi-Fi
                       </span>
-                    </div>
-
-                    <div className="bg-slate-50 rounded-lg p-1.5">
-                      <span className="text-[10px] text-slate-400 block font-semibold">AKUSTİK</span>
-                      <span className="font-display text-xs font-bold text-emerald-600 flex items-center justify-center gap-1 mt-0.5">
-                        <Volume2 className="w-3 h-3" />
-                        {noiseLevel} dB
+                    )}
+                    {hasBarista && (
+                      <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-slate-700 bg-slate-100 px-2.5 py-1 rounded-lg">
+                        <Coffee className="w-3 h-3 text-amber-700" />
+                        Barista Kahve
                       </span>
-                    </div>
-
-                    <div className="bg-slate-50 rounded-lg p-1.5">
-                      <span className="text-[10px] text-slate-400 block font-semibold">PASS KOTASI</span>
-                      <span className="font-display text-xs font-bold text-brand-orange mt-0.5 block">
-                        {dailyHotDeskQuota} Masa / Gün
+                    )}
+                    {hasQuietArea && (
+                      <span className="text-[11px] font-semibold text-slate-700 bg-slate-100 px-2.5 py-1 rounded-lg">
+                        Sessiz Çalışma Alanı
                       </span>
-                    </div>
+                    )}
                   </div>
 
-                  {/* Price & Turnstile Status */}
                   <div className="flex items-center justify-between text-xs pt-1">
                     <div>
                       <span className="text-slate-400 block text-[10px]">TOPLANTI ODASI</span>
@@ -994,22 +1158,18 @@ export const OnboardingPage: React.FC = () => {
 
                     <div className="text-right">
                       <span className="text-[10px] text-slate-400 block">{openHours}</span>
-                      <span className="inline-flex items-center gap-1 font-bold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-full text-[11px]">
-                        <CheckCircle2 className="w-3 h-3 text-emerald-600" />
-                        Danışma QR Hazır
+                      <span className="font-bold text-slate-800 text-xs">
+                        {dailyHotDeskQuota} Masa / Gün Kota
                       </span>
                     </div>
                   </div>
                 </div>
               </div>
 
-              {/* Informational reassurance */}
-              <div className="p-3.5 rounded-xl bg-blue-50 border border-blue-200/80 text-[11px] text-blue-900 space-y-1">
-                <p className="font-bold flex items-center gap-1">
-                  <span>💡 Multinet & Edenred Mantığında Kolay Geçiş:</span>
-                </p>
-                <p className="text-blue-800 leading-relaxed">
-                  Turnike donanımına gerek yoktur. Üye bankoya geldiğinde danışmadaki personel telefon veya tablet kamerasıyla QR okutup anında geçişi onaylar.
+              <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-200 text-[11px] text-slate-700 space-y-1">
+                <p className="font-bold text-slate-900">Hızlı QR Doğrulama Altyapısı</p>
+                <p className="leading-relaxed">
+                  Ek turnike donanımına gerek kalmadan danışmadaki herhangi bir telefon veya tabletten üyenin QR kodunu okutup girişi anında onaylayabilirsiniz.
                 </p>
               </div>
             </div>
@@ -1017,14 +1177,16 @@ export const OnboardingPage: React.FC = () => {
         </div>
       </div>
 
-      {/* Video Modal if user previews promo video */}
+      {/* Video Modal */}
       {isVideoModalOpen && (
         <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
           <div className="bg-slate-900 rounded-3xl overflow-hidden max-w-2xl w-full border border-slate-800 shadow-2xl relative">
             <div className="flex items-center justify-between p-4 border-b border-slate-800">
               <div className="flex items-center gap-2">
                 <Video className="w-4 h-4 text-brand-orange" />
-                <h4 className="font-display text-sm font-bold text-white">{branchName} Tanıtım Videosu</h4>
+                <h4 className="font-display text-sm font-bold text-white">
+                  {branchName || 'Şube'} Tanıtım Videosu
+                </h4>
               </div>
               <button
                 type="button"

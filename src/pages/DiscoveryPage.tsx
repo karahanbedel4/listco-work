@@ -20,14 +20,13 @@ import {
   Star,
   Eye,
   X,
-  Database,
-  RefreshCw,
   Compass
 } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 import { ImageWithFallback } from '../components/common/ImageWithFallback';
 import { Venue } from '../types';
 import { useSEO } from '../hooks/useSEO';
+import { resolveVenuePassTier, getVenueTierBadgeMeta } from '../utils/tierUtils';
 
 export const DiscoveryPage: React.FC = () => {
   useSEO({
@@ -46,16 +45,12 @@ export const DiscoveryPage: React.FC = () => {
     toggleSaveVenue,
     isVenueSaved,
     t,
-    seedDatabase,
     requestLocation,
-    setUserLocationManual,
     isLocating,
     userLocation,
     clearLocation,
     formatDistance
   } = useApp();
-
-  const [isSeeding, setIsSeeding] = useState(false);
 
   // Mobile list vs map toggle (Airbnb style)
   const [mobileView, setMobileView] = useState<'list' | 'map'>('list');
@@ -225,6 +220,7 @@ export const DiscoveryPage: React.FC = () => {
                 filters.baristaCoffee ||
                 filters.quietBooths ||
                 filters.query ||
+                (filters.passTier && filters.passTier !== 'all') ||
                 (filters.workspaceType && filters.workspaceType !== 'all') ||
                 (filters.teamSize && filters.teamSize !== 'all')) && (
                 <button
@@ -238,16 +234,47 @@ export const DiscoveryPage: React.FC = () => {
             </div>
           </div>
 
+          {/* Paket Katmanı Filter Row */}
+          <div className="mt-2.5 pt-2.5 border-t border-slate-100 flex flex-wrap items-center gap-2 text-xs">
+            <span className="font-bold text-slate-500 mr-1">Paket Katmanı:</span>
+            {[
+              { value: 'all', label: 'Tümü' },
+              { value: 'standart', label: 'Standart' },
+              { value: 'plus', label: 'Plus' },
+              { value: 'pro', label: 'Pro' }
+            ].map((tierOpt) => {
+              const isActive = (filters.passTier || 'all') === tierOpt.value;
+              return (
+                <button
+                  key={tierOpt.value}
+                  type="button"
+                  onClick={() => setFilters({ ...filters, passTier: tierOpt.value })}
+                  className={`px-3 py-1.5 rounded-lg font-bold transition-all cursor-pointer ${
+                    isActive
+                      ? tierOpt.value === 'pro'
+                        ? 'bg-slate-900 text-amber-300 border border-amber-400/50 shadow-xs'
+                        : tierOpt.value === 'plus'
+                        ? 'bg-brand-orange text-white shadow-xs'
+                        : 'bg-slate-900 text-white shadow-xs'
+                      : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
+                  }`}
+                >
+                  {tierOpt.label}
+                </button>
+              );
+            })}
+          </div>
+
           {/* Active Workspace Category Indicator Banner (if filtered) */}
           {filters.workspaceType && filters.workspaceType !== 'all' && (
             <div className="mt-2.5 pt-2 border-t border-slate-100 flex items-center justify-between text-xs">
               <div className="flex items-center gap-2">
                 <span className="text-slate-500 font-medium">Seçili Filtre:</span>
                 <span className="px-2.5 py-0.5 rounded-full bg-slate-900 text-white font-bold text-[11px] flex items-center gap-1">
-                  {filters.workspaceType === 'pass' && '⚡ Listco Pass (Bireysel Masa)'}
-                  {filters.workspaceType === 'meeting' && '👥 Toplantı Odası (Saatlik)'}
-                  {filters.workspaceType === 'ready_office' && '🏢 Hazır Ofis (Ekip)'}
-                  {filters.workspaceType === 'virtual_office' && '🏛️ Sanal Ofis (Yasal Adres)'}
+                  {filters.workspaceType === 'pass' && 'Listco Pass'}
+                  {filters.workspaceType === 'meeting' && 'Toplantı Odası'}
+                  {filters.workspaceType === 'ready_office' && 'Hazır Ofis'}
+                  {filters.workspaceType === 'virtual_office' && 'Sanal Ofis'}
                   <button
                     onClick={() => setFilters({ ...filters, workspaceType: 'all', teamSize: 'all' })}
                     className="ml-1 text-slate-300 hover:text-white"
@@ -319,6 +346,8 @@ export const DiscoveryPage: React.FC = () => {
                 const images = venue.galleryImages.length > 0 ? venue.galleryImages : [venue.coverImage];
                 const currentImg = images[imgIdx] || venue.coverImage;
                 const isSelected = selectedVenue.id === venue.id;
+                const venueTier = resolveVenuePassTier(venue);
+                const tierMeta = getVenueTierBadgeMeta(venueTier);
 
                 return (
                   <article
@@ -341,13 +370,20 @@ export const DiscoveryPage: React.FC = () => {
                         className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
                       />
 
-                      {/* Instant Turnstile Access Badge */}
-                      {venue.instantTurnstileAccess && (
-                        <div className="absolute top-3 left-3 bg-slate-900/90 backdrop-blur-md text-white text-[11px] font-bold px-2.5 py-1 rounded-full flex items-center gap-1 shadow-sm">
-                          <Zap className="w-3 h-3 text-brand-orange fill-brand-orange" />
-                          <span>Hemen Giriş</span>
-                        </div>
-                      )}
+                      {/* Tier & Instant Access Badges */}
+                      <div className="absolute top-3 left-3 flex items-center gap-1.5">
+                        <span
+                          className={`text-[11px] font-extrabold px-2.5 py-1 rounded-full shadow-sm backdrop-blur-md ${tierMeta.cardBadgeClass}`}
+                        >
+                          {tierMeta.label}
+                        </span>
+                        {venue.instantTurnstileAccess && (
+                          <div className="bg-slate-900/90 backdrop-blur-md text-white text-[11px] font-bold px-2.5 py-1 rounded-full flex items-center gap-1 shadow-sm">
+                            <Zap className="w-3 h-3 text-brand-orange fill-brand-orange" />
+                            <span>Hemen Giriş</span>
+                          </div>
+                        )}
+                      </div>
 
                       {/* Purple Luma Event Badge */}
                       {venue.lumaEvents && venue.lumaEvents.length > 0 && (
@@ -444,15 +480,15 @@ export const DiscoveryPage: React.FC = () => {
                         </h3>
 
                         {/* Specs unboxed metadata */}
-                        <div className="flex items-center gap-3 text-xs text-slate-600 mt-2.5">
+                        <div className="flex flex-wrap items-center gap-2.5 text-xs text-slate-600 mt-2.5">
                           <span className="flex items-center gap-1">
                             <Wifi className="w-3.5 h-3.5 text-blue-600" />
-                            <strong className="text-slate-800">{venue.speedtestMbps}</strong> Mbps
+                            <strong className="text-slate-800">Yüksek Hızlı Fiber Wi-Fi</strong>
                           </span>
                           <span className="text-slate-300">·</span>
                           <span className="flex items-center gap-1">
                             <Volume2 className="w-3.5 h-3.5 text-emerald-600" />
-                            <strong className="text-slate-800">{venue.noiseLevelDb}</strong> dB Sessiz
+                            <strong className="text-slate-800">Sessiz Çalışma Alanı</strong>
                           </span>
                           <span className="text-slate-300">·</span>
                           <span className="text-slate-700 font-medium">
@@ -466,16 +502,15 @@ export const DiscoveryPage: React.FC = () => {
                         </p>
                       </div>
 
-                      {/* Footer Info: Capacity Pill & Action Button */}
+                      {/* Footer Info: Availability & Action Button */}
                       <div className="mt-4 pt-3.5 border-t border-slate-100 flex items-center justify-between gap-2">
-                        {/* Real-time Occupancy Indicator */}
                         <div className="flex items-center gap-2">
                           <div className="flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-emerald-50 text-emerald-800 text-xs font-semibold">
-                            <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
-                            <span>{venue.availableHotDesks} {t('availableDesks')}</span>
+                            <span className="w-2 h-2 rounded-full bg-emerald-500" />
+                            <span>Müsaitlik: Uygun</span>
                           </div>
-                          <span className="text-[11px] text-slate-400 hidden sm:inline">
-                            %{venue.currentOccupancyRate} {t('occupied')}
+                          <span className="text-[11px] text-slate-500 hidden sm:inline font-medium">
+                            Listco Pass Geçerli
                           </span>
                         </div>
 
@@ -508,8 +543,8 @@ export const DiscoveryPage: React.FC = () => {
               {/* Map Header Status */}
               <div className="absolute top-4 left-4 right-4 z-20 flex items-center justify-between pointer-events-none">
                 <div className="bg-white/95 backdrop-blur-md px-3.5 py-1.5 rounded-full shadow-md text-xs font-semibold text-slate-800 flex items-center gap-2 pointer-events-auto">
-                  <span className="w-2 h-2 rounded-full bg-emerald-500 animate-ping" />
-                  <span>Canlı Turnike Ağı · {filteredVenues.length} Aktif Şube</span>
+                  <span className="w-2 h-2 rounded-full bg-emerald-500" />
+                  <span>Listco Çalışma Ağı · {filteredVenues.length} Aktif Şube</span>
                 </div>
                 <button
                   onClick={() => resetFilters()}
@@ -598,7 +633,7 @@ export const DiscoveryPage: React.FC = () => {
                         />
                         <span>{venue.name.split(' ')[0]}</span>
                         <span className="text-[10px] opacity-75 font-normal">
-                          {venue.availableHotDesks} boş
+                          {venue.district}
                         </span>
                       </button>
 
@@ -645,10 +680,10 @@ export const DiscoveryPage: React.FC = () => {
                         </h4>
                         <div className="flex items-center gap-3 text-xs text-slate-600 mt-1">
                           <span className="text-emerald-700 font-semibold">
-                            {selectedMapPin.availableHotDesks} Boş Masa
+                            Müsaitlik: Uygun
                           </span>
                           <span>·</span>
-                          <span>{selectedMapPin.speedtestMbps} Mbps Fiber</span>
+                          <span>Yüksek Hızlı Fiber Wi-Fi</span>
                         </div>
                       </div>
                     </div>

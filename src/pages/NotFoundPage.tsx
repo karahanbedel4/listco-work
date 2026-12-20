@@ -68,14 +68,14 @@ export const NotFoundPage: React.FC = () => {
             </div>
 
             <p className="text-slate-600 text-sm sm:text-base leading-relaxed max-w-xl">
-              Ulaşmaya çalıştığınız çalışma alanı veya sayfa taşınmış ya da kaldırılmış olabilir. Endişelenmeyin; Türkiye genelinde yüzlerce sessiz masa, gigabit fiber internet ve taze demlenmiş kahve sizi bekliyor.
+              Ulaşmaya çalıştığınız çalışma alanı veya sayfa taşınmış ya da kaldırılmış olabilir. Türkiye genelinde yüzlerce sessiz çalışma alanı, yüksek hızlı fiber Wi-Fi ve taze demlenmiş kahve sizi bekliyor.
             </p>
 
             {/* Micro specs */}
             <div className="flex flex-wrap items-center gap-3 py-1 text-xs">
               <div className="flex items-center gap-1.5 bg-slate-100 px-3 py-1.5 rounded-lg text-slate-700 font-medium">
                 <Wifi className="w-4 h-4 text-brand-orange" />
-                <span>1000 Mbps Fiber</span>
+                <span>Yüksek Hızlı Fiber Wi-Fi</span>
               </div>
               <div className="flex items-center gap-1.5 bg-slate-100 px-3 py-1.5 rounded-lg text-slate-700 font-medium">
                 <Coffee className="w-4 h-4 text-brand-orange" />
@@ -191,12 +191,10 @@ export const NotFoundPage: React.FC = () => {
               </p>
             </div>
             <button
-              onClick={() => {
-                showToast('Talebiniz kurumsal operasyon ekibimize iletildi!');
-              }}
+              onClick={() => navigateTo('checkout')}
               className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl border border-slate-300 hover:bg-slate-50 text-slate-700 text-xs font-bold transition-all min-h-[44px]"
             >
-              <span>Kurumsal Talep Formu Bırak</span>
+              <span>Kurumsal Talep Formu Oluştur</span>
             </button>
           </div>
         </section>

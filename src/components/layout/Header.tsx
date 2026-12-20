@@ -20,6 +20,7 @@ import {
   Users
 } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
+import { getPassTierLabel } from '../../utils/tierUtils';
 
 export const Header: React.FC = () => {
   const {
@@ -314,7 +315,7 @@ export const Header: React.FC = () => {
                           ? '👑 SUPER ADMIN'
                           : user.role === 'partner'
                           ? '🏢 ŞUBE YÖNETİCİSİ'
-                          : `${user.membershipTier?.toUpperCase() || 'STANDART'} PASS`}
+                          : getPassTierLabel(user.membershipTier).toUpperCase()}
                       </span>
                     </div>
 
@@ -426,11 +427,22 @@ export const Header: React.FC = () => {
           {user ? (
             <div className="p-3 bg-slate-50 rounded-2xl border border-slate-200 flex items-center justify-between">
               <div className="flex items-center gap-2.5">
-                <img
-                  src={user.avatarUrl}
-                  alt={user.name}
-                  className="w-10 h-10 rounded-full object-cover ring-2 ring-orange-200"
-                />
+                {user.avatarUrl ? (
+                  <img
+                    src={user.avatarUrl}
+                    alt={user.name}
+                    className="w-10 h-10 rounded-full object-cover ring-2 ring-orange-200"
+                  />
+                ) : (
+                  <div className="w-10 h-10 rounded-full bg-slate-900 text-white font-bold text-xs flex items-center justify-center ring-2 ring-orange-200">
+                    {user.name
+                      .split(' ')
+                      .map((n) => n[0])
+                      .join('')
+                      .slice(0, 2)
+                      .toUpperCase() || 'U'}
+                  </div>
+                )}
                 <div>
                   <h4 className="font-display text-xs font-bold text-slate-900">{user.name}</h4>
                   <p className="text-[11px] text-slate-500">{user.email}</p>
@@ -477,7 +489,7 @@ export const Header: React.FC = () => {
             >
               <span>Mekanları Keşfet</span>
               <span className="text-[10px] font-bold text-brand-orange bg-orange-50 px-2 py-0.5 rounded-full">
-                250+ Şube
+                Tüm Türkiye
               </span>
             </button>
             <button
@@ -490,7 +502,7 @@ export const Header: React.FC = () => {
               onClick={() => navigateTo('checkout')}
               className="px-3 py-2.5 text-left font-display font-medium text-slate-800 hover:bg-slate-50 rounded-lg min-h-[44px] flex items-center justify-between"
             >
-              <span>B2B Ekip Satın Al</span>
+              <span>Kurumsal Ekip</span>
               <span className="text-[10px] font-bold text-blue-600 bg-blue-50 px-2 py-0.5 rounded-full">
                 Kurumsal
               </span>

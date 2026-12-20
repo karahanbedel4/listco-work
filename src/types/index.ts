@@ -1,22 +1,70 @@
 export type UserRole = 'member' | 'partner' | 'admin';
 
-export type PassTier = 'starter' | 'standard' | 'premium' | 'nomad';
+export type VenuePassTier = 'standart' | 'plus' | 'pro';
+
+export type PassTier = 'standart' | 'plus' | 'pro' | 'nomad';
 
 export type Currency = 'TRY' | 'USD' | 'EUR';
 
 export interface UserProfile {
   id: string;
+  uid?: string;
   name: string;
   email: string;
   company?: string;
   role: UserRole;
   membershipTier: PassTier;
+  activePlan?: PassTier | null;
   membershipStatus: 'active' | 'inactive';
+  subscriptionStatus?: 'active' | 'inactive';
   dailyPassRemaining: number;
+  monthlyDaysRemaining?: number;
   totalDailyQuota: number;
   coffeeQuotaToday: number;
+  loungeRightsRemaining?: number;
+  loungeUsedThisMonth?: number;
+  loungeMonthKey?: string;
   communityPoints: number;
   avatarUrl: string;
+  updatedAt?: string;
+}
+
+export interface PassTokenRecord {
+  tokenId: string;
+  uid: string;
+  userEmail: string;
+  userName?: string;
+  venueId: string;
+  venueName?: string;
+  tier: PassTier;
+  pin: string;
+  referenceCode?: string;
+  tokenType?: 'turnstile' | 'lounge';
+  airportCode?: string;
+  airportName?: string;
+  monthKey?: string;
+  status: 'pending' | 'used' | 'cancelled' | 'expired';
+  expiresAt: string;
+  expiresAtMs: number;
+  createdAt?: unknown;
+  usedAt?: unknown;
+  cancelledAt?: unknown;
+  checkInId?: string;
+}
+
+export interface ActiveCheckInRecord {
+  id: string;
+  uid: string;
+  userId: string;
+  userName: string;
+  venueId: string;
+  venueName: string;
+  pinCode: string;
+  tokenId?: string | null;
+  tier?: PassTier;
+  status: 'active' | 'completed';
+  timestamp: string;
+  createdAtIso?: string;
 }
 
 export interface Amenity {
@@ -91,11 +139,16 @@ export interface PartnerAccount {
 
 export interface CorporateLead {
   id: string;
+  referenceNo?: string;
+  type?: 'private_office' | 'virtual_office' | 'meeting_room' | 'corporate_pass' | 'b2b_order' | 'b2c_subscription' | 'partner_application';
   companyName: string;
   contactPerson: string;
+  contactName?: string;
   contactEmail: string;
+  email?: string;
   contactPhone: string;
-  requestedModel: 'private_office' | 'virtual_office' | 'meeting_room' | 'corporate_pass';
+  phone?: string;
+  requestedModel: 'private_office' | 'virtual_office' | 'meeting_room' | 'corporate_pass' | 'partner_application';
   teamSize: number;
   targetVenueId: string;
   targetVenueName: string;
@@ -104,6 +157,42 @@ export interface CorporateLead {
   status: 'new' | 'contacted' | 'proposal_sent' | 'won' | 'lost';
   estimatedMonthlyBudgetTRY: number;
   notes: string;
+  items?: OrderLineItem[];
+  userId?: string;
+  createdAt: string;
+}
+
+export interface OrderLineItem {
+  tier: PassTier;
+  tierLabel?: string;
+  count: number;
+  unitPrice: number;
+}
+
+export interface OrderRecord {
+  id: string;
+  referenceNo: string;
+  type: 'b2b_proforma' | 'b2c_subscription';
+  userId?: string;
+  planTier: string;
+  planName?: string;
+  seats: number;
+  isAnnual: boolean;
+  totalAmount: number;
+  currency?: Currency;
+  items?: OrderLineItem[];
+  companyTitle?: string;
+  taxOffice?: string;
+  taxNumber?: string;
+  billingAddress?: string;
+  contactName: string;
+  email: string;
+  phone: string;
+  paymentMethod: 'proforma_request' | 'bank_transfer';
+  status: 'pending_review' | 'proforma_sent' | 'approved' | 'paid' | 'active' | 'cancelled';
+  approvedAt?: unknown;
+  approvedBy?: string;
+  notes?: string;
   createdAt: string;
 }
 
@@ -128,6 +217,7 @@ export interface Venue {
   totalHotDesks: number;
   dailyPassQuota?: number;
   currentOccupancyRate: number;
+  passTier?: VenuePassTier;
   passTierRequired: PassTier;
   instantTurnstileAccess: boolean;
   speedtestMbps: number;
@@ -238,6 +328,7 @@ export interface PricingPlan {
   badge: string;
   highlighted?: boolean;
   monthlyPrice: number;
+  annualMonthlyPrice?: number;
   usdPrice?: number;
   eurPrice?: number;
   billingPeriodText?: string;

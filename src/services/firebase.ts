@@ -19,7 +19,11 @@ import {
   collection,
   onSnapshot,
   updateDoc,
-  increment
+  increment,
+  query,
+  where,
+  limit,
+  serverTimestamp
 } from 'firebase/firestore';
 import firebaseConfig from '../../firebase-applet-config.json';
 import {
@@ -27,8 +31,18 @@ import {
   UserProfile,
   OfficeCompany,
   PartnerAccount,
-  CorporateLead
+  CorporateLead,
+  OrderRecord,
+  PassTokenRecord,
+  ActiveCheckInRecord,
+  ActiveVenueCheckIn,
+  PassTier
 } from '../types';
+import {
+  normalizePassTier,
+  getPassTierLabel,
+  getCurrentMonthKey
+} from '../utils/tierUtils';
 import {
   MASTER_TURKEY_VENUES,
   MASTER_COMPANIES,
@@ -157,7 +171,7 @@ export async function ensureMasterVenuesAndCompanies(
 
     for (const venue of MASTER_TURKEY_VENUES) {
       if (forceReset || !existingVenueIds.has(venue.id)) {
-        await setDoc(doc(db, 'venues', venue.id), venue);
+        await setDoc(doc(db, 'venues', venue.id), formatVenueForFirestore(venue));
         seededVenuesCount++;
       }
     }
@@ -385,6 +399,62 @@ export function listenToCorporateLeads(onUpdate: (leads: CorporateLead[]) => voi
 }
 
 /**
+ * Real-time listener for `orders` collection (B2B proforma & B2C subscriptions).
+ */
+export function listenToOrders(onUpdate: (orders: OrderRecord[]) => void) {
+  return onSnapshot(
+    collection(db, 'orders'),
+    (snapshot) => {
+      const items: OrderRecord[] = snapshot.docs
+        .map((docSnap) => {
+          const data = docSnap.data() as OrderRecord;
+          return { ...data, id: data.id || docSnap.id };
+        })
+        .sort((a, b) => (b.createdAt || '').localeCompare(a.createdAt || ''));
+      onUpdate(items);
+    },
+    (error) => {
+      console.warn('[Firebase] Orders subscription fallback:', error);
+    }
+  );
+}
+
+/**
+ * Helper to standardize venue documents for clean inline viewing/editing in Firestore Database Viewer
+ */
+function formatVenueForFirestore(venue: Partial<Venue>) {
+  const standardized: Record<string, unknown> = {
+    ...venue
+  };
+  if (venue.brandName !== undefined) {
+    standardized.brand = venue.brandName;
+  }
+  if (venue.status !== undefined) {
+    standardized.isActive = venue.status !== 'closed';
+  }
+  if (
+    venue.hourlyMeetingPrice !== undefined ||
+    venue.dailyGuestPrice !== undefined ||
+    venue.monthlyReadyOfficePrice !== undefined ||
+    venue.monthlyVirtualOfficePrice !== undefined
+  ) {
+    standardized.pricing = {
+      hourlyMeeting: venue.hourlyMeetingPrice ?? null,
+      dailyGuest: venue.dailyGuestPrice ?? null,
+      monthlyReadyOffice: venue.monthlyReadyOfficePrice ?? null,
+      monthlyVirtualOffice: venue.monthlyVirtualOfficePrice ?? null
+    };
+  }
+  if (venue.perks !== undefined) {
+    standardized.amenities = venue.perks;
+  }
+  if (venue.galleryImages !== undefined) {
+    standardized.images = venue.galleryImages;
+  }
+  return standardized;
+}
+
+/**
  * 3. TWO-WAY PERSISTENT CRUD OPERATIONS
  */
 
@@ -395,13 +465,12 @@ export async function updateVenueInFirestore(
   lastModifiedBy: string = 'admin@listco.work'
 ): Promise<boolean> {
   try {
-    const payload: Partial<Venue> = {
-      ...updatedFields,
+    const payload = {
+      ...formatVenueForFirestore(updatedFields),
       updatedAt: new Date().toISOString(),
       lastModifiedBy
     };
     await setDoc(doc(db, 'venues', venueId), payload, { merge: true });
-    console.log(`[Firebase] Venue ${venueId} updated in Firestore by ${lastModifiedBy}.`);
     return true;
   } catch (err) {
     console.warn(`[Firebase] Failed to update venue ${venueId}:`, err);
@@ -416,14 +485,15 @@ export async function addNewVenueToFirestore(
 ): Promise<boolean> {
   try {
     const venueId = newVenueData.id || `venue_${Date.now()}`;
-    const payload: Venue = {
-      ...newVenueData,
+    const payload = {
+      ...formatVenueForFirestore(newVenueData),
       id: venueId,
+      isActive: (newVenueData.status || 'active') !== 'closed',
+      brand: newVenueData.brandName || newVenueData.name.split(' ')[0] || 'Listco Partner',
       updatedAt: new Date().toISOString(),
       lastModifiedBy
     };
     await setDoc(doc(db, 'venues', venueId), payload, { merge: true });
-    console.log(`[Firebase] New venue ${venueId} created in Firestore by ${lastModifiedBy}.`);
     return true;
   } catch (err) {
     console.warn('[Firebase] Failed to add new venue to Firestore:', err);
@@ -531,7 +601,17 @@ export async function updateCorporateLeadInFirestore(
 export async function addCorporateLeadToFirestore(newLead: CorporateLead): Promise<boolean> {
   try {
     const leadId = newLead.id || `lead_${Date.now()}`;
-    await setDoc(doc(db, 'leads', leadId), { ...newLead, id: leadId }, { merge: true });
+    const standardizedLead = {
+      ...newLead,
+      id: leadId,
+      type: newLead.type || newLead.requestedModel,
+      contactName: newLead.contactName || newLead.contactPerson,
+      email: newLead.email || newLead.contactEmail,
+      phone: newLead.phone || newLead.contactPhone,
+      status: newLead.status || 'new',
+      createdAt: newLead.createdAt || new Date().toISOString()
+    };
+    await setDoc(doc(db, 'leads', leadId), standardizedLead, { merge: true });
     return true;
   } catch (err) {
     console.warn('[Firebase] Failed to create lead:', err);
@@ -539,27 +619,236 @@ export async function addCorporateLeadToFirestore(newLead: CorporateLead): Promi
   }
 }
 
-// Save Turnstile Check-In Log & Sync Capacity
+// ===============================================================
+// PASS TOKENS (Dynamic Turnstile QR/PIN & Airport Lounge Passes)
+// ===============================================================
+
+export async function cancelPassTokenInFirestore(tokenId: string): Promise<void> {
+  if (!tokenId) return;
+  try {
+    await updateDoc(doc(db, 'pass_tokens', tokenId), {
+      status: 'cancelled',
+      cancelledAt: serverTimestamp()
+    });
+  } catch (err) {
+    console.warn(`[Firebase] cancelPassTokenInFirestore (${tokenId}):`, err);
+  }
+}
+
+export async function markPassTokenUsedInFirestore(
+  tokenId: string,
+  checkInId?: string
+): Promise<void> {
+  if (!tokenId) return;
+  try {
+    await updateDoc(doc(db, 'pass_tokens', tokenId), {
+      status: 'used',
+      usedAt: serverTimestamp(),
+      ...(checkInId ? { checkInId } : {})
+    });
+  } catch (err) {
+    console.warn(`[Firebase] markPassTokenUsedInFirestore (${tokenId}):`, err);
+  }
+}
+
+export async function savePassTokenToFirestore(
+  tokenData: PassTokenRecord,
+  previousTokenId?: string | null
+): Promise<boolean> {
+  try {
+    if (previousTokenId && previousTokenId !== tokenData.tokenId) {
+      await cancelPassTokenInFirestore(previousTokenId);
+    }
+
+    await setDoc(doc(db, 'pass_tokens', tokenData.tokenId), {
+      tokenId: tokenData.tokenId,
+      uid: tokenData.uid,
+      userEmail: tokenData.userEmail,
+      userName: tokenData.userName || '',
+      venueId: tokenData.venueId,
+      venueName: tokenData.venueName || '',
+      tier: tokenData.tier,
+      pin: tokenData.pin,
+      tokenType: tokenData.tokenType || 'turnstile',
+      status: tokenData.status || 'pending',
+      expiresAt: tokenData.expiresAt,
+      expiresAtMs: tokenData.expiresAtMs,
+      createdAt: serverTimestamp()
+    });
+    return true;
+  } catch (err) {
+    console.warn('[Firebase] savePassTokenToFirestore failed:', err);
+    return false;
+  }
+}
+
+export async function recordAirportLoungePass(params: {
+  tokenData: PassTokenRecord;
+  newUsedCount: number;
+  monthKey: string;
+}): Promise<boolean> {
+  const { tokenData, newUsedCount, monthKey } = params;
+  try {
+    await setDoc(doc(db, 'pass_tokens', tokenData.tokenId), {
+      tokenId: tokenData.tokenId,
+      uid: tokenData.uid,
+      userEmail: tokenData.userEmail,
+      userName: tokenData.userName || '',
+      venueId: tokenData.airportCode || 'LOUNGE',
+      venueName: tokenData.airportName || 'Havalimanı Lounge',
+      tier: 'pro',
+      pin: tokenData.pin,
+      referenceCode: tokenData.referenceCode || tokenData.tokenId,
+      tokenType: 'lounge',
+      airportCode: tokenData.airportCode || 'IST',
+      airportName: tokenData.airportName || 'İstanbul Havalimanı (IST)',
+      monthKey,
+      status: 'used',
+      expiresAt: tokenData.expiresAt,
+      expiresAtMs: tokenData.expiresAtMs,
+      createdAt: serverTimestamp(),
+      usedAt: serverTimestamp()
+    });
+
+    try {
+      await updateDoc(doc(db, 'users', tokenData.uid), {
+        loungeUsedThisMonth: newUsedCount,
+        loungeRightsRemaining: Math.max(0, 2 - newUsedCount),
+        loungeMonthKey: monthKey,
+        updatedAt: new Date().toISOString()
+      });
+    } catch (uErr) {
+      console.warn('[Firebase] User lounge quota update fallback:', uErr);
+    }
+
+    return true;
+  } catch (err) {
+    console.warn('[Firebase] recordAirportLoungePass failed:', err);
+    return false;
+  }
+}
+
+export function listenToUserMonthlyLoungePasses(
+  uid: string,
+  monthKey: string,
+  onUpdate: (passes: PassTokenRecord[]) => void
+) {
+  const q = query(
+    collection(db, 'pass_tokens'),
+    where('uid', '==', uid),
+    where('tokenType', '==', 'lounge'),
+    where('monthKey', '==', monthKey),
+    limit(10)
+  );
+  return onSnapshot(
+    q,
+    (snapshot) => {
+      const items: PassTokenRecord[] = snapshot.docs
+        .map((docSnap) => {
+          const data = docSnap.data() as PassTokenRecord;
+          return { ...data, tokenId: data.tokenId || docSnap.id };
+        })
+        .sort((a, b) => (b.expiresAtMs || 0) - (a.expiresAtMs || 0));
+      onUpdate(items);
+    },
+    (error) => {
+      console.warn('[Firebase] Monthly lounge passes subscription warning:', error);
+    }
+  );
+}
+
+// ===============================================================
+// ACTIVE CHECK-IN SYNC & DOUBLE-ENTRY PROTECTION (`checkins`)
+// ===============================================================
+
+export function listenToUserActiveCheckIn(
+  uid: string,
+  onUpdate: (activeCheckIn: ActiveCheckInRecord | null) => void
+) {
+  const q = query(
+    collection(db, 'checkins'),
+    where('uid', '==', uid),
+    where('status', '==', 'active'),
+    limit(1)
+  );
+  return onSnapshot(
+    q,
+    (snapshot) => {
+      if (snapshot.empty) {
+        onUpdate(null);
+        return;
+      }
+      const firstDoc = snapshot.docs[0];
+      const data = firstDoc.data() as ActiveCheckInRecord;
+      onUpdate({
+        ...data,
+        id: data.id || firstDoc.id,
+        uid: data.uid || data.userId || uid,
+        userId: data.userId || data.uid || uid
+      });
+    },
+    (error) => {
+      console.warn('[Firebase] Active check-in subscription warning:', error);
+    }
+  );
+}
+
+export async function getActiveCheckInForUser(uid: string): Promise<ActiveCheckInRecord | null> {
+  try {
+    const q = query(
+      collection(db, 'checkins'),
+      where('uid', '==', uid),
+      where('status', '==', 'active'),
+      limit(1)
+    );
+    const snap = await getDocs(q);
+    if (snap.empty) return null;
+    const firstDoc = snap.docs[0];
+    const data = firstDoc.data() as ActiveCheckInRecord;
+    return {
+      ...data,
+      id: data.id || firstDoc.id,
+      uid: data.uid || data.userId || uid,
+      userId: data.userId || data.uid || uid
+    };
+  } catch (err) {
+    console.warn('[Firebase] getActiveCheckInForUser warning:', err);
+    return null;
+  }
+}
+
+// Save Turnstile Check-In Log & Sync Capacity + Mark Token Used
 export async function createCheckIn(checkInData: {
   userId: string;
   userName: string;
   venueId: string;
   venueName: string;
   pinCode: string;
+  tokenId?: string | null;
+  tier?: PassTier;
 }): Promise<string | null> {
   const checkInId = 'chk_' + Date.now();
+  const nowIso = new Date().toISOString();
   try {
     await setDoc(doc(db, 'checkins', checkInId), {
       id: checkInId,
+      uid: checkInData.userId,
       userId: checkInData.userId,
       userName: checkInData.userName,
       venueId: checkInData.venueId,
       venueName: checkInData.venueName,
       pinCode: checkInData.pinCode,
+      tokenId: checkInData.tokenId || null,
+      tier: checkInData.tier || 'standart',
       status: 'active',
-      timestamp: new Date().toISOString(),
-      createdAtIso: new Date().toISOString()
+      checkedInAt: serverTimestamp(),
+      timestamp: nowIso,
+      createdAtIso: nowIso
     });
+
+    if (checkInData.tokenId) {
+      await markPassTokenUsedInFirestore(checkInData.tokenId, checkInId);
+    }
 
     try {
       await updateDoc(doc(db, 'venues', checkInData.venueId), {
@@ -569,12 +858,14 @@ export async function createCheckIn(checkInData: {
       console.warn('[Firebase] Venue hotdesk decrement fallback:', vErr);
     }
 
-    try {
-      await updateDoc(doc(db, 'users', checkInData.userId), {
-        dailyPassRemaining: increment(-1)
-      });
-    } catch (uErr) {
-      console.warn('[Firebase] User pass decrement fallback:', uErr);
+    if (checkInData.tier !== 'pro') {
+      try {
+        await updateDoc(doc(db, 'users', checkInData.userId), {
+          dailyPassRemaining: increment(-1)
+        });
+      } catch (uErr) {
+        console.warn('[Firebase] User pass decrement fallback:', uErr);
+      }
     }
 
     return checkInId;
@@ -584,7 +875,7 @@ export async function createCheckIn(checkInData: {
   }
 }
 
-// Check-Out: Set check-in completed & increment available desks
+// Check-Out: Set check-in completed with serverTimestamp & release desk
 export async function completeCheckIn(
   checkInId: string | null,
   venueId: string | null
@@ -594,6 +885,7 @@ export async function completeCheckIn(
       try {
         await updateDoc(doc(db, 'checkins', checkInId), {
           status: 'completed',
+          checkedOutAt: serverTimestamp(),
           checkOutTimeIso: new Date().toISOString()
         });
       } catch (cErr) {
@@ -625,6 +917,8 @@ export async function recordCheckIn(checkInData: {
   venueId: string;
   venueName: string;
   pinCode: string;
+  tokenId?: string | null;
+  tier?: PassTier;
   status: 'active' | 'completed';
 }) {
   if (checkInData.status === 'active') {
@@ -634,31 +928,68 @@ export async function recordCheckIn(checkInData: {
   }
 }
 
-// Save B2B or Individual Order
+// Generate clean human-readable reference number (#LC-YYYY-XXXX)
+export function generateReferenceNo(): string {
+  const year = new Date().getFullYear();
+  const suffix = Math.floor(1000 + Math.random() * 9000);
+  return `LC-${year}-${suffix}`;
+}
+
+// Save B2B Proforma or Individual Subscription Request Order
 export async function recordOrder(orderData: {
-  userId: string;
+  type: 'b2b_proforma' | 'b2c_subscription';
+  userId?: string;
   planTier: string;
+  planName?: string;
   seats: number;
   isAnnual: boolean;
   totalAmount: number;
+  currency?: 'TRY' | 'USD' | 'EUR';
+  items?: Array<{ tier: 'standart' | 'plus' | 'pro' | 'nomad'; tierLabel?: string; count: number; unitPrice: number }>;
   companyTitle?: string;
-  paymentMethod: string;
-  proformaNo?: string;
-  taxNumber?: string;
   taxOffice?: string;
-}) {
+  taxNumber?: string;
+  billingAddress?: string;
+  contactName: string;
+  email: string;
+  phone: string;
+  paymentMethod: 'proforma_request' | 'bank_transfer';
+  referenceNo?: string;
+  notes?: string;
+}): Promise<{ orderId: string; referenceNo: string; savedToFirestore: boolean }> {
+  const orderId = 'ord_' + Date.now();
+  const referenceNo = orderData.referenceNo || generateReferenceNo();
+  const payload: OrderRecord = {
+    id: orderId,
+    referenceNo,
+    type: orderData.type,
+    userId: orderData.userId,
+    planTier: orderData.planTier,
+    planName: orderData.planName,
+    seats: orderData.seats,
+    isAnnual: orderData.isAnnual,
+    totalAmount: orderData.totalAmount,
+    currency: orderData.currency || 'TRY',
+    ...(orderData.items && orderData.items.length > 0 ? { items: orderData.items } : {}),
+    companyTitle: orderData.companyTitle || '',
+    taxOffice: orderData.taxOffice || '',
+    taxNumber: orderData.taxNumber || '',
+    billingAddress: orderData.billingAddress || '',
+    contactName: orderData.contactName,
+    email: orderData.email,
+    phone: orderData.phone,
+    paymentMethod: orderData.paymentMethod,
+    status: 'pending_review',
+    notes: orderData.notes || '',
+    createdAt: new Date().toISOString()
+  };
+
   try {
-    const orderId = 'ord_' + Date.now();
-    await setDoc(doc(db, 'orders', orderId), {
-      id: orderId,
-      ...orderData,
-      status: orderData.paymentMethod === 'bank_transfer' ? 'pending_wire' : 'paid',
-      createdAt: new Date().toISOString()
-    });
-    return orderId;
+    await setDoc(doc(db, 'orders', orderId), payload);
+    return { orderId, referenceNo, savedToFirestore: true };
   } catch (err) {
     console.warn('[Firebase] Failed to write order to Firestore:', err);
-    return null;
+    return { orderId, referenceNo, savedToFirestore: false };
   }
 }
 
@@ -674,13 +1005,17 @@ export async function updateVenueCapacity(venueId: string, availableDesks: numbe
   }
 }
 
-// Save or sync user profile
+// Save or sync user profile with standardized fields
 export async function syncUserProfile(profile: UserProfile) {
   try {
     await setDoc(
       doc(db, 'users', profile.id),
       {
         ...profile,
+        uid: profile.id,
+        fullName: profile.name,
+        activePlan: profile.membershipTier,
+        createdAt: new Date().toISOString(),
         updatedAt: new Date().toISOString()
       },
       { merge: true }
@@ -702,4 +1037,361 @@ export async function getUserProfileFromFirestore(uid: string): Promise<UserProf
     console.warn('[Firebase] Failed to load user profile from Firestore:', err);
     return null;
   }
+}
+
+// Real-time listener for current signed-in user's profile (instant unlock when Admin approves order)
+export function listenToUserProfile(
+  uid: string,
+  onUpdate: (profile: UserProfile | null) => void
+) {
+  return onSnapshot(
+    doc(db, 'users', uid),
+    (docSnap) => {
+      if (!docSnap.exists()) {
+        onUpdate(null);
+        return;
+      }
+      const data = docSnap.data() as UserProfile;
+      onUpdate({ ...data, id: data.id || docSnap.id, uid: data.uid || docSnap.id });
+    },
+    (error) => {
+      console.warn('[Firebase] User profile subscription warning:', error);
+    }
+  );
+}
+
+// Real-time listener for all users (`users` collection - Admin CRM)
+export function listenToAllUsers(onUpdate: (users: UserProfile[]) => void) {
+  return onSnapshot(
+    collection(db, 'users'),
+    (snapshot) => {
+      const list: UserProfile[] = snapshot.docs.map((docSnap) => {
+        const data = docSnap.data() as UserProfile;
+        return {
+          ...data,
+          id: data.id || docSnap.id,
+          uid: data.uid || docSnap.id
+        };
+      });
+      onUpdate(list);
+    },
+    (error) => {
+      console.warn('[Firebase] All users subscription warning:', error);
+    }
+  );
+}
+
+// Helper: Plan defaults for automatic activation
+export function getPlanActivationDefaults(tier: PassTier) {
+  if (tier === 'pro') {
+    return { monthlyDaysRemaining: 30, loungeRightsRemaining: 2, coffeeQuotaToday: 99 };
+  }
+  if (tier === 'plus') {
+    return { monthlyDaysRemaining: 15, loungeRightsRemaining: 0, coffeeQuotaToday: 1 };
+  }
+  if (tier === 'nomad') {
+    return { monthlyDaysRemaining: 7, loungeRightsRemaining: 0, coffeeQuotaToday: 0 };
+  }
+  return { monthlyDaysRemaining: 8, loungeRightsRemaining: 0, coffeeQuotaToday: 0 };
+}
+
+// Admin Action: Approve Order & Automatically Activate Individual User Subscription
+export async function approveOrderAndActivatePlan(
+  order: OrderRecord,
+  approvedBy: string = 'admin@listco.work'
+): Promise<{ success: boolean; activatedUserId?: string; error?: string }> {
+  try {
+    // 1. Mark order approved with serverTimestamp
+    await updateDoc(doc(db, 'orders', order.id), {
+      status: 'approved',
+      approvedAt: serverTimestamp(),
+      approvedBy
+    });
+
+    // 2. If individual subscription (or has a matching userId/email), auto-activate user profile
+    let targetUid = order.userId || '';
+    if (!targetUid && order.type === 'b2c_subscription' && order.email) {
+      try {
+        const uq = query(
+          collection(db, 'users'),
+          where('email', '==', order.email.trim()),
+          limit(1)
+        );
+        const uSnap = await getDocs(uq);
+        if (!uSnap.empty) {
+          targetUid = uSnap.docs[0].id;
+        }
+      } catch (lookupErr) {
+        console.warn('[Firebase] User email lookup warning:', lookupErr);
+      }
+    }
+
+    if (order.type === 'b2c_subscription' && targetUid) {
+      const normalizedPlan = normalizePassTier(order.planTier);
+      const defaults = getPlanActivationDefaults(normalizedPlan);
+      const monthKey = getCurrentMonthKey();
+
+      await setDoc(
+        doc(db, 'users', targetUid),
+        {
+          activePlan: normalizedPlan,
+          membershipTier: normalizedPlan,
+          subscriptionStatus: 'active',
+          membershipStatus: 'active',
+          monthlyDaysRemaining: defaults.monthlyDaysRemaining,
+          dailyPassRemaining: defaults.monthlyDaysRemaining,
+          totalDailyQuota: defaults.monthlyDaysRemaining,
+          loungeRightsRemaining: defaults.loungeRightsRemaining,
+          loungeUsedThisMonth: 0,
+          loungeMonthKey: monthKey,
+          coffeeQuotaToday: defaults.coffeeQuotaToday,
+          updatedAt: new Date().toISOString()
+        },
+        { merge: true }
+      );
+      return { success: true, activatedUserId: targetUid };
+    }
+
+    return { success: true };
+  } catch (err: unknown) {
+    const msg = err instanceof Error ? err.message : String(err);
+    console.warn('[Firebase] approveOrderAndActivatePlan failed:', msg);
+    return { success: false, error: msg };
+  }
+}
+
+// Admin Action: Cancel Order
+export async function cancelOrderInFirestore(
+  orderId: string,
+  cancelledBy: string = 'admin@listco.work'
+): Promise<boolean> {
+  try {
+    await updateDoc(doc(db, 'orders', orderId), {
+      status: 'cancelled',
+      cancelledAt: serverTimestamp(),
+      cancelledBy
+    });
+    return true;
+  } catch (err) {
+    console.warn('[Firebase] cancelOrderInFirestore failed:', err);
+    return false;
+  }
+}
+
+// Admin Action: Manually update any member's subscription plan, days & lounge quota
+export async function updateUserSubscriptionInFirestore(
+  uid: string,
+  updates: {
+    activePlan: PassTier | null;
+    subscriptionStatus: 'active' | 'inactive';
+    monthlyDaysRemaining: number;
+    loungeRightsRemaining: number;
+  }
+): Promise<boolean> {
+  try {
+    const safeTier: PassTier = updates.activePlan ? normalizePassTier(updates.activePlan) : 'standart';
+    const safeDays = Math.max(0, Math.floor(Number(updates.monthlyDaysRemaining) || 0));
+    const safeLounge = Math.max(0, Math.min(20, Math.floor(Number(updates.loungeRightsRemaining) || 0)));
+    const monthKey = getCurrentMonthKey();
+
+    await setDoc(
+      doc(db, 'users', uid),
+      {
+        activePlan: updates.activePlan ? safeTier : null,
+        membershipTier: safeTier,
+        subscriptionStatus: updates.subscriptionStatus,
+        membershipStatus: updates.subscriptionStatus,
+        monthlyDaysRemaining: safeDays,
+        dailyPassRemaining: safeDays,
+        totalDailyQuota: Math.max(safeDays, getPlanActivationDefaults(safeTier).monthlyDaysRemaining),
+        loungeRightsRemaining: safeLounge,
+        loungeUsedThisMonth: Math.max(0, 2 - safeLounge),
+        loungeMonthKey: monthKey,
+        updatedAt: new Date().toISOString()
+      },
+      { merge: true }
+    );
+    return true;
+  } catch (err) {
+    console.warn(`[Firebase] updateUserSubscriptionInFirestore (${uid}) failed:`, err);
+    return false;
+  }
+}
+
+// ===============================================================
+// PARTNER RECEPTION LIVE PIN VERIFICATION & BRANCH CHECK-INS
+// ===============================================================
+
+export interface PinVerificationResult {
+  ok: boolean;
+  error?: string;
+  checkInId?: string;
+  memberName?: string;
+  memberEmail?: string;
+  tier?: PassTier;
+  tierLabel?: string;
+  deskNumber?: string;
+  tokenId?: string;
+}
+
+export async function verifyPassTokenAndCheckIn(params: {
+  venueId: string;
+  venueName: string;
+  pinInput: string;
+  verifiedBy: string;
+}): Promise<PinVerificationResult> {
+  const normalizedDigits = params.pinInput.replace(/\D/g, '').trim();
+  if (normalizedDigits.length !== 6) {
+    return { ok: false, error: 'Lütfen 6 haneli geçerli bir PIN kodu girin.' };
+  }
+
+  try {
+    // Query pending tokens for this branch
+    const tokenQuery = query(
+      collection(db, 'pass_tokens'),
+      where('venueId', '==', params.venueId),
+      where('status', '==', 'pending'),
+      limit(50)
+    );
+    const snap = await getDocs(tokenQuery);
+
+    const nowMs = Date.now();
+    let matchedToken: PassTokenRecord | null = null;
+
+    for (const docSnap of snap.docs) {
+      const data = docSnap.data() as PassTokenRecord;
+      const docDigits = String(data.pin || '').replace(/\D/g, '');
+      if (docDigits === normalizedDigits) {
+        const expMs =
+          typeof data.expiresAtMs === 'number'
+            ? data.expiresAtMs
+            : data.expiresAt
+              ? Date.parse(data.expiresAt)
+              : 0;
+        if (expMs > nowMs) {
+          matchedToken = { ...data, tokenId: data.tokenId || docSnap.id };
+          break;
+        }
+      }
+    }
+
+    if (!matchedToken) {
+      return { ok: false, error: 'Kod geçersiz, kullanılmış veya süresi dolmuş' };
+    }
+
+    const checkInId = `chk_${Date.now()}`;
+    const nowIso = new Date().toISOString();
+    const memberTier = normalizePassTier(matchedToken.tier);
+    const tierLabel = getPassTierLabel(memberTier);
+    const memberName = matchedToken.userName || matchedToken.userEmail || 'Listco Üyesi';
+    const deskNumber = `Hot-Desk #${Math.floor(Math.random() * 25 + 1)}`;
+
+    // 1. Mark pass_token as used
+    await updateDoc(doc(db, 'pass_tokens', matchedToken.tokenId), {
+      status: 'used',
+      usedAt: serverTimestamp(),
+      checkInId,
+      verifiedBy: params.verifiedBy
+    });
+
+    // 2. Create active check-in record in `checkins`
+    await setDoc(doc(db, 'checkins', checkInId), {
+      id: checkInId,
+      uid: matchedToken.uid,
+      userId: matchedToken.uid,
+      userName: memberName,
+      userEmail: matchedToken.userEmail || '',
+      venueId: params.venueId,
+      venueName: params.venueName,
+      pinCode: matchedToken.pin,
+      tokenId: matchedToken.tokenId,
+      tier: memberTier,
+      planTier: tierLabel,
+      deskNumber,
+      status: 'active',
+      verifiedBy: params.verifiedBy,
+      checkedInAt: serverTimestamp(),
+      timestamp: nowIso,
+      createdAtIso: nowIso
+    });
+
+    // 3. Decrement member's monthlyDaysRemaining & dailyPassRemaining by 1
+    try {
+      await updateDoc(doc(db, 'users', matchedToken.uid), {
+        monthlyDaysRemaining: increment(-1),
+        dailyPassRemaining: increment(-1),
+        updatedAt: nowIso
+      });
+    } catch (uErr) {
+      console.warn('[Firebase] Reception user quota decrement fallback:', uErr);
+    }
+
+    // 4. Decrement branch available hot desks
+    try {
+      await updateDoc(doc(db, 'venues', params.venueId), {
+        availableHotDesks: increment(-1)
+      });
+    } catch (vErr) {
+      console.warn('[Firebase] Reception venue desk decrement fallback:', vErr);
+    }
+
+    return {
+      ok: true,
+      checkInId,
+      memberName,
+      memberEmail: matchedToken.userEmail,
+      tier: memberTier,
+      tierLabel,
+      deskNumber,
+      tokenId: matchedToken.tokenId
+    };
+  } catch (err) {
+    console.warn('[Firebase] verifyPassTokenAndCheckIn error:', err);
+    return { ok: false, error: 'Kod doğrulanırken bağlantı veya yetki hatası oluştu.' };
+  }
+}
+
+// Live listener for active check-ins at a specific branch (Partner Reception Portal)
+export function listenToBranchActiveCheckIns(
+  venueId: string,
+  onUpdate: (records: ActiveVenueCheckIn[]) => void
+) {
+  const q = query(
+    collection(db, 'checkins'),
+    where('venueId', '==', venueId),
+    where('status', '==', 'active'),
+    limit(50)
+  );
+  return onSnapshot(
+    q,
+    (snapshot) => {
+      const records: ActiveVenueCheckIn[] = snapshot.docs
+        .map((docSnap) => {
+          const d = docSnap.data() as Record<string, unknown>;
+          const iso = String(d.createdAtIso || d.timestamp || new Date().toISOString());
+          const ts = Date.parse(iso) || Date.now();
+          return {
+            id: String(d.id || docSnap.id),
+            userId: String(d.uid || d.userId || ''),
+            userName: String(d.userName || d.userEmail || 'Listco Üyesi'),
+            userCompany: String(d.userCompany || d.userEmail || 'Listco Pass Üyesi'),
+            userAvatarUrl:
+              typeof d.userAvatarUrl === 'string' && d.userAvatarUrl
+                ? d.userAvatarUrl
+                : 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=200&q=80',
+            venueId: String(d.venueId || venueId),
+            venueName: String(d.venueName || ''),
+            planTier: String(d.planTier || getPassTierLabel(String(d.tier || 'standart'))),
+            deskNumber: String(d.deskNumber || 'Hot-Desk'),
+            checkInTime: iso,
+            checkInTimestamp: ts
+          };
+        })
+        .sort((a, b) => b.checkInTimestamp - a.checkInTimestamp);
+      onUpdate(records);
+    },
+    (error) => {
+      console.warn('[Firebase] Branch active check-ins listener warning:', error);
+    }
+  );
 }
