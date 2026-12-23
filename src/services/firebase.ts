@@ -501,6 +501,76 @@ export async function addNewVenueToFirestore(
   }
 }
 
+// 3.2b Non-destructive Bulk CSV / JSON Import into `venues` (`!existingIds.has(id)`)
+export async function bulkImportVenuesToFirestore(
+  venuesToImport: Venue[],
+  importedBy: string = 'admin@listco.work'
+): Promise<{
+  success: boolean;
+  insertedCount: number;
+  skippedCount: number;
+  failedCount: number;
+  error?: string;
+}> {
+  try {
+    const venuesSnap = await getDocs(collection(db, 'venues'));
+    const existingIds = new Set(venuesSnap.docs.map((d) => d.id));
+    const existingSlugs = new Set(
+      venuesSnap.docs
+        .map((d) => String((d.data() as Partial<Venue>).slug || '').trim().toLowerCase())
+        .filter(Boolean)
+    );
+
+    let insertedCount = 0;
+    let skippedCount = 0;
+    let failedCount = 0;
+    const nowIso = new Date().toISOString();
+
+    for (const venue of venuesToImport) {
+      const normalizedSlug = (venue.slug || '').trim().toLowerCase();
+      if (existingIds.has(venue.id) || (normalizedSlug && existingSlugs.has(normalizedSlug))) {
+        skippedCount++;
+        continue;
+      }
+
+      try {
+        const payload = {
+          ...formatVenueForFirestore(venue),
+          id: venue.id,
+          isActive: (venue.status || 'active') !== 'closed',
+          brand: venue.brandName || venue.name.split(' ')[0] || 'Listco Partner',
+          updatedAt: nowIso,
+          lastModifiedBy: importedBy
+        };
+        await setDoc(doc(db, 'venues', venue.id), payload);
+        existingIds.add(venue.id);
+        if (normalizedSlug) existingSlugs.add(normalizedSlug);
+        insertedCount++;
+      } catch (itemErr) {
+        console.warn(`[Firebase] Bulk import item failed (${venue.id}):`, itemErr);
+        failedCount++;
+      }
+    }
+
+    return {
+      success: true,
+      insertedCount,
+      skippedCount,
+      failedCount
+    };
+  } catch (err: unknown) {
+    const errorMsg = err instanceof Error ? err.message : String(err);
+    console.warn('[Firebase] bulkImportVenuesToFirestore error:', errorMsg);
+    return {
+      success: false,
+      insertedCount: 0,
+      skippedCount: 0,
+      failedCount: venuesToImport.length,
+      error: errorMsg
+    };
+  }
+}
+
 // 3.3 Update Office Company / Contract in Firestore (`companies/{companyId}`)
 export async function updateCompanyInFirestore(
   companyId: string,

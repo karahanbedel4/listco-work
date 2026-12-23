@@ -13,7 +13,7 @@ export const TURKEY_LOCATIONS: CityLocationData[] = [
   {
     city: 'İstanbul',
     popularHubs: ['Levent', 'Maslak', 'Kadıköy', 'Beşiktaş', 'Ataşehir', 'Şişli / Mecidiyeköy'],
-    otherDistricts: ['Beyoğlu / Şişhane', 'Üsküdar', 'Ümraniye', 'Bakırköy', 'Kartal', 'Maltepe', 'Sarıyer']
+    otherDistricts: ['Beyoğlu / Şişhane', 'Üsküdar', 'Ümraniye', 'Bakırköy', 'Kartal', 'Maltepe', 'Sarıyer', 'Beylikdüzü']
   },
   {
     city: 'Ankara',
@@ -36,6 +36,21 @@ export const TURKEY_LOCATIONS: CityLocationData[] = [
     otherDistricts: ['Lara', 'Kepez']
   },
   {
+    city: 'Muğla',
+    popularHubs: ['Bodrum'],
+    otherDistricts: ['Fethiye', 'Marmaris']
+  },
+  {
+    city: 'Adana',
+    popularHubs: ['Seyhan', 'Çukurova'],
+    otherDistricts: ['Yüreğir']
+  },
+  {
+    city: 'Gaziantep',
+    popularHubs: ['Şehitkamil', 'Şahinbey'],
+    otherDistricts: ['İbrahimli']
+  },
+  {
     city: 'Eskişehir',
     popularHubs: ['Tepebaşı'],
     otherDistricts: ['Odunpazarı']
@@ -44,11 +59,6 @@ export const TURKEY_LOCATIONS: CityLocationData[] = [
     city: 'Kocaeli',
     popularHubs: ['İzmit'],
     otherDistricts: ['Gebze']
-  },
-  {
-    city: 'Muğla',
-    popularHubs: ['Bodrum'],
-    otherDistricts: ['Fethiye', 'Marmaris']
   }
 ];
 

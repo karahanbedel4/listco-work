@@ -1,4 +1,5 @@
 import { Venue, OfficeCompany, PartnerAccount, CorporateLead, SupportedWorkspaceModel } from '../types';
+import { EXPANDED_COMPANIES, EXPANDED_TURKEY_VENUES } from './expandedTurkeyVenues';
 
 export const MASTER_COMPANIES: OfficeCompany[] = [
   {
@@ -16,7 +17,7 @@ export const MASTER_COMPANIES: OfficeCompany[] = [
     headquartersCity: 'İstanbul',
     contractStatus: 'active',
     contractStartDate: '2025-01-15',
-    totalBranchesCount: 9
+    totalBranchesCount: 15
   },
   {
     id: 'comp_kolektif',
@@ -33,7 +34,7 @@ export const MASTER_COMPANIES: OfficeCompany[] = [
     headquartersCity: 'İstanbul',
     contractStatus: 'active',
     contractStartDate: '2025-02-01',
-    totalBranchesCount: 5
+    totalBranchesCount: 6
   },
   {
     id: 'comp_hanspaces',
@@ -50,7 +51,7 @@ export const MASTER_COMPANIES: OfficeCompany[] = [
     headquartersCity: 'İstanbul',
     contractStatus: 'active',
     contractStartDate: '2025-03-10',
-    totalBranchesCount: 3
+    totalBranchesCount: 5
   },
   {
     id: 'comp_assembly',
@@ -101,7 +102,7 @@ export const MASTER_COMPANIES: OfficeCompany[] = [
     headquartersCity: 'İstanbul',
     contractStatus: 'active',
     contractStartDate: '2025-02-15',
-    totalBranchesCount: 5
+    totalBranchesCount: 15
   },
   {
     id: 'comp_cozone_regus',
@@ -119,7 +120,8 @@ export const MASTER_COMPANIES: OfficeCompany[] = [
     contractStatus: 'active',
     contractStartDate: '2025-03-01',
     totalBranchesCount: 4
-  }
+  },
+  ...EXPANDED_COMPANIES
 ];
 
 export const MASTER_PARTNER_ACCOUNTS: PartnerAccount[] = [
@@ -781,8 +783,8 @@ export const MASTER_TURKEY_VENUES: Venue[] = [
     totalHotDesks: 50,
     dailyPassQuota: 25,
     currentOccupancyRate: 84,
-    passTier: 'plus',
-    passTierRequired: 'plus',
+    passTier: 'pro',
+    passTierRequired: 'pro',
     instantTurnstileAccess: true,
     speedtestMbps: 1000,
     noiseLevelDb: 39,
@@ -849,8 +851,8 @@ export const MASTER_TURKEY_VENUES: Venue[] = [
     totalHotDesks: 46,
     dailyPassQuota: 22,
     currentOccupancyRate: 76,
-    passTier: 'plus',
-    passTierRequired: 'plus',
+    passTier: 'pro',
+    passTierRequired: 'pro',
     instantTurnstileAccess: true,
     speedtestMbps: 980,
     noiseLevelDb: 40,
@@ -890,8 +892,8 @@ export const MASTER_TURKEY_VENUES: Venue[] = [
     totalHotDesks: 40,
     dailyPassQuota: 20,
     currentOccupancyRate: 75,
-    passTier: 'plus',
-    passTierRequired: 'plus',
+    passTier: 'pro',
+    passTierRequired: 'pro',
     instantTurnstileAccess: true,
     speedtestMbps: 920,
     noiseLevelDb: 41,
@@ -931,8 +933,8 @@ export const MASTER_TURKEY_VENUES: Venue[] = [
     totalHotDesks: 48,
     dailyPassQuota: 25,
     currentOccupancyRate: 71,
-    passTier: 'plus',
-    passTierRequired: 'plus',
+    passTier: 'pro',
+    passTierRequired: 'pro',
     instantTurnstileAccess: true,
     speedtestMbps: 950,
     noiseLevelDb: 40,
@@ -972,8 +974,8 @@ export const MASTER_TURKEY_VENUES: Venue[] = [
     totalHotDesks: 38,
     dailyPassQuota: 18,
     currentOccupancyRate: 84,
-    passTier: 'plus',
-    passTierRequired: 'plus',
+    passTier: 'pro',
+    passTierRequired: 'pro',
     instantTurnstileAccess: true,
     speedtestMbps: 920,
     noiseLevelDb: 43,
@@ -1263,8 +1265,8 @@ export const MASTER_TURKEY_VENUES: Venue[] = [
     totalHotDesks: 80,
     dailyPassQuota: 45,
     currentOccupancyRate: 65,
-    passTier: 'plus',
-    passTierRequired: 'plus',
+    passTier: 'pro',
+    passTierRequired: 'pro',
     instantTurnstileAccess: true,
     speedtestMbps: 1000,
     noiseLevelDb: 41,
@@ -1719,5 +1721,6 @@ export const MASTER_TURKEY_VENUES: Venue[] = [
     contactPerson: { name: 'Defne Yalçın', title: 'Bodrum Hub Direktörü', phoneOrExtension: 'Dahili: 101' },
     subUnits: buildStandardSubUnits('cz_bodrum', 'CoZone Bodrum Yalıkavak', 32, 520, 49000, 'https://images.unsplash.com/photo-1517502884422-41eaead166d4?auto=format&fit=crop&w=800&q=80'),
     reviews: []
-  }
+  },
+  ...EXPANDED_TURKEY_VENUES
 ];

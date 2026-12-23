@@ -220,8 +220,8 @@ export interface Venue {
   passTier?: VenuePassTier;
   passTierRequired: PassTier;
   instantTurnstileAccess: boolean;
-  speedtestMbps: number;
-  noiseLevelDb: number;
+  speedtestMbps?: number;
+  noiseLevelDb?: number;
   metroDistanceText: string;
   coverImage: string;
   galleryImages: string[];

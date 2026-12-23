@@ -18,9 +18,11 @@ import {
   CheckCircle2,
   XCircle,
   UserCog,
-  Crown
+  Crown,
+  Upload
 } from 'lucide-react';
 import { useApp } from '../context/AppContext';
+import { BulkVenueImportModal } from '../components/BulkVenueImportModal';
 import {
   Venue,
   OfficeCompany,
@@ -68,6 +70,7 @@ export const SuperAdminCRMPage: React.FC = () => {
 
   // Authentication State
   const [isAdminLoggedIn, setIsAdminLoggedIn] = useState(false);
+  const [isBulkImportOpen, setIsBulkImportOpen] = useState(false);
   const [adminEmail, setAdminEmail] = useState('');
   const [adminPassword, setAdminPassword] = useState('');
 
@@ -1437,16 +1440,28 @@ export const SuperAdminCRMPage: React.FC = () => {
                   <option value="İzmir">İzmir</option>
                   <option value="Bursa">Bursa</option>
                   <option value="Antalya">Antalya</option>
+                  <option value="Muğla">Muğla (Bodrum)</option>
+                  <option value="Adana">Adana</option>
+                  <option value="Gaziantep">Gaziantep</option>
                   <option value="Eskişehir">Eskişehir</option>
                   <option value="Kocaeli">Kocaeli</option>
-                  <option value="Muğla">Muğla (Bodrum)</option>
                 </select>
               </div>
 
-              <div className="flex items-center gap-2">
+              <div className="flex flex-wrap items-center gap-2">
                 <span className="text-xs text-slate-400 mr-2">
                   Gösterilen: <strong className="text-white">{visibleVenues.length}</strong> şube
                 </span>
+                {isSuperAdmin && (
+                  <button
+                    type="button"
+                    onClick={() => setIsBulkImportOpen(true)}
+                    className="px-4 py-2.5 bg-slate-700 hover:bg-slate-600 text-white text-xs font-bold rounded-xl border border-slate-600 flex items-center gap-1.5 transition-colors cursor-pointer"
+                  >
+                    <Upload className="w-4 h-4 text-emerald-400" />
+                    <span>Toplu Şube Yükle (CSV / JSON)</span>
+                  </button>
+                )}
                 <button
                   type="button"
                   onClick={handleOpenNewVenueDrawer}
@@ -3013,6 +3028,22 @@ export const SuperAdminCRMPage: React.FC = () => {
           </div>
         </div>
       )}
+
+      {/* BULK CSV / JSON VENUE IMPORT MODAL */}
+      <BulkVenueImportModal
+        isOpen={isBulkImportOpen}
+        onClose={() => setIsBulkImportOpen(false)}
+        existingVenues={venues}
+        companies={companies}
+        importedBy={currentRoleEmail}
+        onImportComplete={({ insertedCount, skippedCount }) => {
+          showToast(
+            `✅ ${insertedCount} yeni şube Firestore'a eklendi${
+              skippedCount > 0 ? ` (${skippedCount} mevcut şube korunarak atlandı)` : ''
+            }.`
+          );
+        }}
+      />
     </div>
   );
 };
