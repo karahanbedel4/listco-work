@@ -1,0 +1,27 @@
+# listco.work robots.txt — AI & Search Engine Crawler Policy
+
+User-agent: OAI-SearchBot
+Allow: /
+Disallow: /yonetim
+
+User-agent: GPTBot
+Allow: /
+Disallow: /yonetim
+
+User-agent: PerplexityBot
+Allow: /
+Disallow: /yonetim
+
+User-agent: Googlebot
+Allow: /
+Disallow: /yonetim
+
+User-agent: Bingbot
+Allow: /
+Disallow: /yonetim
+
+User-agent: *
+Allow: /
+Disallow: /yonetim
+
+Sitemap: https://listco.work/sitemap.xml

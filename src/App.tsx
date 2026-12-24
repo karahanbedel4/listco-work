@@ -22,6 +22,8 @@ import { UserDashboardPage } from './pages/UserDashboardPage';
 import { PartnerDashboardPage } from './pages/PartnerDashboardPage';
 import { SuperAdminCRMPage } from './pages/SuperAdminCRMPage';
 import { IsOrtakligiPortaliPage } from './pages/IsOrtakligiPortaliPage';
+import { IdentityPage } from './pages/IdentityPage';
+import { GeoGuidePage } from './pages/GeoGuidePage';
 
 import { CheckCircle2 } from 'lucide-react';
 
@@ -91,6 +93,9 @@ const ScreenRouter: React.FC = () => {
         {currentScreen === 'partner' && <PartnerDashboardPage />}
         {currentScreen === 'admin-crm' && <SuperAdminCRMPage />}
         {currentScreen === 'is-ortakligi-portali' && <IsOrtakligiPortaliPage />}
+        {currentScreen === 'identity' && <IdentityPage />}
+        {currentScreen === 'guides' && <GeoGuidePage mode="hub" />}
+        {currentScreen === 'guide-detail' && <GeoGuidePage mode="detail" />}
       </main>
 
       <Footer />

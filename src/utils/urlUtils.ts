@@ -1,6 +1,6 @@
 import { ScreenName } from '../context/AppContext';
 
-export function getScreenUrl(screen: ScreenName, venueName?: string): string {
+export function getScreenUrl(screen: ScreenName, param?: string): string {
   switch (screen) {
     case 'home':
       return '/';
@@ -14,9 +14,30 @@ export function getScreenUrl(screen: ScreenName, venueName?: string): string {
       return '/is-ortakligi-portali';
     case 'onboarding':
       return '/mekanini-listele';
+    case 'identity':
+      return '/listco-work-nedir';
+    case 'guides':
+      return '/rehber';
+    case 'guide-detail':
+      if (param) {
+        const cleanSlug = param.replace(/^\/+|\/+$/g, '');
+        return `/rehber/${cleanSlug}`;
+      }
+      return '/rehber';
     case 'detail':
-      if (venueName) {
-        const slug = venueName.toLowerCase().replace(/[^a-z0-9]+/g, '-');
+      if (param) {
+        const slug = /^[a-z0-9-]+$/.test(param)
+          ? param
+          : param
+              .toLowerCase()
+              .replace(/ğ/g, 'g')
+              .replace(/ü/g, 'u')
+              .replace(/ş/g, 's')
+              .replace(/ı/g, 'i')
+              .replace(/ö/g, 'o')
+              .replace(/ç/g, 'c')
+              .replace(/[^a-z0-9]+/g, '-')
+              .replace(/^-+|-+$/g, '');
         return `/mekan/${slug}`;
       }
       return '/kesfet';
@@ -36,41 +57,52 @@ export function getScreenUrl(screen: ScreenName, venueName?: string): string {
 }
 
 export function parseUrlPath(path: string): { screen: ScreenName; slug?: string } {
-  if (path === '/' || path === '') {
+  const normalized = path.replace(/\/+$/, '') || '/';
+  if (normalized === '/') {
     return { screen: 'home' };
   }
-  if (path.startsWith('/kesfet')) {
+  if (normalized === '/listco-work-nedir') {
+    return { screen: 'identity' };
+  }
+  if (normalized.startsWith('/rehber/')) {
+    const slug = normalized.replace('/rehber/', '').trim();
+    return slug ? { screen: 'guide-detail', slug } : { screen: 'guides' };
+  }
+  if (normalized === '/rehber') {
+    return { screen: 'guides' };
+  }
+  if (normalized.startsWith('/kesfet')) {
     return { screen: 'discovery' };
   }
-  if (path.startsWith('/listco-pass-paketler')) {
+  if (normalized.startsWith('/listco-pass-paketler') || normalized === '/paketler') {
     return { screen: 'pricing' };
   }
-  if (path.startsWith('/kurumsal-b2b-ofis')) {
+  if (normalized.startsWith('/kurumsal-b2b-ofis') || normalized === '/kurumsal') {
     return { screen: 'checkout' };
   }
-  if (path.startsWith('/is-ortakligi-portali')) {
+  if (normalized.startsWith('/is-ortakligi-portali')) {
     return { screen: 'is-ortakligi-portali' };
   }
-  if (path.startsWith('/mekanini-listele')) {
+  if (normalized.startsWith('/mekanini-listele')) {
     return { screen: 'onboarding' };
   }
-  if (path.startsWith('/mekan/')) {
-    const slug = path.replace('/mekan/', '');
+  if (normalized.startsWith('/mekan/')) {
+    const slug = normalized.replace('/mekan/', '').trim();
     return { screen: 'detail', slug };
   }
-  if (path.startsWith('/yonetim')) {
+  if (normalized.startsWith('/yonetim')) {
     return { screen: 'admin-crm' };
   }
-  if (path.startsWith('/pass')) {
+  if (normalized.startsWith('/pass')) {
     return { screen: 'pass' };
   }
-  if (path.startsWith('/dashboard')) {
+  if (normalized.startsWith('/dashboard')) {
     return { screen: 'dashboard' };
   }
-  if (path.startsWith('/partner')) {
+  if (normalized.startsWith('/partner')) {
     return { screen: 'partner' };
   }
-  if (path.startsWith('/auth')) {
+  if (normalized.startsWith('/auth')) {
     return { screen: 'auth' };
   }
   return { screen: 'home' };

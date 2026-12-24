@@ -6,8 +6,12 @@ export const useSEO = (options?: {
   title?: string;
   description?: string;
   canonicalPath?: string;
+  ogType?: 'website' | 'article';
+  structuredData?: object | object[];
   venue?: Venue;
 }) => {
+  const structuredDataKey = options?.structuredData ? JSON.stringify(options.structuredData) : '';
+
   useEffect(() => {
     if (options?.venue) {
       const venueSEO = getVenueSEOData(options.venue);
@@ -16,8 +20,18 @@ export const useSEO = (options?: {
       updatePageSEO({
         title: options.title,
         description: options.description,
-        canonicalPath: options.canonicalPath || ''
+        canonicalPath: options.canonicalPath || '',
+        ogType: options.ogType,
+        structuredData: options.structuredData
       });
     }
-  }, [options?.venue, options?.title, options?.description, options?.canonicalPath]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [
+    options?.venue,
+    options?.title,
+    options?.description,
+    options?.canonicalPath,
+    options?.ogType,
+    structuredDataKey
+  ]);
 };

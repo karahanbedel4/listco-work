@@ -80,11 +80,15 @@ export type ScreenName =
   | 'dashboard'
   | 'partner'
   | 'admin-crm'
-  | 'is-ortakligi-portali';
+  | 'is-ortakligi-portali'
+  | 'identity'
+  | 'guides'
+  | 'guide-detail';
 
 interface AppContextType {
   currentScreen: ScreenName;
-  navigateTo: (screen: ScreenName, venueId?: string) => void;
+  activeGuideSlug: string | null;
+  navigateTo: (screen: ScreenName, param?: string) => void;
   venues: Venue[];
   companies: OfficeCompany[];
   partnerAccounts: PartnerAccount[];
@@ -208,12 +212,30 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     }
     return 'home';
   });
+  const [activeGuideSlug, setActiveGuideSlug] = useState<string | null>(() => {
+    if (typeof window !== 'undefined') {
+      const parsed = parseUrlPath(window.location.pathname);
+      if (parsed.screen === 'guide-detail' && parsed.slug) {
+        return parsed.slug;
+      }
+    }
+    return null;
+  });
   const [venues, setVenues] = useState<Venue[]>(MASTER_TURKEY_VENUES);
   const [companies, setCompanies] = useState<OfficeCompany[]>(MASTER_COMPANIES);
   const [partnerAccounts, setPartnerAccounts] = useState<PartnerAccount[]>(MASTER_PARTNER_ACCOUNTS);
   const [corporateLeads, setCorporateLeads] = useState<CorporateLead[]>(MASTER_CORPORATE_LEADS);
   const [orders, setOrders] = useState<OrderRecord[]>([]);
-  const [selectedVenueId, setSelectedVenueIdState] = useState<string>(MASTER_TURKEY_VENUES[0].id);
+  const [selectedVenueId, setSelectedVenueIdState] = useState<string>(() => {
+    if (typeof window !== 'undefined') {
+      const parsed = parseUrlPath(window.location.pathname);
+      if (parsed.screen === 'detail' && parsed.slug) {
+        const matched = MASTER_TURKEY_VENUES.find((v) => v.slug === parsed.slug || v.id === parsed.slug);
+        if (matched) return matched.id;
+      }
+    }
+    return MASTER_TURKEY_VENUES[0].id;
+  });
   const [user, setUser] = useState<UserProfile | null>(null);
   const [userLocation, setUserLocation] = useState<{ lat: number; lng: number } | null>(null);
   const [isLocating, setIsLocating] = useState<boolean>(false);
@@ -896,29 +918,48 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     }, 3800);
   };
 
+  const venuesRef = useRef<Venue[]>(venues);
+  useEffect(() => {
+    venuesRef.current = venues;
+  }, [venues]);
+
   // Setup popstate listener for clean URL navigation
   useEffect(() => {
     const handlePopState = () => {
       const path = window.location.pathname;
       const parsed = parseUrlPath(path);
+      if (parsed.screen === 'guide-detail') {
+        setActiveGuideSlug(parsed.slug || null);
+      } else if (parsed.screen === 'detail' && parsed.slug) {
+        const matched = venuesRef.current.find(
+          (v) => v.slug === parsed.slug || v.id === parsed.slug
+        );
+        if (matched) setSelectedVenueIdState(matched.id);
+      }
       setCurrentScreen(parsed.screen);
     };
     window.addEventListener('popstate', handlePopState);
     return () => window.removeEventListener('popstate', handlePopState);
   }, []);
 
-  const navigateTo = (screen: ScreenName, venueId?: string) => {
-    if (venueId) {
-      setSelectedVenueIdState(venueId);
+  const navigateTo = (screen: ScreenName, param?: string) => {
+    if (screen === 'guide-detail') {
+      setActiveGuideSlug(param || null);
+    } else if (param) {
+      setSelectedVenueIdState(param);
     }
     setCurrentScreen(screen);
     setMobileMenuOpen(false);
     window.scrollTo({ top: 0, behavior: 'smooth' });
 
     if (typeof window !== 'undefined') {
-      const targetVenue = venues.find((v) => v.id === venueId) || selectedVenue;
-      const path = getScreenUrl(screen, targetVenue?.name);
-      window.history.pushState({ screen, venueId }, '', path);
+      let urlParam = param;
+      if (screen === 'detail') {
+        const targetVenue = venues.find((v) => v.id === param) || selectedVenue;
+        urlParam = targetVenue?.slug || targetVenue?.name;
+      }
+      const path = getScreenUrl(screen, urlParam);
+      window.history.pushState({ screen, param }, '', path);
     }
   };
 
@@ -1658,6 +1699,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     <AppContext.Provider
       value={{
         currentScreen,
+        activeGuideSlug,
         navigateTo,
         venues,
         companies,

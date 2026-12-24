@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { Phone, Mail, X } from 'lucide-react';
-import { useApp } from '../../context/AppContext';
+import { useApp, ScreenName } from '../../context/AppContext';
+import { GEO_GUIDES } from '../../data/geoGuidesData';
 
 type LegalDocKey = 'kvkk' | 'terms' | 'refund' | null;
 
@@ -28,10 +29,21 @@ export const Footer: React.FC = () => {
     navigateTo('discovery');
   };
 
+  const handleSpaLink = (
+    e: React.MouseEvent<HTMLAnchorElement>,
+    screen: ScreenName,
+    param?: string
+  ) => {
+    if (!e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey && e.button === 0) {
+      e.preventDefault();
+      navigateTo(screen, param);
+    }
+  };
+
   return (
     <footer className="w-full bg-slate-900 text-slate-300 pt-16 pb-12 border-t border-slate-800">
       <div className="max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8">
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-10 pb-12 border-b border-slate-800">
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-6 gap-10 pb-12 border-b border-slate-800">
           {/* Brand Col */}
           <div className="lg:col-span-2 space-y-4">
             <div className="flex items-center gap-2">
@@ -43,7 +55,7 @@ export const Footer: React.FC = () => {
               </span>
             </div>
             <p className="text-slate-400 text-sm leading-relaxed max-w-sm">
-              Türkiye'nin esnek çalışma ve hibrit ofis ağı. Listco Pass ile tek üyelikle yüzlerce coworking alanı, toplantı odası ve hazır ofis seçeneğine erişin.
+              Türkiye'nin esnek çalışma ve hibrit ofis ağı. Listco Pass ile tek üyelikle anlaşmalı coworking alanları, toplantı odaları ve hazır ofis seçeneklerine erişin.
             </p>
           </div>
 
@@ -150,6 +162,44 @@ export const Footer: React.FC = () => {
                   Bursa · Nilüfer
                 </button>
               </li>
+            </ul>
+          </div>
+
+          {/* Rehberler & Hakkında */}
+          <div className="space-y-3">
+            <h4 className="font-display text-sm font-bold text-white uppercase tracking-wider">
+              Rehberler &amp; Hakkında
+            </h4>
+            <ul className="space-y-2 text-sm text-slate-400">
+              <li>
+                <a
+                  href="/listco-work-nedir"
+                  onClick={(e) => handleSpaLink(e, 'identity')}
+                  className="hover:text-white transition-colors block"
+                >
+                  listco.work Nedir?
+                </a>
+              </li>
+              <li>
+                <a
+                  href="/rehber"
+                  onClick={(e) => handleSpaLink(e, 'guides')}
+                  className="hover:text-white transition-colors block"
+                >
+                  Tüm Coworking Rehberleri
+                </a>
+              </li>
+              {GEO_GUIDES.map((guide) => (
+                <li key={guide.slug}>
+                  <a
+                    href={`/rehber/${guide.slug}`}
+                    onClick={(e) => handleSpaLink(e, 'guide-detail', guide.slug)}
+                    className="hover:text-white transition-colors block text-xs leading-snug"
+                  >
+                    {guide.shortTitle}
+                  </a>
+                </li>
+              ))}
             </ul>
           </div>
 

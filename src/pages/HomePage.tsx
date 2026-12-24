@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import {
   Search,
   MapPin,
@@ -58,8 +58,23 @@ export const HomePage: React.FC = () => {
 
   // WeWork Interactive Location Dropdown State
   const [isLocationDropdownOpen, setIsLocationDropdownOpen] = useState(false);
+  const locationDropdownRef = useRef<HTMLDivElement | null>(null);
   const [selectedCityTab, setSelectedCityTab] = useState('İstanbul');
   const [dropdownSearch, setDropdownSearch] = useState('');
+
+  useEffect(() => {
+    if (!isLocationDropdownOpen) return;
+    const handleClickOutside = (event: MouseEvent) => {
+      if (
+        locationDropdownRef.current &&
+        !locationDropdownRef.current.contains(event.target as Node)
+      ) {
+        setIsLocationDropdownOpen(false);
+      }
+    };
+    document.addEventListener('mousedown', handleClickOutside);
+    return () => document.removeEventListener('mousedown', handleClickOutside);
+  }, [isLocationDropdownOpen]);
 
   const getVenueCountForLocation = (city: string, district?: string) => {
     return venues.filter((v) => {
@@ -111,7 +126,7 @@ export const HomePage: React.FC = () => {
   return (
     <div className="min-h-screen bg-slate-50 pt-20">
       {/* HERO SECTION WITH WEWORK-STYLE RADICAL SEARCH UX */}
-      <section className="relative w-full bg-slate-900 py-12 lg:py-24 text-white">
+      <section className="relative z-30 w-full bg-slate-900 py-12 lg:py-24 text-white">
         {/* Immersive Workspace Architectural Backdrop */}
         <div className="absolute inset-0 w-full h-full overflow-hidden">
           <div
@@ -123,9 +138,9 @@ export const HomePage: React.FC = () => {
           <div className="absolute inset-0 bg-gradient-to-r from-slate-950/90 via-slate-900/60 to-transparent"></div>
         </div>
 
-        <div className="max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 relative z-10 w-full flex flex-col items-center lg:items-start justify-center">
+        <div className="max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 relative z-30 w-full flex flex-col items-center lg:items-start justify-center">
           {/* Floating Ultra-Clean Search Console */}
-          <div className="w-full max-w-2xl bg-white text-slate-900 rounded-[28px] p-6 sm:p-9 shadow-2xl transition-all text-left overflow-visible">
+          <div className="w-full max-w-2xl bg-white text-slate-900 rounded-[28px] p-6 sm:p-9 shadow-2xl transition-all text-left overflow-visible relative z-30">
             
             {/* Pill Badge */}
             <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-slate-100 text-slate-800 mb-5 shadow-sm text-xs font-bold">
@@ -218,7 +233,7 @@ export const HomePage: React.FC = () => {
               <div className="relative bg-slate-100 rounded-2xl shadow-inner p-2 flex flex-col sm:flex-row items-center gap-2 border border-slate-200">
                 
                 {/* Clickable Location Trigger */}
-                <div className="relative w-full">
+                <div ref={locationDropdownRef} className="relative w-full z-40">
                   <div
                     onClick={() => setIsLocationDropdownOpen(!isLocationDropdownOpen)}
                     className="flex items-center justify-between w-full px-3 py-2 sm:py-2.5 cursor-pointer hover:bg-slate-200/60 rounded-xl transition-colors select-none"
@@ -239,7 +254,7 @@ export const HomePage: React.FC = () => {
 
                   {/* WeWork Pure Dropdown Popover */}
                   {isLocationDropdownOpen && (
-                    <div className="absolute top-full left-0 right-0 mt-2 bg-white rounded-xl shadow-xl border border-slate-200 z-50 py-2 max-h-72 overflow-y-auto text-slate-900 text-xs font-medium">
+                    <div className="absolute top-full left-0 right-0 mt-2 bg-white rounded-xl shadow-2xl border border-slate-200 z-[60] py-2 max-h-72 overflow-y-auto text-slate-900 text-xs font-medium">
                       
                       {/* Tüm Türkiye */}
                       <div
@@ -360,13 +375,58 @@ export const HomePage: React.FC = () => {
                         <div
                           onClick={() => {
                             setSearchCity('Antalya');
-                            setSearchQuery('Muratpaşa');
+                            setSearchQuery('');
                             setIsLocationDropdownOpen(false);
                           }}
                           className="px-4 py-2 font-bold text-slate-900 hover:bg-orange-50 hover:text-brand-orange cursor-pointer transition-colors flex items-center justify-between"
                         >
                           <span>Antalya</span>
-                          <span className="text-slate-400 font-normal pr-2">Muratpaşa</span>
+                          <span className="text-slate-400 font-normal pr-2">Muratpaşa · Konyaaltı</span>
+                        </div>
+                      </div>
+
+                      {/* Muğla */}
+                      <div className="py-1 border-t border-slate-100">
+                        <div
+                          onClick={() => {
+                            setSearchCity('Muğla');
+                            setSearchQuery('Bodrum');
+                            setIsLocationDropdownOpen(false);
+                          }}
+                          className="px-4 py-2 font-bold text-slate-900 hover:bg-orange-50 hover:text-brand-orange cursor-pointer transition-colors flex items-center justify-between"
+                        >
+                          <span>Muğla</span>
+                          <span className="text-slate-400 font-normal pr-2">Bodrum</span>
+                        </div>
+                      </div>
+
+                      {/* Adana */}
+                      <div className="py-1 border-t border-slate-100">
+                        <div
+                          onClick={() => {
+                            setSearchCity('Adana');
+                            setSearchQuery('');
+                            setIsLocationDropdownOpen(false);
+                          }}
+                          className="px-4 py-2 font-bold text-slate-900 hover:bg-orange-50 hover:text-brand-orange cursor-pointer transition-colors flex items-center justify-between"
+                        >
+                          <span>Adana</span>
+                          <span className="text-slate-400 font-normal pr-2">Seyhan · Çukurova</span>
+                        </div>
+                      </div>
+
+                      {/* Gaziantep */}
+                      <div className="py-1 border-t border-slate-100">
+                        <div
+                          onClick={() => {
+                            setSearchCity('Gaziantep');
+                            setSearchQuery('');
+                            setIsLocationDropdownOpen(false);
+                          }}
+                          className="px-4 py-2 font-bold text-slate-900 hover:bg-orange-50 hover:text-brand-orange cursor-pointer transition-colors flex items-center justify-between"
+                        >
+                          <span>Gaziantep</span>
+                          <span className="text-slate-400 font-normal pr-2">Şehitkamil · Şahinbey</span>
                         </div>
                       </div>
 
@@ -427,7 +487,7 @@ export const HomePage: React.FC = () => {
       </section>
 
       {/* VALUE PROPOSITION STRIP (AVANTAJLAR) */}
-      <section className="max-w-[1240px] mx-auto px-4 -mt-6 sm:-mt-8 relative z-20">
+      <section className="max-w-[1240px] mx-auto px-4 -mt-6 sm:-mt-8 relative z-10">
         <div className="bg-white rounded-2xl border border-slate-200/90 p-5 shadow-lg grid grid-cols-1 md:grid-cols-3 gap-6 divide-y md:divide-y-0 md:divide-x divide-slate-100">
           <div className="flex items-start gap-3.5 pt-4 md:pt-0">
             <div className="w-11 h-11 rounded-xl bg-orange-50 flex items-center justify-center text-brand-orange shrink-0 mt-0.5">
