@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Phone, Mail, X } from 'lucide-react';
+import { X } from 'lucide-react';
 import { useApp, ScreenName } from '../../context/AppContext';
 import { GEO_GUIDES } from '../../data/geoGuidesData';
 
@@ -21,13 +21,8 @@ const LEGAL_CONTENT: Record<Exclude<LegalDocKey, null>, { title: string; body: s
 };
 
 export const Footer: React.FC = () => {
-  const { navigateTo, setFilters, filters } = useApp();
+  const { navigateTo } = useApp();
   const [activeLegalDoc, setActiveLegalDoc] = useState<LegalDocKey>(null);
-
-  const navigateToRegion = (city: string, query: string = '') => {
-    setFilters({ ...filters, city, query });
-    navigateTo('discovery');
-  };
 
   const handleSpaLink = (
     e: React.MouseEvent<HTMLAnchorElement>,
@@ -41,229 +36,116 @@ export const Footer: React.FC = () => {
   };
 
   return (
-    <footer className="w-full bg-slate-900 text-slate-300 pt-16 pb-12 border-t border-slate-800">
-      <div className="max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8">
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-6 gap-10 pb-12 border-b border-slate-800">
-          {/* Brand Col */}
-          <div className="lg:col-span-2 space-y-4">
-            <div className="flex items-center gap-2">
-              <div className="w-8 h-8 rounded-lg bg-white flex items-center justify-center font-bold text-slate-900">
-                <span className="text-brand-orange">L</span>
-              </div>
-              <span className="font-display text-2xl font-extrabold text-white tracking-tight">
-                listco<span className="text-brand-orange">.work</span>
-              </span>
-            </div>
-            <p className="text-slate-400 text-sm leading-relaxed max-w-sm">
-              Türkiye'nin esnek çalışma ve hibrit ofis ağı. Listco Pass ile tek üyelikle anlaşmalı coworking alanları, toplantı odaları ve hazır ofis seçeneklerine erişin.
-            </p>
+    <footer className="w-full bg-slate-50 border-t border-slate-200 text-slate-600 pt-6 pb-20">
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-4">
+        {/* Primary Compact Single-Row Footer Bar */}
+        <div className="flex flex-col lg:flex-row justify-between items-center gap-4">
+          <div className="text-[13px] text-slate-600 font-medium whitespace-nowrap">
+            © 2026 listco.work • Tüm hakları saklıdır
           </div>
 
-          {/* Quick Platform Services */}
-          <div className="space-y-3">
-            <h4 className="font-display text-sm font-bold text-white uppercase tracking-wider">
-              Platform
-            </h4>
-            <ul className="space-y-2 text-sm">
-              <li>
-                <button
-                  onClick={() => navigateTo('discovery')}
-                  className="text-slate-400 hover:text-white transition-colors text-left"
-                >
-                  Mekanları Keşfet
-                </button>
-              </li>
-              <li>
-                <button
-                  onClick={() => navigateTo('pricing')}
-                  className="text-slate-400 hover:text-white transition-colors text-left"
-                >
-                  Bireysel & Ekip Paketleri
-                </button>
-              </li>
-              <li>
-                <button
-                  onClick={() => navigateTo('checkout')}
-                  className="text-slate-400 hover:text-white transition-colors text-left"
-                >
-                  Kurumsal Teklif
-                </button>
-              </li>
-              <li>
-                <button
-                  onClick={() => navigateTo('pass')}
-                  className="text-slate-400 hover:text-white transition-colors text-left"
-                >
-                  Listco Pass QR Kartım
-                </button>
-              </li>
-              <li>
-                <button
-                  onClick={() => navigateTo('onboarding')}
-                  className="text-slate-400 hover:text-white transition-colors text-left"
-                >
-                  Mekanını Listele
-                </button>
-              </li>
-              <li>
-                <button
-                  onClick={() => navigateTo('is-ortakligi-portali')}
-                  className="text-slate-400 hover:text-white transition-colors text-left"
-                >
-                  İş Ortağı Portalı
-                </button>
-              </li>
-            </ul>
-          </div>
-
-          {/* Lokasyonlar */}
-          <div className="space-y-3">
-            <h4 className="font-display text-sm font-bold text-white uppercase tracking-wider">
-              Popüler Bölgeler
-            </h4>
-            <ul className="space-y-2 text-sm text-slate-400">
-              <li>
-                <button
-                  onClick={() => navigateToRegion('İstanbul', 'Levent')}
-                  className="hover:text-white transition-colors text-left"
-                >
-                  İstanbul · Levent & Maslak
-                </button>
-              </li>
-              <li>
-                <button
-                  onClick={() => navigateToRegion('İstanbul', 'Kadıköy')}
-                  className="hover:text-white transition-colors text-left"
-                >
-                  İstanbul · Kadıköy & Ataşehir
-                </button>
-              </li>
-              <li>
-                <button
-                  onClick={() => navigateToRegion('Ankara', 'Çankaya')}
-                  className="hover:text-white transition-colors text-left"
-                >
-                  Ankara · Çankaya & ODTÜ
-                </button>
-              </li>
-              <li>
-                <button
-                  onClick={() => navigateToRegion('İzmir', 'Alsancak')}
-                  className="hover:text-white transition-colors text-left"
-                >
-                  İzmir · Alsancak & Bayraklı
-                </button>
-              </li>
-              <li>
-                <button
-                  onClick={() => navigateToRegion('Bursa', 'Nilüfer')}
-                  className="hover:text-white transition-colors text-left"
-                >
-                  Bursa · Nilüfer
-                </button>
-              </li>
-            </ul>
-          </div>
-
-          {/* Rehberler & Hakkında */}
-          <div className="space-y-3">
-            <h4 className="font-display text-sm font-bold text-white uppercase tracking-wider">
-              Rehberler &amp; Hakkında
-            </h4>
-            <ul className="space-y-2 text-sm text-slate-400">
-              <li>
-                <a
-                  href="/listco-work-nedir"
-                  onClick={(e) => handleSpaLink(e, 'identity')}
-                  className="hover:text-white transition-colors block"
-                >
-                  listco.work Nedir?
-                </a>
-              </li>
-              <li>
-                <a
-                  href="/rehber"
-                  onClick={(e) => handleSpaLink(e, 'guides')}
-                  className="hover:text-white transition-colors block"
-                >
-                  Tüm Coworking Rehberleri
-                </a>
-              </li>
-              {GEO_GUIDES.map((guide) => (
-                <li key={guide.slug}>
-                  <a
-                    href={`/rehber/${guide.slug}`}
-                    onClick={(e) => handleSpaLink(e, 'guide-detail', guide.slug)}
-                    className="hover:text-white transition-colors block text-xs leading-snug"
-                  >
-                    {guide.shortTitle}
-                  </a>
-                </li>
-              ))}
-            </ul>
-          </div>
-
-          {/* İletişim & Kurumsal */}
-          <div className="space-y-3">
-            <h4 className="font-display text-sm font-bold text-white uppercase tracking-wider">
-              Kurumsal & Destek
-            </h4>
-            <ul className="space-y-2 text-sm text-slate-400">
-              <li>
-                <a
-                  href="mailto:yonetim@listco.work"
-                  className="flex items-center gap-2 hover:text-white transition-colors"
-                >
-                  <Mail className="w-4 h-4 text-brand-orange shrink-0" />
-                  <span>yonetim@listco.work</span>
-                </a>
-              </li>
-              <li>
-                <a
-                  href="tel:+905348266570"
-                  className="flex items-center gap-2 hover:text-white transition-colors"
-                >
-                  <Phone className="w-4 h-4 text-emerald-400 shrink-0" />
-                  <span>0534 826 65 70</span>
-                </a>
-              </li>
-              <li className="pt-2">
-                <button
-                  onClick={() => navigateTo('is-ortakligi-portali')}
-                  className="text-brand-orange hover:underline font-medium text-xs block"
-                >
-                  İş Ortağı Portalı →
-                </button>
-              </li>
-            </ul>
-          </div>
-        </div>
-
-        {/* Bottom Bar */}
-        <div className="pt-8 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-slate-500">
-          <p>© {new Date().getFullYear()} listco.work · Kurumsal İletişim: yonetim@listco.work</p>
-          <div className="flex flex-wrap items-center gap-6">
+          <nav
+            aria-label="Alt bilgi bağlantıları"
+            className="flex flex-wrap justify-center items-center gap-x-5 gap-y-2 text-[12px] font-semibold text-slate-600"
+          >
+            <a
+              href="/nasil-calisir"
+              onClick={(e) => handleSpaLink(e, 'how-it-works')}
+              className="hover:text-slate-950 hover:underline transition-colors whitespace-nowrap"
+            >
+              Nasıl Çalışır?
+            </a>
+            <a
+              href="/listco-work-nedir"
+              onClick={(e) => handleSpaLink(e, 'identity')}
+              className="hover:text-slate-950 hover:underline transition-colors whitespace-nowrap"
+            >
+              Hakkımızda
+            </a>
+            <a
+              href="/rehber"
+              onClick={(e) => handleSpaLink(e, 'guides')}
+              className="hover:text-slate-950 hover:underline transition-colors whitespace-nowrap"
+            >
+              Rehberler
+            </a>
+            <a
+              href="/listco-pass-paketler"
+              onClick={(e) => handleSpaLink(e, 'pricing')}
+              className="hover:text-slate-950 hover:underline transition-colors whitespace-nowrap"
+            >
+              Listco Pass
+            </a>
+            <a
+              href="/kurumsal-b2b-ofis"
+              onClick={(e) => handleSpaLink(e, 'checkout')}
+              className="hover:text-slate-950 hover:underline transition-colors whitespace-nowrap"
+            >
+              Kurumsal Çözümler
+            </a>
+            <a
+              href="/mekanini-listele"
+              onClick={(e) => handleSpaLink(e, 'onboarding')}
+              className="hover:text-slate-950 hover:underline transition-colors whitespace-nowrap"
+            >
+              Mekanını Ekle
+            </a>
+            <a
+              href="/is-ortakligi-portali"
+              onClick={(e) => handleSpaLink(e, 'is-ortakligi-portali')}
+              className="hover:text-slate-950 hover:underline transition-colors whitespace-nowrap"
+            >
+              İş Ortağı Portalı
+            </a>
             <button
               type="button"
               onClick={() => setActiveLegalDoc('kvkk')}
-              className="hover:text-slate-300 transition-colors cursor-pointer"
+              className="hover:text-slate-950 hover:underline transition-colors whitespace-nowrap cursor-pointer"
             >
-              KVKK & Gizlilik
+              Gizlilik
             </button>
             <button
               type="button"
               onClick={() => setActiveLegalDoc('terms')}
-              className="hover:text-slate-300 transition-colors cursor-pointer"
+              className="hover:text-slate-950 hover:underline transition-colors whitespace-nowrap cursor-pointer"
             >
-              Kullanıcı Sözleşmesi
+              Kullanım Koşulları
             </button>
             <button
               type="button"
               onClick={() => setActiveLegalDoc('refund')}
-              className="hover:text-slate-300 transition-colors cursor-pointer"
+              className="hover:text-slate-950 hover:underline transition-colors whitespace-nowrap cursor-pointer"
             >
-              İptal ve İade Koşulları
+              İptal &amp; İade
             </button>
+          </nav>
+        </div>
+
+        {/* Quiet Secondary Crawlable GEO Guide & Contact Strip */}
+        <div className="pt-3 border-t border-slate-200/80 flex flex-col sm:flex-row justify-between items-center gap-3 text-[11px] text-slate-500">
+          <div className="flex flex-wrap justify-center sm:justify-start items-center gap-x-3 gap-y-1.5">
+            {GEO_GUIDES.map((guide, index) => (
+              <React.Fragment key={guide.slug}>
+                {index > 0 && <span aria-hidden="true" className="text-slate-300">·</span>}
+                <a
+                  href={`/rehber/${guide.slug}`}
+                  onClick={(e) => handleSpaLink(e, 'guide-detail', guide.slug)}
+                  className="hover:text-slate-900 hover:underline transition-colors"
+                >
+                  {guide.shortTitle}
+                </a>
+              </React.Fragment>
+            ))}
+          </div>
+
+          <div className="flex items-center gap-3 shrink-0">
+            <a href="mailto:yonetim@listco.work" className="hover:text-slate-900 transition-colors">
+              yonetim@listco.work
+            </a>
+            <span aria-hidden="true" className="text-slate-300">·</span>
+            <a href="tel:+905348266570" className="hover:text-slate-900 transition-colors tabular-nums">
+              0534 826 65 70
+            </a>
           </div>
         </div>
       </div>
@@ -272,7 +154,7 @@ export const Footer: React.FC = () => {
       {activeLegalDoc && (
         <div
           onClick={() => setActiveLegalDoc(null)}
-          className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4"
+          className="fixed inset-0 z-[80] bg-black/50 backdrop-blur-xs flex items-center justify-center p-4"
         >
           <div
             onClick={(e) => e.stopPropagation()}
@@ -285,7 +167,7 @@ export const Footer: React.FC = () => {
               <button
                 type="button"
                 onClick={() => setActiveLegalDoc(null)}
-                className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100"
+                className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 cursor-pointer"
                 aria-label="Kapat"
               >
                 <X className="w-4 h-4" />
@@ -298,7 +180,7 @@ export const Footer: React.FC = () => {
               <button
                 type="button"
                 onClick={() => setActiveLegalDoc(null)}
-                className="px-4 py-2 rounded-xl bg-slate-900 text-white text-xs font-bold hover:bg-black transition-colors"
+                className="px-4 py-2 rounded-xl bg-slate-900 text-white text-xs font-bold hover:bg-black transition-colors cursor-pointer"
               >
                 Anladım
               </button>

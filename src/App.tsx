@@ -3,15 +3,23 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import React from 'react';
+import React, { Suspense, lazy, useEffect, useRef } from 'react';
 import { AppProvider, useApp } from './context/AppContext';
 import { Header } from './components/layout/Header';
 import { Footer } from './components/layout/Footer';
+import { WebPushPrompt } from './components/common/WebPushPrompt';
+import {
+  initFirebaseAnalytics,
+  trackPageView,
+  trackAnalyticsEvent,
+  markPricingPageEntered,
+  flushPricingExitIfNoAction,
+  attachForegroundPushListener
+} from './services/analyticsAndPush';
 
-// Pages
+// Core Eagerly-Loaded Pages
 import { HomePage } from './pages/HomePage';
 import { DiscoveryPage } from './pages/DiscoveryPage';
-import { OnboardingPage } from './pages/OnboardingPage';
 import { AuthPage } from './pages/AuthPage';
 import { CheckoutPage } from './pages/CheckoutPage';
 import { PassTurnstilePage } from './pages/PassTurnstilePage';
@@ -19,23 +27,118 @@ import { NotFoundPage } from './pages/NotFoundPage';
 import { VenueDetailPage } from './pages/VenueDetailPage';
 import { SubscriptionsPage } from './pages/SubscriptionsPage';
 import { UserDashboardPage } from './pages/UserDashboardPage';
-import { PartnerDashboardPage } from './pages/PartnerDashboardPage';
-import { SuperAdminCRMPage } from './pages/SuperAdminCRMPage';
 import { IsOrtakligiPortaliPage } from './pages/IsOrtakligiPortaliPage';
-import { IdentityPage } from './pages/IdentityPage';
-import { GeoGuidePage } from './pages/GeoGuidePage';
+
+// Lazy-Loaded Heavy Admin, Partner & Subpage Bundles
+const OnboardingPage = lazy(() =>
+  import('./pages/OnboardingPage').then((m) => ({ default: m.OnboardingPage }))
+);
+const PartnerDashboardPage = lazy(() =>
+  import('./pages/PartnerDashboardPage').then((m) => ({ default: m.PartnerDashboardPage }))
+);
+const SuperAdminCRMPage = lazy(() =>
+  import('./pages/SuperAdminCRMPage').then((m) => ({ default: m.SuperAdminCRMPage }))
+);
+const IdentityPage = lazy(() =>
+  import('./pages/IdentityPage').then((m) => ({ default: m.IdentityPage }))
+);
+const GeoGuidePage = lazy(() =>
+  import('./pages/GeoGuidePage').then((m) => ({ default: m.GeoGuidePage }))
+);
+const HowItWorksPage = lazy(() =>
+  import('./pages/HowItWorksPage').then((m) => ({ default: m.HowItWorksPage }))
+);
 
 import { CheckCircle2 } from 'lucide-react';
+
+const RouteLoader: React.FC = () => (
+  <div className="min-h-[60vh] flex items-center justify-center bg-white">
+    <div className="flex flex-col items-center gap-3">
+      <div className="w-8 h-8 rounded-full border-2 border-slate-200 border-t-[#F97316] animate-spin" />
+      <span className="text-xs font-semibold text-slate-500">Yükleniyor...</span>
+    </div>
+  </div>
+);
 
 const ScreenRouter: React.FC = () => {
   const {
     currentScreen,
+    selectedVenue,
     toastMessage,
     checkedInVenue,
     sessionElapsedText,
     checkOutVenue,
-    navigateTo
+    navigateTo,
+    showToast,
+    user
   } = useApp();
+
+  const previousScreenRef = useRef<string>(currentScreen);
+
+  // Initialize Firebase Analytics & foreground FCM Push listener once on mount
+  useEffect(() => {
+    void initFirebaseAnalytics();
+
+    let unsubPush: (() => void) | null = null;
+    void attachForegroundPushListener(({ title, body }) => {
+      showToast(`🔔 ${title}: ${body}`);
+    }).then((unsub) => {
+      unsubPush = unsub;
+    });
+
+    return () => {
+      if (unsubPush) unsubPush();
+    };
+  }, []);
+
+  // Track SPA page views, venue views, and pricing-page exit without action
+  useEffect(() => {
+    const prevScreen = previousScreenRef.current;
+    const isLoggedIn = Boolean(user);
+
+    if (prevScreen === 'pricing' && currentScreen !== 'pricing') {
+      flushPricingExitIfNoAction(currentScreen, isLoggedIn);
+    }
+
+    trackPageView(currentScreen, window.location.pathname || '/');
+
+    if (currentScreen === 'pricing') {
+      markPricingPageEntered(isLoggedIn);
+    } else if (currentScreen === 'detail' && selectedVenue?.id) {
+      trackAnalyticsEvent('view_venue', {
+        venue_id: selectedVenue.id,
+        venue_name: selectedVenue.name,
+        user_logged_in: isLoggedIn
+      });
+    } else if (currentScreen === 'checkout') {
+      trackAnalyticsEvent('view_checkout', {
+        user_logged_in: isLoggedIn
+      });
+    }
+
+    previousScreenRef.current = currentScreen;
+  }, [currentScreen, selectedVenue?.id, user]);
+
+  // Capture tab close / background exit while on pricing page without action
+  useEffect(() => {
+    if (currentScreen !== 'pricing') return;
+
+    const handlePageHide = () => {
+      flushPricingExitIfNoAction('tab_exit', Boolean(user));
+    };
+    const handleVisibilityChange = () => {
+      if (document.visibilityState === 'hidden') {
+        flushPricingExitIfNoAction('tab_hidden', Boolean(user));
+      }
+    };
+
+    window.addEventListener('pagehide', handlePageHide);
+    document.addEventListener('visibilitychange', handleVisibilityChange);
+    return () => {
+      window.removeEventListener('pagehide', handlePageHide);
+      document.removeEventListener('visibilitychange', handleVisibilityChange);
+    };
+  }, [currentScreen, user]);
 
   return (
     <div className="flex flex-col min-h-screen overflow-x-hidden">
@@ -80,25 +183,30 @@ const ScreenRouter: React.FC = () => {
       )}
 
       <main className={`flex-1 ${checkedInVenue ? 'pt-10' : ''}`}>
-        {currentScreen === 'home' && <HomePage />}
-        {currentScreen === 'discovery' && <DiscoveryPage />}
-        {currentScreen === 'onboarding' && <OnboardingPage />}
-        {currentScreen === 'auth' && <AuthPage />}
-        {currentScreen === 'checkout' && <CheckoutPage />}
-        {currentScreen === 'pass' && <PassTurnstilePage />}
-        {currentScreen === 'notfound' && <NotFoundPage />}
-        {currentScreen === 'detail' && <VenueDetailPage />}
-        {currentScreen === 'pricing' && <SubscriptionsPage />}
-        {currentScreen === 'dashboard' && <UserDashboardPage />}
-        {currentScreen === 'partner' && <PartnerDashboardPage />}
-        {currentScreen === 'admin-crm' && <SuperAdminCRMPage />}
-        {currentScreen === 'is-ortakligi-portali' && <IsOrtakligiPortaliPage />}
-        {currentScreen === 'identity' && <IdentityPage />}
-        {currentScreen === 'guides' && <GeoGuidePage mode="hub" />}
-        {currentScreen === 'guide-detail' && <GeoGuidePage mode="detail" />}
+        <Suspense fallback={<RouteLoader />}>
+          {currentScreen === 'home' && <HomePage />}
+          {currentScreen === 'discovery' && <DiscoveryPage />}
+          {currentScreen === 'onboarding' && <OnboardingPage />}
+          {currentScreen === 'auth' && <AuthPage />}
+          {currentScreen === 'checkout' && <CheckoutPage />}
+          {currentScreen === 'pass' && <PassTurnstilePage />}
+          {currentScreen === 'notfound' && <NotFoundPage />}
+          {currentScreen === 'detail' && <VenueDetailPage />}
+          {currentScreen === 'pricing' && <SubscriptionsPage />}
+          {currentScreen === 'dashboard' && <UserDashboardPage />}
+          {currentScreen === 'partner' && <PartnerDashboardPage />}
+          {currentScreen === 'admin-crm' && <SuperAdminCRMPage />}
+          {currentScreen === 'is-ortakligi-portali' && <IsOrtakligiPortaliPage />}
+          {currentScreen === 'identity' && <IdentityPage />}
+          {currentScreen === 'how-it-works' && <HowItWorksPage />}
+          {currentScreen === 'guides' && <GeoGuidePage mode="hub" />}
+          {currentScreen === 'guide-detail' && <GeoGuidePage mode="detail" />}
+        </Suspense>
       </main>
 
       <Footer />
+
+      <WebPushPrompt />
 
       {/* Global Interactive Notification Toast */}
       {toastMessage && (

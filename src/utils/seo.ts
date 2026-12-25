@@ -39,6 +39,53 @@ export function getVenueSEOData(venue: Venue): SEOProps {
   };
 }
 
+export function getHowItWorksSEOData(branchCount: number = 90): SEOProps {
+  const safeCount = Math.max(90, branchCount);
+  return {
+    title: 'Listco Pass Nasıl Çalışır? | 4 Adımda Esnek Ofis Kullanımı — listco.work',
+    description: `Listco Pass ile 4 adımda Türkiye'deki ${safeCount}+ anlaşmalı coworking alanına, toplantı odalarına ve hazır ofislere 5 dakikalık dinamik QR kod ve 6 haneli PIN ile anında giriş yapın.`,
+    canonicalPath: '/nasil-calisir',
+    ogType: 'website',
+    structuredData: {
+      '@context': 'https://schema.org',
+      '@type': 'HowTo',
+      name: 'Listco Pass Nasıl Çalışır? 4 Adımda Esnek Ofis Kullanımı',
+      description: `Tek abonelikle Türkiye genelindeki ${safeCount}+ anlaşmalı ortak çalışma alanına QR kodla anında giriş yapma adımları.`,
+      totalTime: 'PT2M',
+      step: [
+        {
+          '@type': 'HowToStep',
+          position: 1,
+          url: 'https://listco.work/nasil-calisir#adim-1',
+          name: "Listco Pass'ini Seç",
+          text: 'Çalışma ritmine göre Standart (8 gün), Plus (15 gün) veya Pro (30 gün sınırsız + Lounge) paketini seç; tek abonelikle tüm ağı aç.'
+        },
+        {
+          '@type': 'HowToStep',
+          position: 2,
+          url: 'https://listco.work/nasil-calisir#adim-2',
+          name: 'Çalışma Alanını Bul',
+          text: `İstanbul, Ankara, İzmir ve 8 şehirdeki ${safeCount}+ anlaşmalı şube arasından konumuna ve erişim katmanına en uygun ofisi seç.`
+        },
+        {
+          '@type': 'HowToStep',
+          position: 3,
+          url: 'https://listco.work/nasil-calisir#adim-3',
+          name: 'Şubede QR Okut',
+          text: "Mekana vardığında telefonundaki 5 dakikalık dinamik QR kodu veya 6 haneli PIN'i resepsiyonda okut, beklemeden geç."
+        },
+        {
+          '@type': 'HowToStep',
+          position: 4,
+          url: 'https://listco.work/nasil-calisir#adim-4',
+          name: 'Çalışmaya Başla',
+          text: "Yüksek hızlı fiber Wi-Fi'a bağlan, kahveni al; toplantı odaları ve sessiz kabinlerle verimli çalış."
+        }
+      ]
+    }
+  };
+}
+
 export function updateSEO({
   title,
   description,

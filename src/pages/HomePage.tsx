@@ -1,819 +1,1492 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useMemo, useRef, useEffect } from 'react';
 import {
-  Search,
-  MapPin,
-  Calendar,
-  Zap,
-  Users,
+  ChevronLeft,
   ChevronRight,
-  ShieldCheck,
-  Star,
-  Coffee,
-  Wifi,
-  Volume2,
-  Clock,
-  Sparkles,
   ArrowRight,
-  CheckCircle2,
-  Building2,
+  Heart,
+  Map as MapIcon,
+  RotateCcw,
+  CreditCard,
+  MapPin,
   QrCode,
-  Compass
+  Coffee
 } from 'lucide-react';
-import { useApp } from '../context/AppContext';
+import { useApp, ScreenName } from '../context/AppContext';
 import { ImageWithFallback } from '../components/common/ImageWithFallback';
-import { MOCK_HOT_DEALS } from '../data/mockData';
 import { useSEO } from '../hooks/useSEO';
-import { LocationPermissionModal } from '../components/common/LocationPermissionModal';
-import { TURKEY_LOCATIONS } from '../data/locationsData';
-import { ChevronDown } from 'lucide-react';
+import { Venue, WorkspaceCategory } from '../types';
+import { resolveVenuePassTier } from '../utils/tierUtils';
+
+interface BusinessHubItem {
+  id: string;
+  label: string;
+  city: string;
+  district: string;
+  fallbackImage: string;
+}
+
+const POPULAR_BUSINESS_HUBS: BusinessHubItem[] = [
+  {
+    id: 'levent',
+    label: 'Levent',
+    city: 'İstanbul',
+    district: 'Levent',
+    fallbackImage:
+      'https://images.unsplash.com/photo-1486406146926-c627a92ad1ab?auto=format&fit=crop&w=640&q=75'
+  },
+  {
+    id: 'maslak',
+    label: 'Maslak',
+    city: 'İstanbul',
+    district: 'Maslak',
+    fallbackImage:
+      'https://images.unsplash.com/photo-1479839672679-a46483c0e7c8?auto=format&fit=crop&w=640&q=75'
+  },
+  {
+    id: 'kadikoy',
+    label: 'Kadıköy',
+    city: 'İstanbul',
+    district: 'Kadıköy',
+    fallbackImage:
+      'https://images.unsplash.com/photo-1524231757912-21f4fe3a7200?auto=format&fit=crop&w=640&q=75'
+  },
+  {
+    id: 'besiktas',
+    label: 'Beşiktaş',
+    city: 'İstanbul',
+    district: 'Beşiktaş',
+    fallbackImage:
+      'https://images.unsplash.com/photo-1541432901042-2d8bd64b4a9b?auto=format&fit=crop&w=640&q=75'
+  },
+  {
+    id: 'atasehir',
+    label: 'Ataşehir',
+    city: 'İstanbul',
+    district: 'Ataşehir',
+    fallbackImage:
+      'https://images.unsplash.com/photo-1545324418-cc1a3fa10c00?auto=format&fit=crop&w=640&q=75'
+  },
+  {
+    id: 'sisli',
+    label: 'Şişli',
+    city: 'İstanbul',
+    district: 'Şişli',
+    fallbackImage:
+      'https://images.unsplash.com/photo-1449824913935-59a10b8d2000?auto=format&fit=crop&w=640&q=75'
+  },
+  {
+    id: 'ankara-cankaya',
+    label: 'Ankara · Çankaya',
+    city: 'Ankara',
+    district: 'Çankaya',
+    fallbackImage:
+      'https://images.unsplash.com/photo-1460317442991-0ec209397118?auto=format&fit=crop&w=640&q=75'
+  },
+  {
+    id: 'izmir-alsancak',
+    label: 'İzmir · Alsancak',
+    city: 'İzmir',
+    district: 'Alsancak',
+    fallbackImage:
+      'https://images.unsplash.com/photo-1477959858617-67f85cf4f1df?auto=format&fit=crop&w=640&q=75'
+  },
+  {
+    id: 'bursa-nilufer',
+    label: 'Bursa · Nilüfer',
+    city: 'Bursa',
+    district: 'Nilüfer',
+    fallbackImage:
+      'https://images.unsplash.com/photo-1486325212027-8081e485255e?auto=format&fit=crop&w=640&q=75'
+  }
+];
+
+const MEETING_OFFICE_FALLBACK_IMAGES: string[] = [
+  'https://images.unsplash.com/photo-1577412647305-991150c7d163?auto=format&fit=crop&w=640&q=75',
+  'https://images.unsplash.com/photo-1568992687947-868a62a9f521?auto=format&fit=crop&w=640&q=75',
+  'https://images.unsplash.com/photo-1517502884422-41eaead166d4?auto=format&fit=crop&w=640&q=75',
+  'https://images.unsplash.com/photo-1556761175-b413da4baf72?auto=format&fit=crop&w=640&q=75',
+  'https://images.unsplash.com/photo-1497215842964-222b430dc094?auto=format&fit=crop&w=640&q=75',
+  'https://images.unsplash.com/photo-1504384308090-c894fdcc538d?auto=format&fit=crop&w=640&q=75'
+];
+
+type InspirationTabKey =
+  | 'popular'
+  | 'istanbul'
+  | 'ankara'
+  | 'izmir'
+  | 'meetings'
+  | 'lounge';
+
+interface InspirationLinkItem {
+  title: string;
+  subtitle: string;
+  href: string;
+  screen: ScreenName;
+  city?: string;
+  query?: string;
+  workspaceType?: WorkspaceCategory;
+  passTier?: string;
+}
+
+const INSPIRATION_TABS: { key: InspirationTabKey; label: string }[] = [
+  { key: 'popular', label: 'Popüler' },
+  { key: 'istanbul', label: 'İstanbul' },
+  { key: 'ankara', label: 'Ankara' },
+  { key: 'izmir', label: 'İzmir' },
+  { key: 'meetings', label: 'Toplantı Odaları' },
+  { key: 'lounge', label: 'Havalimanı Lounge' }
+];
+
+function normalizeText(value: string): string {
+  return value
+    .toLocaleLowerCase('tr-TR')
+    .replace(/ı/g, 'i')
+    .replace(/ğ/g, 'g')
+    .replace(/ü/g, 'u')
+    .replace(/ş/g, 's')
+    .replace(/ö/g, 'o')
+    .replace(/ç/g, 'c');
+}
+
+function matchesHub(venue: Venue, city: string, district: string): boolean {
+  if (normalizeText(venue.city) !== normalizeText(city)) return false;
+  const distNorm = normalizeText(district);
+  const haystack = normalizeText(
+    `${venue.district || ''} ${venue.name || ''} ${venue.shortLocation || ''} ${venue.address || ''}`
+  );
+  if (distNorm === 'sisli') {
+    return haystack.includes('sisli') || haystack.includes('nisantasi') || haystack.includes('bomonti') || haystack.includes('mecidiyekoy');
+  }
+  return haystack.includes(distNorm);
+}
+
+function formatRatingTr(rating: number): string {
+  return (rating || 4.8).toFixed(1).replace('.', ',');
+}
+
+function getTierDisplayLabel(venue: Venue): 'Standart' | 'Plus' | 'Pro' {
+  const tier = resolveVenuePassTier(venue);
+  if (tier === 'pro') return 'Pro';
+  if (tier === 'plus') return 'Plus';
+  return 'Standart';
+}
+
+function getVenueHref(venue: Venue): string {
+  const slug =
+    venue.slug ||
+    normalizeText(venue.name)
+      .replace(/[^a-z0-9]+/g, '-')
+      .replace(/^-+|-+$/g, '');
+  return `/mekan/${slug}`;
+}
+
+function getShortPerk(venue: Venue): string {
+  if (venue.perks && venue.perks.length > 0) {
+    return venue.perks.slice(0, 2).join(' & ');
+  }
+  if (venue.features?.highSpeedFiber && venue.features?.baristaCoffee) {
+    return 'Fiber Wi-Fi & Kahve';
+  }
+  if (venue.features?.quietBooths) {
+    return 'Sessiz Kabinler';
+  }
+  return 'Fiber Wi-Fi & Çalışma Alanı';
+}
 
 export const HomePage: React.FC = () => {
   useSEO({
-    title: 'listco.work | Türkiye Genelinde 250+ Coworking, Toplantı Odası & Listco Pass',
-    description: 'Tek abonelikle tüm Türkiye\'de coworking alanlarına, saatlik toplantı odalarına ve hazır ofislere anında QR turnikeyle erişin. Şirketler için tek faturalı kurumsal hibrit çalışma çözümü.',
+    title: 'listco.work | Türkiye Genelinde Coworking, Toplantı Odası & Listco Pass',
+    description:
+      'Tek abonelikle Türkiye genelindeki anlaşmalı coworking alanlarına, toplantı odalarına ve hazır ofislere QR kodla anında giriş yapın.',
     canonicalPath: '/'
   });
+
   const {
-    navigateTo,
-    setSelectedVenueId,
-    setFilters,
-    filters,
-    t,
-    formatPrice,
-    requestLocation,
-    setUserLocationManual,
-    clearLocation,
-    isLocating,
-    userLocation,
+    venues,
     filteredVenues,
-    venues
+    filters,
+    setFilters,
+    resetFilters,
+    navigateTo,
+    formatPrice,
+    toggleSaveVenue,
+    isVenueSaved
   } = useApp();
 
-  const [activeTab, setActiveTab] = useState<'pass' | 'meeting' | 'ready_office' | 'virtual_office'>('pass');
-  const [searchCity, setSearchCity] = useState('Tüm Türkiye');
-  const [searchQuery, setSearchQuery] = useState('');
-  const [teamCapacity, setTeamCapacity] = useState('all');
-  const [dealSeconds, setDealSeconds] = useState<number>(4320);
-  const [isLocationModalOpen, setIsLocationModalOpen] = useState(false);
+  const [passRowPage, setPassRowPage] = useState(0);
+  const [meetingRowPage, setMeetingRowPage] = useState(0);
+  const [activeInspirationTab, setActiveInspirationTab] =
+    useState<InspirationTabKey>('popular');
 
-  // WeWork Interactive Location Dropdown State
-  const [isLocationDropdownOpen, setIsLocationDropdownOpen] = useState(false);
-  const locationDropdownRef = useRef<HTMLDivElement | null>(null);
-  const [selectedCityTab, setSelectedCityTab] = useState('İstanbul');
-  const [dropdownSearch, setDropdownSearch] = useState('');
+  const hubStripRef = useRef<HTMLDivElement | null>(null);
 
+  const activeVenues = useMemo(
+    () => venues.filter((v) => v.status !== 'closed'),
+    [venues]
+  );
+
+  // Reset pagination whenever filters change
   useEffect(() => {
-    if (!isLocationDropdownOpen) return;
-    const handleClickOutside = (event: MouseEvent) => {
-      if (
-        locationDropdownRef.current &&
-        !locationDropdownRef.current.contains(event.target as Node)
-      ) {
-        setIsLocationDropdownOpen(false);
-      }
-    };
-    document.addEventListener('mousedown', handleClickOutside);
-    return () => document.removeEventListener('mousedown', handleClickOutside);
-  }, [isLocationDropdownOpen]);
+    setPassRowPage(0);
+    setMeetingRowPage(0);
+  }, [
+    filters.city,
+    filters.query,
+    filters.workspaceType,
+    filters.passTier,
+    filters.teamSize
+  ]);
 
-  const getVenueCountForLocation = (city: string, district?: string) => {
-    return venues.filter((v) => {
-      if (city !== 'Tüm Türkiye' && v.city !== city) return false;
-      if (district && !v.district.toLowerCase().includes(district.toLowerCase()) && !v.name.toLowerCase().includes(district.toLowerCase()) && !v.address.toLowerCase().includes(district.toLowerCase())) return false;
+  // Precompute dynamic hub counts while keeping unique exterior city/plaza architecture photos
+  const hubsWithStats = useMemo(() => {
+    return POPULAR_BUSINESS_HUBS.map((hub) => {
+      const matched = activeVenues.filter((v) =>
+        matchesHub(v, hub.city, hub.district)
+      );
+      return {
+        ...hub,
+        count: matched.length,
+        image: hub.fallbackImage
+      };
+    });
+  }, [activeVenues]);
+
+  // Row 2: Live filtered venues for main Pass / Category row
+  const passRowVenues = useMemo(() => {
+    const list = filteredVenues.length > 0 ? filteredVenues : [];
+    return [...list].sort((a, b) => (b.rating || 0) - (a.rating || 0));
+  }, [filteredVenues]);
+
+  const PAGE_SIZE = 6;
+  const passTotalPages = Math.max(1, Math.ceil(passRowVenues.length / PAGE_SIZE));
+  const safePassPage = Math.min(passRowPage, passTotalPages - 1);
+  const visiblePassVenues = passRowVenues.slice(
+    safePassPage * PAGE_SIZE,
+    safePassPage * PAGE_SIZE + PAGE_SIZE
+  );
+
+  // Track IDs & cover photos shown in Row 2 so Row 3 never repeats the same venues or visuals
+  const displayedPassVenueIds = useMemo(
+    () => new Set(visiblePassVenues.map((v) => v.id)),
+    [visiblePassVenues]
+  );
+  const displayedPassImageUrls = useMemo(
+    () => new Set(visiblePassVenues.map((v) => v.coverImage).filter(Boolean)),
+    [visiblePassVenues]
+  );
+
+  // Row 3: Live Meeting Rooms & Ready Offices from Firestore (strictly excluding Row 2 venues)
+  const meetingAndOfficeVenues = useMemo(() => {
+    const matchesMeetingOrOffice = (v: Venue) =>
+      v.supportedModels?.includes('meeting_room') ||
+      v.supportedModels?.includes('private_office') ||
+      v.subUnits?.some((u) => u.type === 'meeting' || u.type === 'private') ||
+      Boolean(v.hourlyMeetingPrice && v.hourlyMeetingPrice > 0) ||
+      Boolean(v.monthlyReadyOfficePrice && v.monthlyReadyOfficePrice > 0);
+
+    const scoreMeetingOffice = (v: Venue) => {
+      let score = (v.rating || 4.7) * 10;
+      if (v.subUnits?.some((u) => u.type === 'meeting' || u.type === 'private')) score += 15;
+      if (v.supportedModels?.includes('meeting_room') && v.supportedModels?.includes('private_office')) score += 8;
+      if (v.galleryImages && v.galleryImages.length > 1) score += 5;
+      return score;
+    };
+
+    // Match active city/district filter first, excluding venues already visible in Row 2
+    const scopedDistinct = activeVenues.filter((v) => {
+      if (displayedPassVenueIds.has(v.id)) return false;
+      if (!matchesMeetingOrOffice(v)) return false;
+      if (
+        filters.city &&
+        filters.city !== 'Tüm Türkiye' &&
+        filters.city !== 'Tümü' &&
+        normalizeText(v.city) !== normalizeText(filters.city)
+      ) {
+        return false;
+      }
+      if (filters.query.trim()) {
+        const q = normalizeText(filters.query.trim());
+        const hay = normalizeText(
+          `${v.name} ${v.district} ${v.shortLocation || ''} ${v.address || ''}`
+        );
+        if (!hay.includes(q)) return false;
+      }
       return true;
+    });
+
+    const sortedScoped = [...scopedDistinct].sort(
+      (a, b) => scoreMeetingOffice(b) - scoreMeetingOffice(a)
+    );
+
+    if (sortedScoped.length >= PAGE_SIZE) {
+      return sortedScoped;
+    }
+
+    // Top up with other distinct meeting/office venues (same city first, then nationwide)
+    const seenIds = new Set<string>([...displayedPassVenueIds, ...sortedScoped.map((v) => v.id)]);
+    const remainingPool = activeVenues
+      .filter((v) => !seenIds.has(v.id) && matchesMeetingOrOffice(v))
+      .sort((a, b) => {
+        const sameCityA =
+          filters.city &&
+          filters.city !== 'Tüm Türkiye' &&
+          normalizeText(a.city) === normalizeText(filters.city)
+            ? 1
+            : 0;
+        const sameCityB =
+          filters.city &&
+          filters.city !== 'Tüm Türkiye' &&
+          normalizeText(b.city) === normalizeText(filters.city)
+            ? 1
+            : 0;
+        if (sameCityB !== sameCityA) return sameCityB - sameCityA;
+        return scoreMeetingOffice(b) - scoreMeetingOffice(a);
+      });
+
+    return [...sortedScoped, ...remainingPool];
+  }, [activeVenues, filters.city, filters.query, displayedPassVenueIds]);
+
+  const meetingTotalPages = Math.max(
+    1,
+    Math.ceil(meetingAndOfficeVenues.length / PAGE_SIZE)
+  );
+  const safeMeetingPage = Math.min(meetingRowPage, meetingTotalPages - 1);
+  const visibleMeetingVenues = meetingAndOfficeVenues.slice(
+    safeMeetingPage * PAGE_SIZE,
+    safeMeetingPage * PAGE_SIZE + PAGE_SIZE
+  );
+
+  const hasActiveFilter =
+    (filters.city && filters.city !== 'Tüm Türkiye' && filters.city !== 'Tümü') ||
+    Boolean(filters.query.trim()) ||
+    (filters.passTier && filters.passTier !== 'all') ||
+    (filters.workspaceType && filters.workspaceType !== 'all');
+
+  const handleToggleHub = (hub: BusinessHubItem) => {
+    const isCurrentlyActive =
+      normalizeText(filters.city) === normalizeText(hub.city) &&
+      normalizeText(filters.query) === normalizeText(hub.district);
+
+    if (isCurrentlyActive) {
+      setFilters((prev) => ({
+        ...prev,
+        city: 'Tüm Türkiye',
+        query: ''
+      }));
+    } else {
+      setFilters((prev) => ({
+        ...prev,
+        city: hub.city,
+        query: hub.district
+      }));
+    }
+  };
+
+  const scrollHubStrip = (direction: 'left' | 'right') => {
+    if (!hubStripRef.current) return;
+    hubStripRef.current.scrollBy({
+      left: direction === 'left' ? -320 : 320,
+      behavior: 'smooth'
+    });
+  };
+
+  const handleSpaNav = (
+    e: React.MouseEvent<HTMLAnchorElement>,
+    screen: ScreenName,
+    param?: string
+  ) => {
+    if (!e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey && e.button === 0) {
+      e.preventDefault();
+      navigateTo(screen, param);
+    }
+  };
+
+  const countByCityDistrict = (city: string, district?: string) => {
+    return activeVenues.filter((v) => {
+      if (city !== 'Tüm Türkiye' && normalizeText(v.city) !== normalizeText(city)) {
+        return false;
+      }
+      if (!district) return true;
+      return matchesHub(v, city, district);
     }).length;
   };
 
+  // Dynamic Inspiration / SEO Links Grid per Tab
+  const inspirationLinks: InspirationLinkItem[] = useMemo(() => {
+    if (activeInspirationTab === 'istanbul') {
+      return [
+        {
+          title: 'Levent Coworking',
+          subtitle: `${countByCityDistrict('İstanbul', 'Levent')} esnek mekan`,
+          href: '/kesfet',
+          screen: 'discovery',
+          city: 'İstanbul',
+          query: 'Levent'
+        },
+        {
+          title: 'Maslak Hazır Ofis',
+          subtitle: `${countByCityDistrict('İstanbul', 'Maslak')} kurumsal plaza`,
+          href: '/kesfet',
+          screen: 'discovery',
+          city: 'İstanbul',
+          query: 'Maslak',
+          workspaceType: 'ready_office'
+        },
+        {
+          title: 'Kadıköy Paylaşımlı Ofis',
+          subtitle: `${countByCityDistrict('İstanbul', 'Kadıköy')} yaratıcı merkez`,
+          href: '/kesfet',
+          screen: 'discovery',
+          city: 'İstanbul',
+          query: 'Kadıköy'
+        },
+        {
+          title: 'Beşiktaş Toplantı Odası',
+          subtitle: `${countByCityDistrict('İstanbul', 'Beşiktaş')} merkezi şube`,
+          href: '/kesfet',
+          screen: 'discovery',
+          city: 'İstanbul',
+          query: 'Beşiktaş',
+          workspaceType: 'meeting'
+        },
+        {
+          title: 'Ataşehir Finans Merkezi',
+          subtitle: `${countByCityDistrict('İstanbul', 'Ataşehir')} modern şube`,
+          href: '/kesfet',
+          screen: 'discovery',
+          city: 'İstanbul',
+          query: 'Ataşehir'
+        },
+        {
+          title: 'Şişli & Nişantaşı',
+          subtitle: `${countByCityDistrict('İstanbul', 'Şişli')} butik alan`,
+          href: '/kesfet',
+          screen: 'discovery',
+          city: 'İstanbul',
+          query: 'Şişli'
+        },
+        {
+          title: 'Ümraniye Teknoloji',
+          subtitle: `${countByCityDistrict('İstanbul', 'Ümraniye')} büyük kampüs`,
+          href: '/kesfet',
+          screen: 'discovery',
+          city: 'İstanbul',
+          query: 'Ümraniye'
+        },
+        {
+          title: 'Beyoğlu & Karaköy',
+          subtitle: `${countByCityDistrict('İstanbul', 'Beyoğlu')} tasarım alanı`,
+          href: '/kesfet',
+          screen: 'discovery',
+          city: 'İstanbul',
+          query: 'Beyoğlu'
+        },
+        {
+          title: 'Bakırköy & Florya',
+          subtitle: 'Avrupa yakası şubeleri',
+          href: '/kesfet',
+          screen: 'discovery',
+          city: 'İstanbul',
+          query: 'Bakırköy'
+        },
+        {
+          title: 'Sarıyer & Vadistanbul',
+          subtitle: 'Kuzey iş hattı',
+          href: '/kesfet',
+          screen: 'discovery',
+          city: 'İstanbul',
+          query: 'Sarıyer'
+        },
+        {
+          title: 'İstanbul Pro Plazalar',
+          subtitle: 'Listco Pro erişimi',
+          href: '/kesfet',
+          screen: 'discovery',
+          city: 'İstanbul',
+          passTier: 'pro'
+        },
+        {
+          title: 'Tüm İstanbul Şubeleri',
+          subtitle: `${countByCityDistrict('İstanbul')} aktif şube`,
+          href: '/kesfet',
+          screen: 'discovery',
+          city: 'İstanbul'
+        }
+      ];
+    }
 
-  // Countdown for hot deals
-  useEffect(() => {
-    const timer = setInterval(() => {
-      setDealSeconds((prev) => (prev > 0 ? prev - 1 : 7200));
-    }, 1000);
-    return () => clearInterval(timer);
-  }, []);
+    if (activeInspirationTab === 'ankara') {
+      return [
+        {
+          title: 'Çankaya Coworking',
+          subtitle: `${countByCityDistrict('Ankara', 'Çankaya')} şube`,
+          href: '/kesfet',
+          screen: 'discovery',
+          city: 'Ankara',
+          query: 'Çankaya'
+        },
+        {
+          title: 'Söğütözü Plazaları',
+          subtitle: 'Kurumsal ofis hattı',
+          href: '/kesfet',
+          screen: 'discovery',
+          city: 'Ankara',
+          query: 'Söğütözü'
+        },
+        {
+          title: 'ODTÜ Teknokent',
+          subtitle: 'Girişim & teknoloji ağı',
+          href: '/kesfet',
+          screen: 'discovery',
+          city: 'Ankara',
+          query: 'ODTÜ'
+        },
+        {
+          title: 'Ankara Toplantı Odaları',
+          subtitle: 'Saatlik sunum salonları',
+          href: '/kesfet',
+          screen: 'discovery',
+          city: 'Ankara',
+          workspaceType: 'meeting'
+        },
+        {
+          title: 'Ankara Hazır Ofisler',
+          subtitle: 'Özel ekip odaları',
+          href: '/kesfet',
+          screen: 'discovery',
+          city: 'Ankara',
+          workspaceType: 'ready_office'
+        },
+        {
+          title: 'Tüm Ankara Şubeleri',
+          subtitle: `${countByCityDistrict('Ankara')} aktif şube`,
+          href: '/kesfet',
+          screen: 'discovery',
+          city: 'Ankara'
+        }
+      ];
+    }
 
-  const formatDealTime = (totalSec: number) => {
-    const h = Math.floor(totalSec / 3600);
-    const m = Math.floor((totalSec % 3600) / 60);
-    const s = totalSec % 60;
-    return `${h}s ${m}d ${s}sn`;
+    if (activeInspirationTab === 'izmir') {
+      return [
+        {
+          title: 'Alsancak Açık Masa',
+          subtitle: `${countByCityDistrict('İzmir', 'Alsancak')} sahil ofisi`,
+          href: '/kesfet',
+          screen: 'discovery',
+          city: 'İzmir',
+          query: 'Alsancak'
+        },
+        {
+          title: 'Bayraklı İş Kuleleri',
+          subtitle: 'Mistral & Folkart hattı',
+          href: '/kesfet',
+          screen: 'discovery',
+          city: 'İzmir',
+          query: 'Bayraklı'
+        },
+        {
+          title: 'Konak & Merkez',
+          subtitle: 'Merkezi ofis çözümleri',
+          href: '/kesfet',
+          screen: 'discovery',
+          city: 'İzmir',
+          query: 'Konak'
+        },
+        {
+          title: 'İzmir Toplantı Odaları',
+          subtitle: 'Saatlik kurumsal salonlar',
+          href: '/kesfet',
+          screen: 'discovery',
+          city: 'İzmir',
+          workspaceType: 'meeting'
+        },
+        {
+          title: 'İzmir Listco Pass',
+          subtitle: 'Tek kartla tüm şubeler',
+          href: '/kesfet',
+          screen: 'discovery',
+          city: 'İzmir',
+          workspaceType: 'pass'
+        },
+        {
+          title: 'Tüm İzmir Şubeleri',
+          subtitle: `${countByCityDistrict('İzmir')} aktif şube`,
+          href: '/kesfet',
+          screen: 'discovery',
+          city: 'İzmir'
+        }
+      ];
+    }
+
+    if (activeInspirationTab === 'meetings') {
+      return [
+        {
+          title: 'Levent Toplantı Odaları',
+          subtitle: 'M2 Metro hattı',
+          href: '/kesfet',
+          screen: 'discovery',
+          city: 'İstanbul',
+          query: 'Levent',
+          workspaceType: 'meeting'
+        },
+        {
+          title: 'Maslak Boardroom',
+          subtitle: 'Kurul & sunum salonları',
+          href: '/kesfet',
+          screen: 'discovery',
+          city: 'İstanbul',
+          query: 'Maslak',
+          workspaceType: 'meeting'
+        },
+        {
+          title: 'Kadıköy Toplantı Alanları',
+          subtitle: 'Anadolu yakası erişimi',
+          href: '/kesfet',
+          screen: 'discovery',
+          city: 'İstanbul',
+          query: 'Kadıköy',
+          workspaceType: 'meeting'
+        },
+        {
+          title: 'Ataşehir Kurumsal Salon',
+          subtitle: 'Finans merkezi çevresi',
+          href: '/kesfet',
+          screen: 'discovery',
+          city: 'İstanbul',
+          query: 'Ataşehir',
+          workspaceType: 'meeting'
+        },
+        {
+          title: 'Ankara Toplantı Salonları',
+          subtitle: 'Çankaya & Söğütözü',
+          href: '/kesfet',
+          screen: 'discovery',
+          city: 'Ankara',
+          workspaceType: 'meeting'
+        },
+        {
+          title: 'İzmir Toplantı Odaları',
+          subtitle: 'Alsancak & Bayraklı',
+          href: '/kesfet',
+          screen: 'discovery',
+          city: 'İzmir',
+          workspaceType: 'meeting'
+        }
+      ];
+    }
+
+    if (activeInspirationTab === 'lounge') {
+      return [
+        {
+          title: 'İstanbul Havalimanı (IST)',
+          subtitle: 'Listco Pro · Ayda 2 geçiş',
+          href: '/listco-pass-paketler',
+          screen: 'pricing'
+        },
+        {
+          title: 'Sabiha Gökçen (SAW)',
+          subtitle: 'Listco Pro lounge hakkı',
+          href: '/listco-pass-paketler',
+          screen: 'pricing'
+        },
+        {
+          title: 'Ankara Esenboğa (ESB)',
+          subtitle: 'Uçuş öncesi sessiz alan',
+          href: '/listco-pass-paketler',
+          screen: 'pricing'
+        },
+        {
+          title: 'İzmir Adnan Menderes (ADB)',
+          subtitle: 'Yüksek hızlı Wi-Fi & ikram',
+          href: '/listco-pass-paketler',
+          screen: 'pricing'
+        },
+        {
+          title: 'Pro Plazalar & Lobiler',
+          subtitle: 'A+ kurumsal çalışma ağı',
+          href: '/kesfet',
+          screen: 'discovery',
+          passTier: 'pro'
+        },
+        {
+          title: 'Listco Pro Paket Detayı',
+          subtitle: '30 gün sınırsız + 2 Lounge',
+          href: '/listco-pass-paketler',
+          screen: 'pricing'
+        }
+      ];
+    }
+
+    // Default: Popüler (12 items — 2 full rows of 6)
+    return [
+      {
+        title: 'Levent Coworking',
+        subtitle: `${countByCityDistrict('İstanbul', 'Levent')} esnek mekan`,
+        href: '/kesfet',
+        screen: 'discovery',
+        city: 'İstanbul',
+        query: 'Levent'
+      },
+      {
+        title: 'Maslak Hazır Ofis',
+        subtitle: `${countByCityDistrict('İstanbul', 'Maslak')} kurumsal plaza`,
+        href: '/kesfet',
+        screen: 'discovery',
+        city: 'İstanbul',
+        query: 'Maslak',
+        workspaceType: 'ready_office'
+      },
+      {
+        title: 'Kadıköy Paylaşımlı Ofis',
+        subtitle: `${countByCityDistrict('İstanbul', 'Kadıköy')} yaratıcı merkez`,
+        href: '/kesfet',
+        screen: 'discovery',
+        city: 'İstanbul',
+        query: 'Kadıköy'
+      },
+      {
+        title: 'Beşiktaş Toplantı Odası',
+        subtitle: `${countByCityDistrict('İstanbul', 'Beşiktaş')} merkezi şube`,
+        href: '/kesfet',
+        screen: 'discovery',
+        city: 'İstanbul',
+        query: 'Beşiktaş',
+        workspaceType: 'meeting'
+      },
+      {
+        title: 'Ataşehir Finans Merkezi',
+        subtitle: `${countByCityDistrict('İstanbul', 'Ataşehir')} modern şube`,
+        href: '/kesfet',
+        screen: 'discovery',
+        city: 'İstanbul',
+        query: 'Ataşehir'
+      },
+      {
+        title: 'Şişli & Nişantaşı',
+        subtitle: `${countByCityDistrict('İstanbul', 'Şişli')} butik alan`,
+        href: '/kesfet',
+        screen: 'discovery',
+        city: 'İstanbul',
+        query: 'Şişli'
+      },
+      {
+        title: 'Çankaya Sanal Ofis',
+        subtitle: `${countByCityDistrict('Ankara', 'Çankaya')} Ankara şubesi`,
+        href: '/kesfet',
+        screen: 'discovery',
+        city: 'Ankara',
+        query: 'Çankaya'
+      },
+      {
+        title: 'Alsancak Açık Masa',
+        subtitle: `${countByCityDistrict('İzmir', 'Alsancak')} sahil ofisi`,
+        href: '/kesfet',
+        screen: 'discovery',
+        city: 'İzmir',
+        query: 'Alsancak'
+      },
+      {
+        title: 'Beyoğlu & Karaköy',
+        subtitle: `${countByCityDistrict('İstanbul', 'Beyoğlu')} tasarım alanı`,
+        href: '/kesfet',
+        screen: 'discovery',
+        city: 'İstanbul',
+        query: 'Beyoğlu'
+      },
+      {
+        title: 'Ümraniye Teknoloji',
+        subtitle: `${countByCityDistrict('İstanbul', 'Ümraniye')} büyük kampüs`,
+        href: '/kesfet',
+        screen: 'discovery',
+        city: 'İstanbul',
+        query: 'Ümraniye'
+      },
+      {
+        title: 'Nilüfer İş Merkezi',
+        subtitle: `${countByCityDistrict('Bursa', 'Nilüfer')} Bursa şubesi`,
+        href: '/kesfet',
+        screen: 'discovery',
+        city: 'Bursa',
+        query: 'Nilüfer'
+      },
+      {
+        title: 'İGA Havalimanı Pass',
+        subtitle: 'Listco Pro lounge erişimi',
+        href: '/listco-pass-paketler',
+        screen: 'pricing'
+      }
+    ];
+  }, [activeInspirationTab, activeVenues]);
+
+  const handleInspirationClick = (
+    e: React.MouseEvent<HTMLAnchorElement>,
+    item: InspirationLinkItem
+  ) => {
+    if (!e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey && e.button === 0) {
+      e.preventDefault();
+      if (item.screen === 'discovery') {
+        setFilters((prev) => ({
+          ...prev,
+          city: item.city || 'Tüm Türkiye',
+          query: item.query || '',
+          workspaceType: item.workspaceType || 'all',
+          passTier: item.passTier || 'all'
+        }));
+      }
+      navigateTo(item.screen);
+    }
   };
 
-  const handleSearchSubmit = (e: React.FormEvent) => {
-    e.preventDefault();
-    setFilters({
-      ...filters,
-      city: searchCity,
-      query: searchQuery,
-      workspaceType: activeTab,
-      teamSize: (activeTab === 'meeting' || activeTab === 'ready_office') ? teamCapacity : 'all'
-    });
-    navigateTo('discovery');
-  };
-
-  const handleOpenMap = () => {
-    setFilters({
-      ...filters,
-      city: searchCity,
-      query: searchQuery,
-      workspaceType: activeTab,
-      teamSize: (activeTab === 'meeting' || activeTab === 'ready_office') ? teamCapacity : 'all'
-    });
-    navigateTo('discovery');
-  };
+  const passSectionHeading = useMemo(() => {
+    if (filters.query.trim()) {
+      return `${filters.query} bölgesindeki çalışma alanları`;
+    }
+    if (filters.workspaceType === 'meeting') {
+      return 'Toplantı odası sunan şubeler';
+    }
+    if (filters.workspaceType === 'ready_office') {
+      return 'Hazır ofis ve ekip alanları';
+    }
+    return 'Listco Pass ile hemen çalış';
+  }, [filters.query, filters.workspaceType]);
 
   return (
-    <div className="min-h-screen bg-slate-50 pt-20">
-      {/* HERO SECTION WITH WEWORK-STYLE RADICAL SEARCH UX */}
-      <section className="relative z-30 w-full bg-slate-900 py-12 lg:py-24 text-white">
-        {/* Immersive Workspace Architectural Backdrop */}
-        <div className="absolute inset-0 w-full h-full overflow-hidden">
-          <div
-            className="absolute inset-0 w-full h-full bg-cover bg-center opacity-35"
-            style={{
-              backgroundImage: `url('https://images.unsplash.com/photo-1497366216548-37526070297c?auto=format&fit=crop&w=1920&q=80')`
-            }}
-          />
-          <div className="absolute inset-0 bg-gradient-to-r from-slate-950/90 via-slate-900/60 to-transparent"></div>
-        </div>
-
-        <div className="max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 relative z-30 w-full flex flex-col items-center lg:items-start justify-center">
-          {/* Floating Ultra-Clean Search Console */}
-          <div className="w-full max-w-2xl bg-white text-slate-900 rounded-[28px] p-6 sm:p-9 shadow-2xl transition-all text-left overflow-visible relative z-30">
-            
-            {/* Pill Badge */}
-            <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-slate-100 text-slate-800 mb-5 shadow-sm text-xs font-bold">
-              <Sparkles className="w-4 h-4 text-brand-orange" />
-              <span>Türkiye Genelinde 250+ Prestijli Çalışma Alanı</span>
-            </div>
-
-            {/* Headline & Subtitle */}
-            <h1 className="font-display text-2xl sm:text-[38px] sm:leading-[46px] text-slate-900 font-extrabold tracking-tight mb-3">
-              Siz İşinize Odaklanın, Mekanı Biz Ayarlayalım.
-            </h1>
-            <p className="text-sm text-slate-600 mb-6 leading-relaxed">
-              Freelancer'lardan kurumsal ekiplere kadar, çalışma tarzınıza en uygun esnek ofis çözümlerini keşfedin.
-            </p>
-
-            {/* Step 1: WeWork-Style Workspace Type Selector */}
-            <div className="mb-5">
-              <div className="flex items-center justify-between mb-2.5">
-                <span className="text-[11px] uppercase tracking-wider text-slate-500 font-bold">ÇALIŞMA MODELİ SEÇİN</span>
-              </div>
-              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
-                {/* 1. Listco Pass */}
-                <button
-                  type="button"
-                  onClick={() => setActiveTab('pass')}
-                  className={`relative flex flex-col items-center justify-center p-3 sm:py-3.5 rounded-xl transition-all text-center group ${
-                    activeTab === 'pass'
-                      ? 'bg-orange-50/80 border-2 border-brand-orange shadow-sm'
-                      : 'bg-slate-50 hover:bg-slate-100 border border-slate-200'
-                  }`}
-                >
-                  {activeTab === 'pass' && <span className="absolute top-1.5 right-1.5 w-2 h-2 rounded-full bg-brand-orange"></span>}
-                  <Zap className={`w-6 h-6 mb-1 ${activeTab === 'pass' ? 'text-brand-orange' : 'text-slate-500'}`} />
-                  <span className="text-xs font-bold text-slate-900 leading-tight">Listco Pass</span>
-                  <span className="text-[10px] text-slate-500 mt-0.5 font-medium">Paylaşımlı Masa</span>
-                </button>
-
-                {/* 2. Hazır Ofis */}
-                <button
-                  type="button"
-                  onClick={() => setActiveTab('ready_office')}
-                  className={`relative flex flex-col items-center justify-center p-3 sm:py-3.5 rounded-xl transition-all text-center group ${
-                    activeTab === 'ready_office'
-                      ? 'bg-orange-50/80 border-2 border-brand-orange shadow-sm'
-                      : 'bg-slate-50 hover:bg-slate-100 border border-slate-200'
-                  }`}
-                >
-                  {activeTab === 'ready_office' && <span className="absolute top-1.5 right-1.5 w-2 h-2 rounded-full bg-brand-orange"></span>}
-                  <Building2 className={`w-6 h-6 mb-1 ${activeTab === 'ready_office' ? 'text-brand-orange' : 'text-slate-500'}`} />
-                  <span className="text-xs font-bold text-slate-900 leading-tight">Hazır Ofis</span>
-                  <span className="text-[10px] text-slate-500 mt-0.5 font-medium">Ekip & Şirket</span>
-                </button>
-
-                {/* 3. Toplantı Odası */}
-                <button
-                  type="button"
-                  onClick={() => setActiveTab('meeting')}
-                  className={`relative flex flex-col items-center justify-center p-3 sm:py-3.5 rounded-xl transition-all text-center group ${
-                    activeTab === 'meeting'
-                      ? 'bg-orange-50/80 border-2 border-brand-orange shadow-sm'
-                      : 'bg-slate-50 hover:bg-slate-100 border border-slate-200'
-                  }`}
-                >
-                  {activeTab === 'meeting' && <span className="absolute top-1.5 right-1.5 w-2 h-2 rounded-full bg-brand-orange"></span>}
-                  <Users className={`w-6 h-6 mb-1 ${activeTab === 'meeting' ? 'text-brand-orange' : 'text-slate-500'}`} />
-                  <span className="text-xs font-bold text-slate-900 leading-tight">Toplantı Odası</span>
-                  <span className="text-[10px] text-slate-500 mt-0.5 font-medium">Saatlik & Günlük</span>
-                </button>
-
-                {/* 4. Sanal Ofis */}
-                <button
-                  type="button"
-                  onClick={() => setActiveTab('virtual_office')}
-                  className={`relative flex flex-col items-center justify-center p-3 sm:py-3.5 rounded-xl transition-all text-center group ${
-                    activeTab === 'virtual_office'
-                      ? 'bg-orange-50/80 border-2 border-brand-orange shadow-sm'
-                      : 'bg-slate-50 hover:bg-slate-100 border border-slate-200'
-                  }`}
-                >
-                  {activeTab === 'virtual_office' && <span className="absolute top-1.5 right-1.5 w-2 h-2 rounded-full bg-brand-orange"></span>}
-                  <ShieldCheck className={`w-6 h-6 mb-1 ${activeTab === 'virtual_office' ? 'text-brand-orange' : 'text-slate-500'}`} />
-                  <span className="text-xs font-bold text-slate-900 leading-tight">Sanal Ofis</span>
-                  <span className="text-[10px] text-slate-500 mt-0.5 font-medium">Yasal Adres</span>
-                </button>
-              </div>
-            </div>
-
-            {/* Step 2: WeWork Pure Style Location Dropdown & Search */}
-            <form onSubmit={handleSearchSubmit} className="space-y-3 relative">
-              <div className="relative bg-slate-100 rounded-2xl shadow-inner p-2 flex flex-col sm:flex-row items-center gap-2 border border-slate-200">
-                
-                {/* Clickable Location Trigger */}
-                <div ref={locationDropdownRef} className="relative w-full z-40">
-                  <div
-                    onClick={() => setIsLocationDropdownOpen(!isLocationDropdownOpen)}
-                    className="flex items-center justify-between w-full px-3 py-2 sm:py-2.5 cursor-pointer hover:bg-slate-200/60 rounded-xl transition-colors select-none"
-                  >
-                    <div className="flex items-center gap-3 min-w-0">
-                      <MapPin className="w-5 h-5 text-brand-orange flex-shrink-0" />
-                      <div className="flex flex-col text-left min-w-0">
-                        <span className="text-[10px] uppercase tracking-wider text-slate-500 font-bold">
-                          KONUM VEYA KAMPÜS
-                        </span>
-                        <span className="text-sm sm:text-base text-slate-900 font-bold truncate">
-                          {searchQuery ? `${searchCity}, ${searchQuery}` : searchCity}
-                        </span>
-                      </div>
-                    </div>
-                    <ChevronDown className={`w-4 h-4 text-slate-500 transition-transform ${isLocationDropdownOpen ? 'rotate-180' : ''}`} />
-                  </div>
-
-                  {/* WeWork Pure Dropdown Popover */}
-                  {isLocationDropdownOpen && (
-                    <div className="absolute top-full left-0 right-0 mt-2 bg-white rounded-xl shadow-2xl border border-slate-200 z-[60] py-2 max-h-72 overflow-y-auto text-slate-900 text-xs font-medium">
-                      
-                      {/* Tüm Türkiye */}
-                      <div
-                        onClick={() => {
-                          setSearchCity('Tüm Türkiye');
-                          setSearchQuery('');
-                          setIsLocationDropdownOpen(false);
-                        }}
-                        className="px-4 py-2.5 hover:bg-orange-50 hover:text-brand-orange font-bold cursor-pointer transition-colors border-b border-slate-100"
-                      >
-                        Tüm Türkiye
-                      </div>
-
-                      {/* İstanbul */}
-                      <div className="py-1">
-                        <div
-                          onClick={() => {
-                            setSearchCity('İstanbul');
-                            setSearchQuery('');
-                            setIsLocationDropdownOpen(false);
-                          }}
-                          className="px-4 py-2 font-bold text-slate-900 hover:bg-orange-50 hover:text-brand-orange cursor-pointer transition-colors"
-                        >
-                          İstanbul
-                        </div>
-                        <div className="pl-4 space-y-0.5">
-                          {['Tümü (İstanbul)', 'Levent', 'Maslak', 'Kadıköy', 'Beşiktaş', 'Ataşehir', 'Şişli'].map((item) => (
-                            <div
-                              key={item}
-                              onClick={() => {
-                                setSearchCity('İstanbul');
-                                setSearchQuery(item === 'Tümü (İstanbul)' ? '' : item);
-                                setIsLocationDropdownOpen(false);
-                              }}
-                              className="px-4 py-1.5 text-slate-600 hover:bg-slate-100 hover:text-slate-900 cursor-pointer transition-colors rounded-lg"
-                            >
-                              {item}
-                            </div>
-                          ))}
-                        </div>
-                      </div>
-
-                      {/* Ankara */}
-                      <div className="py-1 border-t border-slate-100">
-                        <div
-                          onClick={() => {
-                            setSearchCity('Ankara');
-                            setSearchQuery('');
-                            setIsLocationDropdownOpen(false);
-                          }}
-                          className="px-4 py-2 font-bold text-slate-900 hover:bg-orange-50 hover:text-brand-orange cursor-pointer transition-colors"
-                        >
-                          Ankara
-                        </div>
-                        <div className="pl-4 space-y-0.5">
-                          {['Tümü (Ankara)', 'Çankaya', 'Söğütözü', 'ODTÜ'].map((item) => (
-                            <div
-                              key={item}
-                              onClick={() => {
-                                setSearchCity('Ankara');
-                                setSearchQuery(item === 'Tümü (Ankara)' ? '' : item);
-                                setIsLocationDropdownOpen(false);
-                              }}
-                              className="px-4 py-1.5 text-slate-600 hover:bg-slate-100 hover:text-slate-900 cursor-pointer transition-colors rounded-lg"
-                            >
-                              {item}
-                            </div>
-                          ))}
-                        </div>
-                      </div>
-
-                      {/* İzmir */}
-                      <div className="py-1 border-t border-slate-100">
-                        <div
-                          onClick={() => {
-                            setSearchCity('İzmir');
-                            setSearchQuery('');
-                            setIsLocationDropdownOpen(false);
-                          }}
-                          className="px-4 py-2 font-bold text-slate-900 hover:bg-orange-50 hover:text-brand-orange cursor-pointer transition-colors"
-                        >
-                          İzmir
-                        </div>
-                        <div className="pl-4 space-y-0.5">
-                          {['Tümü (İzmir)', 'Alsancak', 'Bayraklı'].map((item) => (
-                            <div
-                              key={item}
-                              onClick={() => {
-                                setSearchCity('İzmir');
-                                setSearchQuery(item === 'Tümü (İzmir)' ? '' : item);
-                                setIsLocationDropdownOpen(false);
-                              }}
-                              className="px-4 py-1.5 text-slate-600 hover:bg-slate-100 hover:text-slate-900 cursor-pointer transition-colors rounded-lg"
-                            >
-                              {item}
-                            </div>
-                          ))}
-                        </div>
-                      </div>
-
-                      {/* Bursa */}
-                      <div className="py-1 border-t border-slate-100">
-                        <div
-                          onClick={() => {
-                            setSearchCity('Bursa');
-                            setSearchQuery('Nilüfer');
-                            setIsLocationDropdownOpen(false);
-                          }}
-                          className="px-4 py-2 font-bold text-slate-900 hover:bg-orange-50 hover:text-brand-orange cursor-pointer transition-colors flex items-center justify-between"
-                        >
-                          <span>Bursa</span>
-                          <span className="text-slate-400 font-normal pr-2">Nilüfer</span>
-                        </div>
-                      </div>
-
-                      {/* Antalya */}
-                      <div className="py-1 border-t border-slate-100">
-                        <div
-                          onClick={() => {
-                            setSearchCity('Antalya');
-                            setSearchQuery('');
-                            setIsLocationDropdownOpen(false);
-                          }}
-                          className="px-4 py-2 font-bold text-slate-900 hover:bg-orange-50 hover:text-brand-orange cursor-pointer transition-colors flex items-center justify-between"
-                        >
-                          <span>Antalya</span>
-                          <span className="text-slate-400 font-normal pr-2">Muratpaşa · Konyaaltı</span>
-                        </div>
-                      </div>
-
-                      {/* Muğla */}
-                      <div className="py-1 border-t border-slate-100">
-                        <div
-                          onClick={() => {
-                            setSearchCity('Muğla');
-                            setSearchQuery('Bodrum');
-                            setIsLocationDropdownOpen(false);
-                          }}
-                          className="px-4 py-2 font-bold text-slate-900 hover:bg-orange-50 hover:text-brand-orange cursor-pointer transition-colors flex items-center justify-between"
-                        >
-                          <span>Muğla</span>
-                          <span className="text-slate-400 font-normal pr-2">Bodrum</span>
-                        </div>
-                      </div>
-
-                      {/* Adana */}
-                      <div className="py-1 border-t border-slate-100">
-                        <div
-                          onClick={() => {
-                            setSearchCity('Adana');
-                            setSearchQuery('');
-                            setIsLocationDropdownOpen(false);
-                          }}
-                          className="px-4 py-2 font-bold text-slate-900 hover:bg-orange-50 hover:text-brand-orange cursor-pointer transition-colors flex items-center justify-between"
-                        >
-                          <span>Adana</span>
-                          <span className="text-slate-400 font-normal pr-2">Seyhan · Çukurova</span>
-                        </div>
-                      </div>
-
-                      {/* Gaziantep */}
-                      <div className="py-1 border-t border-slate-100">
-                        <div
-                          onClick={() => {
-                            setSearchCity('Gaziantep');
-                            setSearchQuery('');
-                            setIsLocationDropdownOpen(false);
-                          }}
-                          className="px-4 py-2 font-bold text-slate-900 hover:bg-orange-50 hover:text-brand-orange cursor-pointer transition-colors flex items-center justify-between"
-                        >
-                          <span>Gaziantep</span>
-                          <span className="text-slate-400 font-normal pr-2">Şehitkamil · Şahinbey</span>
-                        </div>
-                      </div>
-
-                    </div>
-                  )}
-                </div>
-
-                {/* Submit Search Button */}
-                <button
-                  type="submit"
-                  className="w-full sm:w-auto bg-brand-orange hover:bg-orange-600 text-white px-7 py-4 rounded-xl text-xs sm:text-sm font-bold flex items-center justify-center gap-2 shadow-md hover:shadow-xl transition-all flex-shrink-0 group cursor-pointer"
-                >
-                  <span>Mekanları Bul</span>
-                  <ArrowRight className="w-4 h-4 group-hover:translate-x-1 transition-transform" />
-                </button>
-              </div>
-            </form>
-
-          </div>
-        </div>
-      </section>
-
-      {/* B2B CORPORATE / ACCESS STRIP */}
-      <section className="w-full bg-slate-100 py-6 border-b border-slate-200">
-        <div className="max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 flex flex-col md:flex-row items-center justify-between gap-4">
-          <div className="flex items-center gap-4">
-            <div className="w-12 h-12 rounded-2xl bg-brand-orange text-white flex items-center justify-center flex-shrink-0 shadow-md">
-              <Users className="w-6 h-6" />
-            </div>
-            <div>
-              <h2 className="text-base font-bold text-slate-900 leading-tight">
-                Şirketiniz İçin Tek Kart, Sınırsız Ofis Özgürlüğü
-              </h2>
-              <p className="text-xs text-slate-600">
-                Tüm çalışanlarınıza esnek çalışma modelinde 81 ilde geçerli paylaşımlı çalışma hakkı tanıyın.
-              </p>
-            </div>
-          </div>
-          <div className="flex items-center gap-3 flex-shrink-0 w-full md:w-auto">
-            <button
-              type="button"
-              onClick={() => navigateTo('checkout')}
-              className="px-5 py-2.5 rounded-xl bg-white hover:bg-slate-50 text-slate-900 text-xs font-semibold shadow-xs transition-all flex items-center gap-2 border border-slate-200 cursor-pointer"
+    <div className="min-h-screen bg-white text-slate-900">
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-5 pb-16 space-y-8">
+        {/* ROW 1: POPÜLER İŞ MERKEZLERİ (9'lu Kompakt Kare Şerit) */}
+        <section aria-labelledby="districts-heading">
+          <div className="flex items-center justify-between mb-3">
+            <h1
+              id="districts-heading"
+              className="font-display text-[20px] font-bold text-slate-900 tracking-tight"
             >
-              <span>Tasarruf Hesapla</span>
-              <span>🧮</span>
-            </button>
+              Popüler iş merkezleri
+            </h1>
+            <div className="flex items-center gap-1.5">
               <button
                 type="button"
-                onClick={() => navigateTo('checkout')}
-                className="px-5 py-2.5 rounded-xl bg-slate-900 hover:bg-black text-white text-xs font-semibold shadow-xs transition-all flex items-center gap-2 cursor-pointer"
+                onClick={() => scrollHubStrip('left')}
+                aria-label="Önceki iş merkezleri"
+                className="w-7 h-7 rounded-full border border-slate-300 bg-white hover:bg-slate-50 flex items-center justify-center text-slate-800 transition-colors cursor-pointer"
               >
-                <span>Kurumsal Teklif Al</span>
-                <ArrowRight className="w-4 h-4" />
-              </button>
-          </div>
-        </div>
-      </section>
-
-      {/* VALUE PROPOSITION STRIP (AVANTAJLAR) */}
-      <section className="max-w-[1240px] mx-auto px-4 -mt-6 sm:-mt-8 relative z-10">
-        <div className="bg-white rounded-2xl border border-slate-200/90 p-5 shadow-lg grid grid-cols-1 md:grid-cols-3 gap-6 divide-y md:divide-y-0 md:divide-x divide-slate-100">
-          <div className="flex items-start gap-3.5 pt-4 md:pt-0">
-            <div className="w-11 h-11 rounded-xl bg-orange-50 flex items-center justify-center text-brand-orange shrink-0 mt-0.5">
-              <Building2 className="w-5 h-5" />
-            </div>
-            <div>
-              <h3 className="font-display text-sm font-bold text-slate-900">Tek Abonelik, 250+ Ofis</h3>
-              <p className="text-xs text-slate-500 leading-relaxed mt-0.5">
-                Şirketiniz veya ekibiniz için sabit kira ödemeyin; Türkiye genelindeki tüm anlaşmalı coworking alanlarına tek üyelikle erişin.
-              </p>
-            </div>
-          </div>
-
-          <div className="flex items-start gap-3.5 pt-4 md:pt-0 md:pl-6">
-            <div className="w-11 h-11 rounded-xl bg-blue-50 flex items-center justify-center text-blue-600 shrink-0 mt-0.5">
-              <Users className="w-5 h-5" />
-            </div>
-            <div>
-              <h3 className="font-display text-sm font-bold text-slate-900">Toplantı Odası & Hazır Ofis</h3>
-              <p className="text-xs text-slate-500 leading-relaxed mt-0.5">
-                Müşteri görüşmeleriniz için saatlik prestijli toplantı odaları ve yasal şirket adresi kiralayın.
-              </p>
-            </div>
-          </div>
-
-          <div className="flex items-start gap-3.5 pt-4 md:pt-0 md:pl-6">
-            <div className="w-11 h-11 rounded-xl bg-emerald-50 flex items-center justify-center text-emerald-600 shrink-0 mt-0.5">
-              <ShieldCheck className="w-5 h-5" />
-            </div>
-            <div>
-              <h3 className="font-display text-sm font-bold text-slate-900">Tek Fatura & Dinamik Kota</h3>
-              <p className="text-xs text-slate-500 leading-relaxed mt-0.5">
-                Tüm çalışanlarınızın kullanımını tek kurumsal faturada toplayın, dilediğiniz an kişi ekleyip çıkarın.
-              </p>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      {/* SUBSCRIPTION MODEL SHOWCASE (ABONELİK ODAKLI ÇALIŞMA MODELİ) */}
-      <section className="max-w-[1240px] mx-auto px-4 sm:px-6 lg:px-8 pt-8 sm:pt-10">
-        <div className="bg-gradient-to-br from-slate-900 via-slate-800 to-indigo-950 rounded-3xl p-6 sm:p-10 text-white relative overflow-hidden shadow-xl border border-slate-700/60">
-          <div className="absolute top-0 right-0 w-96 h-96 bg-brand-orange/15 rounded-full blur-3xl pointer-events-none" />
-
-          <div className="relative z-10 flex flex-col lg:flex-row lg:items-center justify-between gap-8">
-            <div className="max-w-2xl space-y-3">
-              <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-orange-500/20 text-orange-300 text-xs font-bold border border-orange-500/30">
-                <Zap className="w-3.5 h-3.5 text-brand-orange fill-brand-orange" />
-                <span>Tek Abonelikle 250+ Ofise Sınırsız Erişim</span>
-              </div>
-              <h2 className="font-display text-2xl sm:text-4xl font-extrabold tracking-tight leading-tight">
-                Her Mekana Ayrı Kira Ödemeyin, <br className="hidden sm:inline" />
-                <span className="text-transparent bg-clip-text bg-gradient-to-r from-brand-orange to-amber-300">
-                  Listco Pass Aboneliğiyle
-                </span> Özgürce Çalışın.
-              </h2>
-              <p className="text-slate-300 text-xs sm:text-sm leading-relaxed">
-                İster bağımsız bir profesyonel olun, ister 50 kişilik hibrit bir ekip; geleneksel sabit ofis kiralarına ve sözleşmelerine bağlı kalmadan Türkiye'nin en prestijli coworking şubelerine tek bir üyelikle hemen geçin.
-              </p>
-
-              <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 pt-2 text-xs">
-                <div className="flex items-center gap-2 text-slate-200">
-                  <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
-                  <span>Sıfır Depozito & Taahhüt</span>
-                </div>
-                <div className="flex items-center gap-2 text-slate-200">
-                  <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
-                  <span>Tüm Şubelerde Barista Kahve</span>
-                </div>
-                <div className="flex items-center gap-2 text-slate-200">
-                  <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
-                  <span>Tek Kurumsal Fatura</span>
-                </div>
-              </div>
-            </div>
-
-            <div className="flex flex-col sm:flex-row lg:flex-col gap-3 shrink-0">
-              <button
-                onClick={() => navigateTo('pricing')}
-                className="px-6 py-4 rounded-xl bg-brand-orange hover:bg-orange-600 active:scale-[0.99] text-white font-display text-sm font-bold flex items-center justify-center gap-2 shadow-lg transition-all"
-              >
-                <Zap className="w-4 h-4 fill-white" />
-                <span>Listco Pass Paketlerini İncele</span>
-                <ArrowRight className="w-4 h-4" />
+                <ChevronLeft className="w-4 h-4" />
               </button>
               <button
-                onClick={() => navigateTo('checkout')}
-                className="px-6 py-3.5 rounded-xl bg-white/10 hover:bg-white/15 text-white border border-white/20 font-display text-xs font-bold flex items-center justify-center gap-2 transition-all"
+                type="button"
+                onClick={() => scrollHubStrip('right')}
+                aria-label="Sonraki iş merkezleri"
+                className="w-7 h-7 rounded-full border border-slate-300 bg-white hover:bg-slate-50 flex items-center justify-center text-slate-800 transition-colors cursor-pointer"
               >
-                <Building2 className="w-4 h-4 text-brand-orange" />
-                <span>Kurumsal Teklif Al</span>
+                <ChevronRight className="w-4 h-4" />
               </button>
             </div>
           </div>
-        </div>
-      </section>
 
-      {/* FLASH DEALS (SICAK FIRSATLAR) TICKER SECTION */}
-      <section className="max-w-[1240px] mx-auto px-4 sm:px-6 lg:px-8 py-10 sm:py-12">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-6">
-          <div>
-            <div className="flex items-center gap-2 text-xs font-bold text-brand-orange uppercase tracking-wider mb-1">
-              <Sparkles className="w-4 h-4" />
-              <span>Günün Fırsatları</span>
-            </div>
-            <h2 className="font-display text-2xl sm:text-3xl font-extrabold text-slate-900">
-              Sıcak Fırsatlar & Son Dakika İndirimleri
-            </h2>
-          </div>
-          <div className="flex items-center gap-2 bg-orange-50 text-orange-950 px-4 py-2 rounded-xl border border-orange-200 text-xs font-bold self-start sm:self-auto">
-            <Clock className="w-4 h-4 text-brand-orange" />
-            <span>Kalan Süre: {formatDealTime(dealSeconds)}</span>
-          </div>
-        </div>
+          <div
+            ref={hubStripRef}
+            className="flex lg:grid lg:grid-cols-9 gap-3 overflow-x-auto lg:overflow-visible pb-1 no-scrollbar"
+          >
+            {hubsWithStats.map((hub, index) => {
+              const isSelected =
+                normalizeText(filters.city) === normalizeText(hub.city) &&
+                normalizeText(filters.query) === normalizeText(hub.district);
 
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-          {MOCK_HOT_DEALS.map((deal) => (
-            <div
-              key={deal.id}
-              onClick={() => navigateTo('detail', deal.venueId)}
-              className="bg-white rounded-2xl border border-slate-200 overflow-hidden shadow-xs hover:shadow-lg transition-all cursor-pointer group"
-            >
-              <div className="relative aspect-video bg-slate-100">
-                <ImageWithFallback
-                  src={deal.imageUrl}
-                  alt={deal.venueName}
-                  className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
-                />
-                <div className="absolute top-3 left-3 bg-brand-orange text-white text-xs font-black px-2.5 py-1 rounded-full shadow-sm">
-                  %{deal.discountPercent} İNDİRİM
-                </div>
-                <div className="absolute top-3 right-3 bg-slate-900/80 backdrop-blur-md text-white text-[11px] font-bold px-2.5 py-1 rounded-full">
-                  {deal.tag}
-                </div>
-              </div>
-
-              <div className="p-5 space-y-3">
-                <div className="flex items-center justify-between text-xs text-slate-500">
-                  <span>{deal.category}</span>
-                  <span className="font-bold text-slate-700">{deal.dealType}</span>
-                </div>
-                <h3 className="font-display text-base font-bold text-slate-900">{deal.venueName}</h3>
-                <div className="flex items-baseline justify-between pt-2 border-t border-slate-100">
-                  <div>
-                    <span className="text-xs text-slate-400 line-through">
-                      {formatPrice(deal.originalPrice)}
-                    </span>
-                    <span className="font-display text-xl font-black text-brand-orange ml-2">
-                      {formatPrice(deal.discountedPrice)}
-                    </span>
-                    <span className="text-[11px] text-slate-400"> /{deal.unit}</span>
-                  </div>
-                  <button className="text-xs font-bold text-slate-900 hover:text-brand-orange flex items-center gap-1">
-                    <span>Hemen Yakala</span>
-                    <ArrowRight className="w-3.5 h-3.5" />
-                  </button>
-                </div>
-              </div>
-            </div>
-          ))}
-        </div>
-      </section>
-
-      {/* FEATURED VENUES (POPÜLER MEKANLAR) */}
-      <section className="bg-white py-12 sm:py-14 border-t border-b border-slate-200/80">
-        <div className="max-w-[1240px] mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-8">
-            <div>
-              <span className="text-xs font-bold text-slate-400 uppercase tracking-wider block mb-1">
-                Öne Çıkan Şubeler
-              </span>
-              <h2 className="font-display text-2xl sm:text-3xl font-extrabold text-slate-900">
-                En Çok Tercih Edilen Coworking Alanları
-              </h2>
-            </div>
-            <button
-              onClick={() => navigateTo('discovery')}
-              className="inline-flex items-center gap-1.5 text-xs font-bold text-brand-orange hover:text-orange-600"
-            >
-              <span>Tüm 250+ Mekanı Gör</span>
-              <ArrowRight className="w-4 h-4" />
-            </button>
-          </div>
-
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-            {venues.slice(0, 3).map((venue) => (
-              <div
-                key={venue.id}
-                onClick={() => navigateTo('detail', venue.id)}
-                className="rounded-2xl border border-slate-200 overflow-hidden shadow-xs hover:shadow-lg transition-all cursor-pointer group bg-white flex flex-col justify-between"
-              >
-                <div>
-                  <div className="relative aspect-[4/3] bg-slate-100 overflow-hidden">
+              return (
+                <button
+                  key={hub.id}
+                  type="button"
+                  onClick={() => handleToggleHub(hub)}
+                  aria-pressed={isSelected}
+                  className="group text-left shrink-0 w-[108px] sm:w-[120px] lg:w-auto focus:outline-none cursor-pointer"
+                >
+                  <div
+                    className={`aspect-square rounded-xl overflow-hidden bg-slate-100 mb-1.5 transition-all ${
+                      isSelected
+                        ? 'ring-2 ring-slate-900 ring-offset-2 border border-slate-900'
+                        : 'border border-slate-200/90 group-hover:border-slate-400'
+                    }`}
+                  >
                     <ImageWithFallback
-                      src={venue.coverImage}
-                      alt={venue.name}
-                      className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
+                      src={hub.image}
+                      alt={`${hub.label} coworking ve paylaşımlı ofisler`}
+                      priority={index < 4}
+                      className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
                     />
-                    <div className="absolute top-3 left-3 bg-slate-900/90 text-white text-[11px] font-bold px-2.5 py-1 rounded-full flex items-center gap-1">
-                      <Zap className="w-3 h-3 text-brand-orange" />
-                      Listco Pass
+                  </div>
+                  <div
+                    className={`text-[12px] font-semibold truncate leading-tight ${
+                      isSelected ? 'text-[#F97316] font-bold' : 'text-slate-900'
+                    }`}
+                  >
+                    {hub.label}
+                  </div>
+                  <div className="text-[12px] text-slate-500 tabular-nums leading-snug">
+                    {hub.count} şube
+                  </div>
+                </button>
+              );
+            })}
+          </div>
+        </section>
+
+        {/* ROW 2: DİNAMİK ŞUBE KARTLARI ("Listco Pass ile hemen çalış →") */}
+        <section aria-labelledby="pass-venues-heading">
+          <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
+            <div className="flex items-center gap-3 flex-wrap">
+              <a
+                href="/kesfet"
+                onClick={(e) => handleSpaNav(e, 'discovery')}
+                className="group inline-flex items-center gap-1.5"
+              >
+                <h2
+                  id="pass-venues-heading"
+                  className="font-display text-[20px] font-bold text-slate-900 tracking-tight group-hover:underline"
+                >
+                  {passSectionHeading}
+                </h2>
+                <ArrowRight className="w-5 h-5 text-slate-900 group-hover:translate-x-0.5 transition-transform" />
+              </a>
+
+              {hasActiveFilter && (
+                <button
+                  type="button"
+                  onClick={resetFilters}
+                  className="inline-flex items-center gap-1 text-xs font-semibold text-slate-600 hover:text-slate-950 px-2.5 py-1 rounded-full bg-slate-100 hover:bg-slate-200 transition-colors cursor-pointer"
+                >
+                  <RotateCcw className="w-3 h-3" />
+                  <span>Filtreyi temizle ({passRowVenues.length})</span>
+                </button>
+              )}
+            </div>
+
+            <div className="flex items-center gap-2">
+              <a
+                href="/kesfet"
+                onClick={(e) => handleSpaNav(e, 'discovery')}
+                className="text-[13px] font-semibold text-slate-700 hover:text-slate-950 hover:underline transition-colors whitespace-nowrap mr-1 tabular-nums"
+              >
+                Tümünü gör ({passRowVenues.length})
+              </a>
+              <button
+                type="button"
+                onClick={() => setPassRowPage((p) => Math.max(0, p - 1))}
+                disabled={safePassPage === 0}
+                aria-label="Önceki şubeler"
+                className="w-7 h-7 rounded-full border border-slate-300 bg-white hover:bg-slate-50 disabled:opacity-40 disabled:cursor-not-allowed flex items-center justify-center text-slate-800 transition-colors cursor-pointer"
+              >
+                <ChevronLeft className="w-4 h-4" />
+              </button>
+              <button
+                type="button"
+                onClick={() =>
+                  setPassRowPage((p) => Math.min(passTotalPages - 1, p + 1))
+                }
+                disabled={safePassPage >= passTotalPages - 1}
+                aria-label="Sonraki şubeler"
+                className="w-7 h-7 rounded-full border border-slate-300 bg-white hover:bg-slate-50 disabled:opacity-40 disabled:cursor-not-allowed flex items-center justify-center text-slate-800 transition-colors cursor-pointer"
+              >
+                <ChevronRight className="w-4 h-4" />
+              </button>
+            </div>
+          </div>
+
+          {visiblePassVenues.length > 0 ? (
+            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-4">
+              {visiblePassVenues.map((venue) => {
+                const tierLabel = getTierDisplayLabel(venue);
+                const saved = isVenueSaved(venue.id);
+                const venueHref = getVenueHref(venue);
+
+                return (
+                  <article key={venue.id} className="group">
+                    <div className="relative aspect-square rounded-xl overflow-hidden bg-slate-100 border border-slate-200/80 mb-2">
+                      <a
+                        href={venueHref}
+                        onClick={(e) => handleSpaNav(e, 'detail', venue.id)}
+                        className="block w-full h-full"
+                      >
+                        <ImageWithFallback
+                          src={venue.coverImage}
+                          alt={venue.name}
+                          className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
+                        />
+                      </a>
+                      <span className="pointer-events-none absolute top-2.5 left-2.5 px-2.5 py-0.5 rounded-full bg-white/92 backdrop-blur-xs text-[11px] font-bold text-slate-900 shadow-xs">
+                        {tierLabel}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          toggleSaveVenue(venue.id);
+                        }}
+                        aria-label={saved ? 'Favorilerden çıkar' : 'Favorilere ekle'}
+                        className="absolute top-2.5 right-2.5 w-7 h-7 rounded-full bg-white/85 backdrop-blur-xs flex items-center justify-center hover:scale-110 transition-transform cursor-pointer shadow-xs"
+                      >
+                        <Heart
+                          className={`w-4 h-4 transition-colors ${
+                            saved
+                              ? 'fill-[#F97316] text-[#F97316]'
+                              : 'text-slate-700 hover:text-slate-950'
+                          }`}
+                        />
+                      </button>
                     </div>
-                    <div className="absolute bottom-3 left-3 right-3 bg-white/95 backdrop-blur-md px-3 py-1.5 rounded-xl text-xs font-semibold text-slate-800 flex items-center justify-between shadow-xs">
-                      <span>Yüksek Hızlı Fiber Wi-Fi</span>
-                      <span className="text-emerald-700 font-bold">Müsaitlik: Uygun</span>
-                    </div>
+
+                    <a
+                      href={venueHref}
+                      onClick={(e) => handleSpaNav(e, 'detail', venue.id)}
+                      className="block focus:outline-none"
+                    >
+                      <h3 className="text-[14px] font-semibold text-slate-900 truncate leading-snug group-hover:text-[#F97316] transition-colors">
+                        {venue.name}
+                      </h3>
+                      <p className="text-[13px] text-slate-500 truncate leading-snug">
+                        {venue.district} · {getShortPerk(venue)}
+                      </p>
+                      <p className="text-[12px] font-semibold text-slate-900 mt-0.5 tabular-nums truncate">
+                        Listco {tierLabel} ile dahil · ★ {formatRatingTr(venue.rating)}
+                      </p>
+                    </a>
+                  </article>
+                );
+              })}
+            </div>
+          ) : (
+            <div className="rounded-2xl border border-slate-200 bg-slate-50 px-6 py-10 text-center space-y-3">
+              <p className="text-sm font-semibold text-slate-800">
+                Seçili filtre kriterlerine uygun şube bulunamadı.
+              </p>
+              <button
+                type="button"
+                onClick={resetFilters}
+                className="px-4 py-2 rounded-full bg-slate-900 text-white text-xs font-bold hover:bg-black transition-colors cursor-pointer"
+              >
+                Tüm Şubeleri Göster
+              </button>
+            </div>
+          )}
+        </section>
+
+        {/* SUBSCRIPTION CONVERSION STRIP */}
+        <section
+          aria-label="Listco Pass Abonelik"
+          className="w-full rounded-2xl bg-[#0F172A] border border-slate-800 shadow-lg px-6 py-4 flex flex-col md:flex-row items-start md:items-center justify-between gap-4 text-white"
+        >
+          <div className="flex flex-col gap-1">
+            <div className="flex items-center gap-2.5 flex-wrap">
+              <span className="inline-flex items-center px-2.5 py-0.5 rounded-full bg-[#F97316] text-white text-[11px] font-bold tracking-wider uppercase">
+                LISTCO PASS
+              </span>
+              <h2 className="font-display text-[17px] sm:text-[18px] leading-snug font-bold text-white">
+                Tek abonelikle Türkiye'deki 90+ çalışma alanına erişin.
+              </h2>
+            </div>
+            <p className="text-[13px] text-slate-300 leading-relaxed">
+              Her mekana ayrı ödeme yapmayın. Standart, Plus ve Pro paketleriyle QR kodla anında giriş yapın.
+            </p>
+          </div>
+
+          <div className="flex items-center gap-3 shrink-0 w-full md:w-auto">
+            <a
+              href="/listco-pass-paketler"
+              onClick={(e) => handleSpaNav(e, 'pricing')}
+              className="flex-1 md:flex-none inline-flex items-center justify-center px-5 py-2.5 rounded-full bg-[#F97316] hover:bg-[#ea580c] text-white text-[14px] font-bold transition-colors shadow-xs whitespace-nowrap"
+            >
+              Paketleri İncele →
+            </a>
+            <a
+              href="/kurumsal-b2b-ofis"
+              onClick={(e) => handleSpaNav(e, 'checkout')}
+              className="flex-1 md:flex-none inline-flex items-center justify-center px-5 py-2.5 rounded-full border border-white/25 hover:bg-white/10 text-white text-[14px] font-semibold transition-colors whitespace-nowrap"
+            >
+              Kurumsal B2B
+            </a>
+          </div>
+        </section>
+
+        {/* ROW 3: TOPLANTI ODALARI VE HAZIR OFİSLER */}
+        <section aria-labelledby="meeting-rooms-heading">
+          <div className="flex items-center justify-between gap-2 mb-3">
+            <a
+              href="/kesfet"
+              onClick={(e) => {
+                if (!e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey && e.button === 0) {
+                  e.preventDefault();
+                  setFilters((prev) => ({ ...prev, workspaceType: 'meeting' }));
+                  navigateTo('discovery');
+                }
+              }}
+              className="group inline-flex items-center gap-1.5"
+            >
+              <h2
+                id="meeting-rooms-heading"
+                className="font-display text-[20px] font-bold text-slate-900 tracking-tight group-hover:underline"
+              >
+                Öne çıkan toplantı odaları ve ofisler
+              </h2>
+              <ArrowRight className="w-5 h-5 text-slate-900 group-hover:translate-x-0.5 transition-transform" />
+            </a>
+
+            <div className="flex items-center gap-2">
+              <a
+                href="/kesfet"
+                onClick={(e) => {
+                  if (!e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey && e.button === 0) {
+                    e.preventDefault();
+                    setFilters((prev) => ({
+                      ...prev,
+                      workspaceType:
+                        prev.workspaceType === 'ready_office' ? 'ready_office' : 'meeting'
+                    }));
+                    navigateTo('discovery');
+                  }
+                }}
+                className="text-[13px] font-semibold text-slate-700 hover:text-slate-950 hover:underline transition-colors whitespace-nowrap mr-1 tabular-nums"
+              >
+                Tümünü gör ({meetingAndOfficeVenues.length})
+              </a>
+              <button
+                type="button"
+                onClick={() => setMeetingRowPage((p) => Math.max(0, p - 1))}
+                disabled={safeMeetingPage === 0}
+                aria-label="Önceki toplantı odaları"
+                className="w-7 h-7 rounded-full border border-slate-300 bg-white hover:bg-slate-50 disabled:opacity-40 disabled:cursor-not-allowed flex items-center justify-center text-slate-800 transition-colors cursor-pointer"
+              >
+                <ChevronLeft className="w-4 h-4" />
+              </button>
+              <button
+                type="button"
+                onClick={() =>
+                  setMeetingRowPage((p) => Math.min(meetingTotalPages - 1, p + 1))
+                }
+                disabled={safeMeetingPage >= meetingTotalPages - 1}
+                aria-label="Sonraki toplantı odaları"
+                className="w-7 h-7 rounded-full border border-slate-300 bg-white hover:bg-slate-50 disabled:opacity-40 disabled:cursor-not-allowed flex items-center justify-center text-slate-800 transition-colors cursor-pointer"
+              >
+                <ChevronRight className="w-4 h-4" />
+              </button>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-4">
+            {visibleMeetingVenues.map((venue, idx) => {
+              const meetingUnit = venue.subUnits?.find((u) => u.type === 'meeting');
+              const privateUnit = venue.subUnits?.find((u) => u.type === 'private');
+              const showAsOffice =
+                idx % 2 === 1 &&
+                (Boolean(privateUnit) || venue.supportedModels?.includes('private_office'));
+
+              const badgeText = showAsOffice ? 'Hazır Ofis' : 'Toplantı';
+              const specText = showAsOffice
+                ? `${venue.district} · ${privateUnit ? `${privateUnit.capacity} Kişilik Özel Ofis` : 'Ekip Ofisi'}`
+                : `${venue.district} · ${meetingUnit ? `${meetingUnit.capacity} Kişilik Toplantı` : 'Toplantı Salonu'}`;
+
+              const hourlyPrice =
+                meetingUnit?.hourlyPrice || venue.hourlyMeetingPrice || 650;
+              const dailyOfficePrice =
+                privateUnit?.dailyPrice ||
+                (venue.monthlyReadyOfficePrice
+                  ? Math.round(venue.monthlyReadyOfficePrice / 22)
+                  : 1950);
+
+              const priceLabel = showAsOffice
+                ? `${formatPrice(dailyOfficePrice)} / gün`
+                : `${formatPrice(hourlyPrice)} / saat`;
+
+              const saved = isVenueSaved(venue.id);
+              const venueHref = getVenueHref(venue);
+
+              const unitPreferredImage = showAsOffice
+                ? privateUnit?.imageUrl
+                : meetingUnit?.imageUrl;
+              const secondaryGalleryImage = venue.galleryImages?.find(
+                (img) =>
+                  Boolean(img) &&
+                  img !== venue.coverImage &&
+                  !displayedPassImageUrls.has(img)
+              );
+              const distinctMeetingCardImage =
+                (unitPreferredImage && !displayedPassImageUrls.has(unitPreferredImage)
+                  ? unitPreferredImage
+                  : null) ||
+                secondaryGalleryImage ||
+                (venue.galleryImages?.[1] && !displayedPassImageUrls.has(venue.galleryImages[1])
+                  ? venue.galleryImages[1]
+                  : null) ||
+                (venue.coverImage && !displayedPassImageUrls.has(venue.coverImage)
+                  ? venue.coverImage
+                  : null) ||
+                MEETING_OFFICE_FALLBACK_IMAGES[idx % MEETING_OFFICE_FALLBACK_IMAGES.length];
+
+              return (
+                <article key={`room-${venue.id}`} className="group">
+                  <div className="relative aspect-square rounded-xl overflow-hidden bg-slate-100 border border-slate-200/80 mb-2">
+                    <a
+                      href={venueHref}
+                      onClick={(e) => handleSpaNav(e, 'detail', venue.id)}
+                      className="block w-full h-full"
+                    >
+                      <ImageWithFallback
+                        src={distinctMeetingCardImage}
+                        alt={`${venue.name} ${badgeText}`}
+                        className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
+                      />
+                    </a>
+                    <span className="pointer-events-none absolute top-2.5 left-2.5 px-2.5 py-0.5 rounded-full bg-white/92 backdrop-blur-xs text-[11px] font-bold text-slate-900 shadow-xs">
+                      {badgeText}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        toggleSaveVenue(venue.id);
+                      }}
+                      aria-label={saved ? 'Favorilerden çıkar' : 'Favorilere ekle'}
+                      className="absolute top-2.5 right-2.5 w-7 h-7 rounded-full bg-white/85 backdrop-blur-xs flex items-center justify-center hover:scale-110 transition-transform cursor-pointer shadow-xs"
+                    >
+                      <Heart
+                        className={`w-4 h-4 transition-colors ${
+                          saved
+                            ? 'fill-[#F97316] text-[#F97316]'
+                            : 'text-slate-700 hover:text-slate-950'
+                        }`}
+                      />
+                    </button>
                   </div>
 
-                  <div className="p-5 space-y-2">
-                    <div className="flex items-center justify-between text-xs text-slate-500">
-                      <span>{venue.shortLocation}</span>
-                      <span className="font-bold text-amber-500 flex items-center gap-1">
-                        ★ {venue.rating} ({venue.reviewCount})
-                      </span>
-                    </div>
-                    <h3 className="font-display text-base font-bold text-slate-900 group-hover:text-brand-orange transition-colors">
+                  <a
+                    href={venueHref}
+                    onClick={(e) => handleSpaNav(e, 'detail', venue.id)}
+                    className="block focus:outline-none"
+                  >
+                    <h3 className="text-[14px] font-semibold text-slate-900 truncate leading-snug group-hover:text-[#F97316] transition-colors">
                       {venue.name}
                     </h3>
-                    <p className="text-xs text-slate-500 line-clamp-1">{venue.perks.join(' · ')}</p>
-                  </div>
-                </div>
+                    <p className="text-[13px] text-slate-500 truncate leading-snug">
+                      {specText}
+                    </p>
+                    <p className="text-[12px] font-semibold text-slate-900 mt-0.5 tabular-nums truncate">
+                      {priceLabel} · ★ {formatRatingTr(venue.rating)}
+                    </p>
+                  </a>
+                </article>
+              );
+            })}
+          </div>
 
-                <div className="px-5 pb-5 pt-2 border-t border-slate-100 flex items-center justify-between">
-                  <span className="text-xs font-semibold text-slate-500">
-                    Listco Pass Geçerli
-                  </span>
-                  <span className="inline-flex items-center gap-1 text-xs font-bold text-brand-orange group-hover:text-orange-600 transition-colors">
-                    <span>Şubeyi İncele</span>
-                    <ArrowRight className="w-3.5 h-3.5" />
-                  </span>
+          {/* Centered Clean Outline CTA to Browse All Venues Unfiltered */}
+          <div className="pt-8 flex justify-center">
+            <a
+              href="/kesfet"
+              onClick={(e) => {
+                if (!e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey && e.button === 0) {
+                  e.preventDefault();
+                  setFilters((prev) => ({
+                    ...prev,
+                    city: 'Tüm Türkiye',
+                    query: '',
+                    workspaceType: 'all',
+                    passTier: 'all',
+                    teamSize: 'all',
+                    instantPassOnly: false,
+                    baristaCoffee: false,
+                    highSpeedFiber: false,
+                    quietBooths: false,
+                    parking: false,
+                    premiumLounge: false
+                  }));
+                  navigateTo('discovery');
+                }
+              }}
+              className="inline-flex items-center justify-center gap-2 px-6 py-3 rounded-full border border-slate-300 bg-white hover:border-slate-900 hover:bg-slate-50 text-slate-900 text-[14px] font-semibold transition-all shadow-2xs whitespace-nowrap tabular-nums"
+            >
+              <span>Tüm {activeVenues.length} çalışma alanını keşfet →</span>
+            </a>
+          </div>
+        </section>
+
+        {/* 4-STEP "LISTCO PASS DENEYİMİ" FLOW (WeWork-Style Vertical Card Grid) */}
+        <section aria-labelledby="how-it-works-home-heading" className="pt-4">
+          <div className="flex flex-wrap items-baseline justify-between gap-3 mb-5">
+            <h2
+              id="how-it-works-home-heading"
+              className="font-display text-[22px] sm:text-[26px] font-bold text-slate-900 tracking-tight"
+            >
+              4 adımda esnek çalışma özgürlüğü
+            </h2>
+            <a
+              href="/nasil-calisir"
+              onClick={(e) => handleSpaNav(e, 'how-it-works')}
+              className="text-[13px] font-semibold text-slate-800 hover:text-[#F97316] underline underline-offset-4 transition-colors whitespace-nowrap"
+            >
+              Tüm rehberi incele →
+            </a>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
+            {[
+              {
+                step: '01',
+                anchor: 'adim-1',
+                icon: CreditCard,
+                title: "Listco Pass'ini Seç",
+                description:
+                  'Çalışma ritmine göre Standart, Plus veya Pro paketini seç; tek abonelikle tüm ağı aç.',
+                image:
+                  'https://images.unsplash.com/photo-1497366811353-6870744d04b2?auto=format&fit=crop&w=800&q=80',
+                imageAlt: 'Modern ofis alanı ve Listco Pass abonelik seçenekleri'
+              },
+              {
+                step: '02',
+                anchor: 'adim-2',
+                icon: MapPin,
+                title: 'Çalışma Alanını Bul',
+                description:
+                  'İstanbul, Ankara, İzmir ve 8 şehirdeki 90+ anlaşmalı şube arasından konumuna en uygun ofisi seç.',
+                image:
+                  'https://images.unsplash.com/photo-1527192491265-7e15c55b1ed2?auto=format&fit=crop&w=800&q=80',
+                imageAlt: 'Türkiye genelindeki anlaşmalı coworking çalışma alanları'
+              },
+              {
+                step: '03',
+                anchor: 'adim-3',
+                icon: QrCode,
+                title: 'Şubede QR Okut',
+                description:
+                  "Mekana vardığında telefonundaki 5 dakikalık dinamik QR kodu veya 6 haneli PIN'i okut, beklemeden geç.",
+                image:
+                  'https://images.unsplash.com/photo-1556742049-0cfed4f6a45d?auto=format&fit=crop&w=800&q=80',
+                imageAlt: 'Mobil QR kod ve PIN ile hızlı resepsiyon girişi'
+              },
+              {
+                step: '04',
+                anchor: 'adim-4',
+                icon: Coffee,
+                title: 'Çalışmaya Başla',
+                description:
+                  "Yüksek hızlı fiber Wi-Fi'a bağlan, kahveni al; toplantı odaları ve sessiz kabinlerle verimli çalış.",
+                image:
+                  'https://images.unsplash.com/photo-1497366216548-37526070297c?auto=format&fit=crop&w=800&q=80',
+                imageAlt: 'Yüksek hızlı Wi-Fi, kahve ve sessiz çalışma ortamı'
+              }
+            ].map((card) => {
+              const Icon = card.icon;
+              return (
+                <article
+                  key={card.step}
+                  className="bg-white rounded-2xl border border-slate-200 shadow-xs hover:shadow-md transition-all overflow-hidden flex flex-col justify-between group"
+                >
+                  <div className="p-5 sm:p-6 flex flex-col flex-1 justify-between gap-4">
+                    <div className="space-y-2.5">
+                      <div className="flex items-center justify-between">
+                        <Icon className="w-5 h-5 text-slate-900 stroke-[2]" />
+                        <span className="text-[11px] font-bold text-slate-500 tabular-nums">
+                          {card.step}
+                        </span>
+                      </div>
+                      <h3 className="font-display text-[18px] font-bold text-slate-900 leading-snug">
+                        {card.title}
+                      </h3>
+                      <p className="text-[13px] text-slate-600 leading-relaxed">
+                        {card.description}
+                      </p>
+                    </div>
+
+                    <div className="pt-1">
+                      <a
+                        href={`/nasil-calisir#${card.anchor}`}
+                        onClick={(e) => handleSpaNav(e, 'how-it-works', card.anchor)}
+                        className="text-[13px] font-semibold text-slate-900 hover:text-[#F97316] underline underline-offset-4 transition-colors inline-block"
+                      >
+                        Detaylı incele
+                      </a>
+                    </div>
+                  </div>
+
+                  <a
+                    href={`/nasil-calisir#${card.anchor}`}
+                    onClick={(e) => handleSpaNav(e, 'how-it-works', card.anchor)}
+                    className="block aspect-[16/10] w-full overflow-hidden bg-slate-100"
+                  >
+                    <ImageWithFallback
+                      src={card.image}
+                      alt={card.imageAlt}
+                      className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
+                    />
+                  </a>
+                </article>
+              );
+            })}
+          </div>
+        </section>
+
+        {/* BOTTOM DISCOVERY & SEO LINK GRID */}
+        <section
+          aria-labelledby="inspiration-heading"
+          className="pt-6 border-t border-slate-200"
+        >
+          <h2
+            id="inspiration-heading"
+            className="font-display text-[20px] font-bold text-slate-900 tracking-tight mb-4"
+          >
+            Şehir ve çalışma modeline göre keşfet
+          </h2>
+
+          {/* Horizontal Tabs */}
+          <div className="flex items-center gap-6 border-b border-slate-200 mb-5 overflow-x-auto no-scrollbar">
+            {INSPIRATION_TABS.map((tab) => {
+              const isActive = activeInspirationTab === tab.key;
+              return (
+                <button
+                  key={tab.key}
+                  type="button"
+                  onClick={() => setActiveInspirationTab(tab.key)}
+                  className={`text-[14px] pb-2.5 whitespace-nowrap shrink-0 border-b-2 transition-colors cursor-pointer ${
+                    isActive
+                      ? 'text-slate-950 border-slate-950 font-semibold'
+                      : 'text-slate-500 border-transparent hover:text-slate-900 font-medium'
+                  }`}
+                >
+                  {tab.label}
+                </button>
+              );
+            })}
+          </div>
+
+          {/* 6-Column Minimal Text Link Grid */}
+          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-y-4 gap-x-6">
+            {inspirationLinks.map((item) => (
+              <a
+                key={`${activeInspirationTab}-${item.title}`}
+                href={item.href}
+                onClick={(e) => handleInspirationClick(e, item)}
+                className="group block focus:outline-none"
+              >
+                <div className="text-[13px] font-semibold text-slate-900 group-hover:underline truncate">
+                  {item.title}
                 </div>
-              </div>
+                <div className="text-[12px] text-slate-500 truncate tabular-nums">
+                  {item.subtitle}
+                </div>
+              </a>
             ))}
           </div>
-        </div>
-      </section>
+        </section>
+      </div>
 
-      {/* VENUE OWNER & PARTNER B2B CALLOUT CARD */}
-      <section className="max-w-[1240px] mx-auto px-4 sm:px-6 lg:px-8 py-8">
-        <div className="bg-gradient-to-br from-slate-900 via-slate-800 to-indigo-950 rounded-3xl p-6 sm:p-10 text-white relative overflow-hidden shadow-xl border border-slate-700/60 flex flex-col lg:flex-row items-center justify-between gap-8">
-          <div className="absolute top-0 right-0 w-80 h-80 bg-orange-500/15 rounded-full blur-3xl pointer-events-none" />
-          <div className="space-y-3 max-w-2xl relative z-10">
-            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-orange-500/20 text-orange-300 text-xs font-bold border border-orange-500/30">
-              <Building2 className="w-3.5 h-3.5 text-brand-orange" />
-              <span>Mekan Sahipleri & İşletmeciler İçin</span>
-            </div>
-            <h3 className="font-display text-2xl sm:text-3xl font-extrabold tracking-tight">
-              Coworking Alanınızı, Otel Lobinizi veya Toplantı Odalarınızı listco.work Ağına Katın
-            </h3>
-            <p className="text-slate-300 text-xs sm:text-sm leading-relaxed">
-              Binlerce kurumsal şirket çalışanı ve dijital göçebe boş masalarınızı doldursun, turnike QR geçişleriyle sıfır operasyonel yükle aylık düzenli gelir elde edin.
-            </p>
-          </div>
-          <div className="flex flex-col sm:flex-row lg:flex-col gap-3 shrink-0 relative z-10 w-full sm:w-auto">
-            <button
-              onClick={() => navigateTo('onboarding')}
-              className="px-6 py-3.5 rounded-xl bg-brand-orange hover:bg-orange-600 text-white font-display text-xs font-bold flex items-center justify-center gap-2 shadow-lg transition-all cursor-pointer"
-            >
-              <span>Yeni Mekan Başvurusu Yap</span>
-              <ArrowRight className="w-4 h-4" />
-            </button>
-            <button
-              onClick={() => navigateTo('is-ortakligi-portali')}
-              className="px-6 py-3.5 rounded-xl bg-white/10 hover:bg-white/15 text-white border border-white/20 font-display text-xs font-bold flex items-center justify-center gap-2 transition-all cursor-pointer"
-            >
-              <ShieldCheck className="w-4 h-4 text-orange-400" />
-              <span>İş Ortağı Portal Girişi</span>
-            </button>
-          </div>
-        </div>
-      </section>
-
-      {/* HOW IT WORKS (NASIL ÇALIŞIR) */}
-      <section className="py-12 sm:py-16 max-w-[1240px] mx-auto px-4 sm:px-6 lg:px-8 text-center">
-        <h2 className="font-display text-2xl sm:text-3xl font-extrabold text-slate-900 mb-3">
-          3 Adımda Çalışmaya Başlayın
-        </h2>
-        <p className="text-slate-500 text-sm max-w-xl mx-auto mb-10">
-          Geleneksel ofis sözleşmeleri, depozitolar ve uzun onay süreçleri olmadan esnek çalışın.
-        </p>
-
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-6 sm:gap-8">
-          <div className="p-6 rounded-2xl bg-white border border-slate-200 shadow-xs space-y-3">
-            <div className="w-12 h-12 rounded-xl bg-orange-50 text-brand-orange font-display text-lg font-extrabold flex items-center justify-center mx-auto">
-              01
-            </div>
-            <h3 className="font-display text-base font-bold text-slate-900">Mekanını Seç</h3>
-            <p className="text-xs text-slate-500 leading-relaxed">
-              Konumuna ve çalışma ihtiyaçlarına en uygun şubeyi Türkiye genelindeki ağımızda keşfet.
-            </p>
-          </div>
-
-          <div className="p-6 rounded-2xl bg-white border border-slate-200 shadow-xs space-y-3">
-            <div className="w-12 h-12 rounded-xl bg-blue-50 text-blue-600 font-display text-lg font-extrabold flex items-center justify-center mx-auto">
-              02
-            </div>
-            <h3 className="font-display text-base font-bold text-slate-900">QR Kod ile Giriş Yap</h3>
-            <p className="text-xs text-slate-500 leading-relaxed">
-              Mekana vardığında telefonundaki Listco Pass QR kodunu danışmada göster ve hemen giriş yap.
-            </p>
-          </div>
-
-          <div className="p-6 rounded-2xl bg-white border border-slate-200 shadow-xs space-y-3">
-            <div className="w-12 h-12 rounded-xl bg-emerald-50 text-emerald-600 font-display text-lg font-extrabold flex items-center justify-center mx-auto">
-              03
-            </div>
-            <h3 className="font-display text-base font-bold text-slate-900">İşine Odaklan</h3>
-            <p className="text-xs text-slate-500 leading-relaxed">
-              Ergonomik masanı seç, yüksek hızlı fiber Wi-Fi ağına bağlan ve barista kahveni yudumlayarak çalış.
-            </p>
-          </div>
-        </div>
-      </section>
-
-      {/* Google Maps style Location Permission Modal */}
-      <LocationPermissionModal
-        isOpen={isLocationModalOpen}
-        onClose={() => setIsLocationModalOpen(false)}
-        onAllow={async () => {
-          setIsLocationModalOpen(false);
-          const ok = await requestLocation();
-          if (ok) {
-            navigateTo('discovery');
-          }
-        }}
-      />
+      {/* FLOATING CENTERED "HARİTADA GÖSTER" PILL */}
+      <div className="fixed bottom-6 left-1/2 -translate-x-1/2 z-30">
+        <button
+          type="button"
+          onClick={() => navigateTo('discovery')}
+          className="flex items-center gap-2 bg-[#0F172A] hover:bg-slate-800 text-white px-5 py-3 rounded-full shadow-xl hover:scale-105 active:scale-95 transition-all text-[14px] font-semibold cursor-pointer whitespace-nowrap"
+        >
+          <span>Haritada Göster</span>
+          <MapIcon className="w-4 h-4" />
+        </button>
+      </div>
     </div>
   );
 };

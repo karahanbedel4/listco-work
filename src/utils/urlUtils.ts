@@ -16,6 +16,12 @@ export function getScreenUrl(screen: ScreenName, param?: string): string {
       return '/mekanini-listele';
     case 'identity':
       return '/listco-work-nedir';
+    case 'how-it-works':
+      if (param) {
+        const cleanHash = param.replace(/^#+/, '');
+        return `/nasil-calisir#${cleanHash}`;
+      }
+      return '/nasil-calisir';
     case 'guides':
       return '/rehber';
     case 'guide-detail':
@@ -63,6 +69,9 @@ export function parseUrlPath(path: string): { screen: ScreenName; slug?: string 
   }
   if (normalized === '/listco-work-nedir') {
     return { screen: 'identity' };
+  }
+  if (normalized === '/nasil-calisir') {
+    return { screen: 'how-it-works' };
   }
   if (normalized.startsWith('/rehber/')) {
     const slug = normalized.replace('/rehber/', '').trim();

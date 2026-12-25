@@ -201,6 +201,22 @@ service cloud.firestore {
     }
 
     // ===============================================================
+    // Web Push Subscribers (`push_subscribers`)
+    // Validated opt-in & segment updates; read/delete strictly Admin-only
+    // ===============================================================
+    match /push_subscribers/{subscriberId} {
+      allow create, update: if isValidId(subscriberId) &&
+                               request.resource.data.keys().size() <= 14 &&
+                               request.resource.data.token is string &&
+                               request.resource.data.token.size() >= 20 &&
+                               request.resource.data.token.size() <= 512 &&
+                               request.resource.data.segment in ['general', 'pricing_abandoned', 'checkout_started', 'active_member'] &&
+                               request.resource.data.status in ['active', 'unsubscribed'] &&
+                               request.resource.data.platform == 'web';
+      allow read, delete: if isAdmin();
+    }
+
+    // ===============================================================
     // Connection Health Check (`test`)
     // ===============================================================
     match /test/{docId} {

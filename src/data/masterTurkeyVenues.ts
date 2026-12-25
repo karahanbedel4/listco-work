@@ -128,7 +128,6 @@ export const MASTER_PARTNER_ACCOUNTS: PartnerAccount[] = [
   {
     id: 'acc_workinton_main',
     email: 'yonetim@workinton.com',
-    password: 'Workinton2026!',
     name: 'Melis Yılmaz (Workinton Direktörü)',
     roleTitle: 'Ülke Operasyon & Şube Direktörü',
     companyId: 'comp_workinton',
@@ -142,7 +141,6 @@ export const MASTER_PARTNER_ACCOUNTS: PartnerAccount[] = [
   {
     id: 'acc_kolektif_main',
     email: 'yonetim@kolektifhouse.co',
-    password: 'Kolektif2026!',
     name: 'Caner Öztürk (Kolektif House)',
     roleTitle: 'Topluluk & Büyüme Direktörü',
     companyId: 'comp_kolektif',
@@ -156,7 +154,6 @@ export const MASTER_PARTNER_ACCOUNTS: PartnerAccount[] = [
   {
     id: 'acc_hanspaces_main',
     email: 'yonetim@hanspaces.com',
-    password: 'Han2026!',
     name: 'Zeynep Arslan (Han Spaces)',
     roleTitle: 'Deneyim & Kat Operasyon Lideri',
     companyId: 'comp_hanspaces',
@@ -170,7 +167,6 @@ export const MASTER_PARTNER_ACCOUNTS: PartnerAccount[] = [
   {
     id: 'acc_assembly_main',
     email: 'yonetim@assembly.com.tr',
-    password: 'Assembly2026!',
     name: 'Bora Demir (Assembly Buildings)',
     roleTitle: 'Kurumsal Üyelik Yöneticisi',
     companyId: 'comp_assembly',
@@ -184,7 +180,6 @@ export const MASTER_PARTNER_ACCOUNTS: PartnerAccount[] = [
   {
     id: 'acc_justwork_main',
     email: 'yonetim@justwork.com.tr',
-    password: 'Justwork2026!',
     name: 'Hakan Çelik (JustWork)',
     roleTitle: 'Kampüs Operasyon Müdürü',
     companyId: 'comp_justwork',
@@ -198,7 +193,6 @@ export const MASTER_PARTNER_ACCOUNTS: PartnerAccount[] = [
   {
     id: 'acc_eofis_main',
     email: 'yonetim@eofis.com.tr',
-    password: 'Eofis2026!',
     name: 'Seda Aksoy (eOfis)',
     roleTitle: 'Sanal & Hazır Ofis Satış Müdürü',
     companyId: 'comp_eofis',

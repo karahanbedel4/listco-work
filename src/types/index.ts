@@ -124,7 +124,6 @@ export interface OfficeCompany {
 export interface PartnerAccount {
   id: string;
   email: string;
-  password?: string;
   name: string;
   roleTitle: string;
   companyId: string;

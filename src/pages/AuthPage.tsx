@@ -21,12 +21,16 @@ import {
   signInWithEmailAndPassword,
   createUserWithEmailAndPassword,
   signInWithPopup,
+  signOut,
   googleProvider,
-  syncUserProfile
+  syncUserProfile,
+  resolveAuthenticatedAccessRole,
+  formatFirebaseAuthError
 } from '../services/firebase';
+import { getCurrentMonthKey } from '../utils/tierUtils';
 
 export const AuthPage: React.FC = () => {
-  const { navigateTo, user, setUser, showToast, t, lang, loginAsOperator } = useApp();
+  const { navigateTo, user, firebaseUser, setUser, showToast, lang } = useApp();
 
   const [authMode, setAuthMode] = useState<'login' | 'register'>('login');
   const [selectedRole, setSelectedRole] = useState<'member' | 'partner'>('member');
@@ -39,9 +43,9 @@ export const AuthPage: React.FC = () => {
   const [kvkkAgreed, setKvkkAgreed] = useState(false);
   const [iysAgreed, setIysAgreed] = useState(false);
 
-  // If user is already logged in, automatically redirect to their relevant page
+  // If user is already authenticated via Firebase Auth, redirect to their authorized screen
   useEffect(() => {
-    if (user) {
+    if (firebaseUser && user) {
       if (user.role === 'admin') {
         navigateTo('admin-crm');
       } else if (user.role === 'partner') {
@@ -50,7 +54,48 @@ export const AuthPage: React.FC = () => {
         navigateTo('discovery');
       }
     }
-  }, [user, navigateTo]);
+  }, [firebaseUser, user, navigateTo]);
+
+  const buildProfileFromResolution = (
+    fbUser: { uid: string; email: string | null; displayName: string | null; photoURL: string | null },
+    resolved: Awaited<ReturnType<typeof resolveAuthenticatedAccessRole>>,
+    fallbackDisplayName: string,
+    fallbackOrgName: string
+  ): UserProfile => {
+    if (resolved.profile) {
+      return {
+        ...resolved.profile,
+        id: resolved.profile.id || fbUser.uid,
+        uid: fbUser.uid,
+        role: resolved.role,
+        company: resolved.partnerAccount?.brandName || resolved.profile.company || fallbackOrgName
+      };
+    }
+
+    return {
+      id: fbUser.uid,
+      uid: fbUser.uid,
+      name: resolved.partnerAccount?.name || fbUser.displayName || fallbackDisplayName,
+      email: fbUser.email || email.trim(),
+      company: resolved.partnerAccount?.brandName || fallbackOrgName,
+      role: resolved.role,
+      membershipTier: resolved.role === 'member' ? 'plus' : 'pro',
+      activePlan: resolved.role === 'member' ? 'plus' : 'pro',
+      membershipStatus: 'active',
+      subscriptionStatus: 'active',
+      dailyPassRemaining: resolved.role === 'member' ? 15 : 999,
+      monthlyDaysRemaining: resolved.role === 'member' ? 15 : 999,
+      totalDailyQuota: resolved.role === 'member' ? 15 : 999,
+      coffeeQuotaToday: resolved.role === 'member' ? 1 : 99,
+      loungeRightsRemaining: 0,
+      loungeUsedThisMonth: 0,
+      loungeMonthKey: getCurrentMonthKey(),
+      communityPoints: 500,
+      avatarUrl:
+        fbUser.photoURL ||
+        'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=200&q=80'
+    };
+  };
 
   const handleAuthSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -58,152 +103,138 @@ export const AuthPage: React.FC = () => {
       showToast('⚠️ Kayıt olabilmek için lütfen KVKK Aydınlatma Metni onayını işaretleyin.');
       return;
     }
+    if (authMode === 'register' && selectedRole === 'partner') {
+      showToast('🏢 İş ortağı hesapları yönetim onayı ile açılır. Başvuru formuna yönlendiriliyorsunuz.');
+      navigateTo('onboarding');
+      return;
+    }
+
     setIsLoading(true);
-
-    const normalizedEmail = email.trim().toLowerCase();
-    const displayName = fullName.trim() || email.split('@')[0] || (selectedRole === 'partner' ? 'Şube Yöneticisi' : 'Üye');
-    const orgName = companyName.trim() || (selectedRole === 'partner' ? 'Çalışma Alanı İş Ortağı' : 'Bireysel Üye');
-
-    // 1. Direct check for Super Admin credentials
-    if (normalizedEmail === 'admin@listco.work' && password.trim() === 'Admin2026!') {
-      const adminProfile: UserProfile = {
-        id: 'usr_superadmin',
-        name: 'Listco Super Admin',
-        email: 'admin@listco.work',
-        company: 'listco.work Teknoloji A.Ş.',
-        role: 'admin',
-        membershipTier: 'pro',
-        membershipStatus: 'active',
-        dailyPassRemaining: 999,
-        totalDailyQuota: 999,
-        coffeeQuotaToday: 99,
-        communityPoints: 9999,
-        avatarUrl: 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=200&q=80'
-      };
-      setUser(adminProfile);
-      syncUserProfile(adminProfile);
-      showToast('👑 Super Admin girişi başarılı. CRM paneline aktarılıyorsunuz...');
-      navigateTo('admin-crm');
-      setIsLoading(false);
-      return;
-    }
-
-    // 2. Direct partner account login
-    if (selectedRole === 'partner') {
-      loginAsOperator(email.trim());
-      setIsLoading(false);
-      return;
-    }
+    const displayName = fullName.trim() || email.split('@')[0] || 'Üye';
+    const orgName = companyName.trim() || 'Bireysel Üye';
 
     try {
       if (authMode === 'login') {
         const cred = await signInWithEmailAndPassword(auth, email.trim(), password);
-        const updatedProfile: UserProfile = {
-          id: cred.user.uid,
-          name: displayName,
-          email: cred.user.email || email.trim(),
-          company: orgName,
-          role: 'member',
-          membershipTier: 'plus',
-          membershipStatus: 'active',
-          dailyPassRemaining: 15,
-          totalDailyQuota: 15,
-          coffeeQuotaToday: 2,
-          communityPoints: 500,
-          avatarUrl: cred.user.photoURL || 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=200&q=80'
-        };
-        setUser(updatedProfile);
-        await syncUserProfile(updatedProfile);
-        showToast(lang === 'tr' ? `Giriş başarılı! Hoş geldiniz, ${updatedProfile.name}` : `Welcome back, ${updatedProfile.name}!`);
+        const resolved = await resolveAuthenticatedAccessRole(cred.user);
+
+        if (selectedRole === 'partner' && resolved.role === 'member') {
+          await signOut(auth);
+          showToast(
+            '⚠️ Bu e-posta adresi için tanımlı bir İş Ortağı yetkisi bulunamadı. Üye girişini kullanın veya mekan başvurusu yapın.'
+          );
+          return;
+        }
+
+        const authenticatedProfile = buildProfileFromResolution(
+          cred.user,
+          resolved,
+          displayName,
+          orgName
+        );
+        setUser(authenticatedProfile);
+        if (!resolved.profile && resolved.role === 'member') {
+          await syncUserProfile(authenticatedProfile);
+        }
+
+        if (resolved.role === 'admin') {
+          showToast('👑 Super Admin doğrulaması başarılı. CRM paneline aktarılıyorsunuz...');
+          navigateTo('admin-crm');
+        } else if (resolved.role === 'partner') {
+          showToast(`🏢 ${authenticatedProfile.company} iş ortağı girişi doğrulandı.`);
+          navigateTo('partner');
+        } else {
+          showToast(
+            lang === 'tr'
+              ? `Giriş başarılı! Hoş geldiniz, ${authenticatedProfile.name}`
+              : `Welcome back, ${authenticatedProfile.name}!`
+          );
+          navigateTo('discovery');
+        }
       } else {
         const cred = await createUserWithEmailAndPassword(auth, email.trim(), password);
         const newProfile: UserProfile = {
           id: cred.user.uid,
+          uid: cred.user.uid,
           name: displayName,
           email: cred.user.email || email.trim(),
           company: orgName,
           role: 'member',
           membershipTier: 'plus',
+          activePlan: 'plus',
           membershipStatus: 'active',
+          subscriptionStatus: 'active',
           dailyPassRemaining: 15,
+          monthlyDaysRemaining: 15,
           totalDailyQuota: 15,
-          coffeeQuotaToday: 2,
+          coffeeQuotaToday: 1,
+          loungeRightsRemaining: 0,
+          loungeUsedThisMonth: 0,
+          loungeMonthKey: getCurrentMonthKey(),
           communityPoints: 500,
-          avatarUrl: 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=200&q=80'
+          avatarUrl:
+            cred.user.photoURL ||
+            'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=200&q=80'
         };
         setUser(newProfile);
         await syncUserProfile(newProfile);
-        showToast(lang === 'tr' ? `Hesabınız başarıyla oluşturuldu! Hoş geldiniz, ${newProfile.name}` : `Account created! Welcome, ${newProfile.name}`);
+        showToast(
+          lang === 'tr'
+            ? `Hesabınız başarıyla oluşturuldu! Hoş geldiniz, ${newProfile.name}`
+            : `Account created! Welcome, ${newProfile.name}`
+        );
+        navigateTo('discovery');
       }
-
-      // Post-login redirect to Discovery page
-      navigateTo('discovery');
-    } catch (err: any) {
-      // Graceful fallback for demo/offline accounts
-      const fallbackProfile: UserProfile = {
-        id: 'usr_' + Date.now(),
-        name: displayName,
-        email: email.trim(),
-        company: orgName,
-        role: 'member',
-        membershipTier: 'plus',
-        membershipStatus: 'active',
-        dailyPassRemaining: 15,
-        totalDailyQuota: 15,
-        coffeeQuotaToday: 2,
-        communityPoints: 500,
-        avatarUrl: 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=200&q=80'
-      };
-      setUser(fallbackProfile);
-      await syncUserProfile(fallbackProfile);
-      showToast(lang === 'tr' ? `Hoş geldiniz, ${fallbackProfile.name}!` : `Welcome back, ${fallbackProfile.name}!`);
-      navigateTo('discovery');
+    } catch (err) {
+      showToast(`⚠️ ${formatFirebaseAuthError(err)}`);
     } finally {
       setIsLoading(false);
     }
   };
 
   const handleGoogleSignIn = async () => {
+    setIsLoading(true);
     try {
       const res = await signInWithPopup(auth, googleProvider);
-      const googleProfile: UserProfile = {
-        id: res.user.uid,
-        name: res.user.displayName || 'Google Üyesi',
-        email: res.user.email || '',
-        company: 'Google ile Giriş',
-        role: selectedRole,
-        membershipTier: selectedRole === 'partner' ? 'pro' : 'plus',
-        membershipStatus: 'active',
-        dailyPassRemaining: 15,
-        totalDailyQuota: 15,
-        coffeeQuotaToday: 2,
-        communityPoints: 500,
-        avatarUrl: res.user.photoURL || 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=200&q=80'
-      };
+      const resolved = await resolveAuthenticatedAccessRole(res.user);
+
+      if (selectedRole === 'partner' && resolved.role === 'member') {
+        await signOut(auth);
+        showToast(
+          '⚠️ Bu Google hesabı için tanımlı bir İş Ortağı yetkisi bulunamadı. Lütfen yetkili kurumsal hesabınızla giriş yapın.'
+        );
+        return;
+      }
+
+      const googleProfile = buildProfileFromResolution(
+        res.user,
+        resolved,
+        res.user.displayName || 'Google Üyesi',
+        'Bağımsız Üye'
+      );
       setUser(googleProfile);
-      await syncUserProfile(googleProfile);
-      showToast(lang === 'tr' ? `Hoş geldiniz, ${googleProfile.name}!` : `Welcome back, ${googleProfile.name}!`);
-      navigateTo(selectedRole === 'partner' ? 'partner' : 'discovery');
+      if (!resolved.profile && resolved.role === 'member') {
+        await syncUserProfile(googleProfile);
+      }
+
+      if (resolved.role === 'admin') {
+        showToast('👑 Super Admin doğrulaması başarılı. CRM paneline aktarılıyorsunuz...');
+        navigateTo('admin-crm');
+      } else if (resolved.role === 'partner') {
+        showToast(`🏢 ${googleProfile.company} iş ortağı girişi doğrulandı.`);
+        navigateTo('partner');
+      } else {
+        showToast(
+          lang === 'tr'
+            ? `Hoş geldiniz, ${googleProfile.name}!`
+            : `Welcome back, ${googleProfile.name}!`
+        );
+        navigateTo('discovery');
+      }
     } catch (err) {
-      // Fallback for sandboxed iframe popup blockers
-      const fallbackGoogleProfile: UserProfile = {
-        id: 'usr_google_user',
-        name: 'Google Kullanıcısı',
-        email: 'kullanici@gmail.com',
-        company: 'Google ile Giriş',
-        role: selectedRole,
-        membershipTier: selectedRole === 'partner' ? 'pro' : 'plus',
-        membershipStatus: 'active',
-        dailyPassRemaining: 15,
-        totalDailyQuota: 15,
-        coffeeQuotaToday: 2,
-        communityPoints: 500,
-        avatarUrl: 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=200&q=80'
-      };
-      setUser(fallbackGoogleProfile);
-      await syncUserProfile(fallbackGoogleProfile);
-      showToast(lang === 'tr' ? `Hoş geldiniz, ${fallbackGoogleProfile.name}!` : `Welcome back, ${fallbackGoogleProfile.name}!`);
-      navigateTo(selectedRole === 'partner' ? 'partner' : 'discovery');
+      showToast(`⚠️ ${formatFirebaseAuthError(err)}`);
+    } finally {
+      setIsLoading(false);
     }
   };
 
@@ -349,12 +380,13 @@ export const AuthPage: React.FC = () => {
               </p>
             </div>
 
-            {/* 1-Click Social Sign-In */}
-            <div className="grid grid-cols-2 gap-3 mb-6">
+            {/* 1-Click Firebase Google OAuth Sign-In */}
+            <div className="mb-6">
               <button
                 type="button"
+                disabled={isLoading}
                 onClick={handleGoogleSignIn}
-                className="flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl border border-slate-300 hover:bg-slate-50 text-xs font-bold text-slate-700 transition-colors min-h-[44px]"
+                className="w-full flex items-center justify-center gap-2.5 px-4 py-2.5 rounded-xl border border-slate-300 hover:bg-slate-50 disabled:opacity-50 text-xs font-bold text-slate-700 transition-colors min-h-[44px] cursor-pointer"
               >
                 <svg className="w-4 h-4" viewBox="0 0 24 24">
                   <path
@@ -374,21 +406,7 @@ export const AuthPage: React.FC = () => {
                     d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.06l3.66 2.84c.87-2.6 3.3-4.52 6.16-4.52z"
                   />
                 </svg>
-                <span>Google ile Giriş</span>
-              </button>
-
-              <button
-                type="button"
-                onClick={() => {
-                  showToast('Apple ID ile oturum açıldı.');
-                  navigateTo(selectedRole === 'partner' ? 'partner' : 'discovery');
-                }}
-                className="flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl border border-slate-300 hover:bg-slate-50 text-xs font-bold text-slate-700 transition-colors min-h-[44px]"
-              >
-                <svg className="w-4 h-4 fill-current" viewBox="0 0 24 24">
-                  <path d="M18.71 19.5c-.83 1.24-1.71 2.45-3.05 2.47-1.34.03-1.77-.79-3.29-.79-1.53 0-2 .77-3.27.82-1.31.05-2.3-1.32-3.14-2.53C4.25 17 2.94 12.45 4.7 9.39c.87-1.52 2.43-2.48 4.12-2.51 1.28-.02 2.5.87 3.29.87.78 0 2.26-1.07 3.81-.91.65.03 2.47.26 3.64 1.98-.09.06-2.17 1.28-2.15 3.81.03 3.02 2.65 4.03 2.68 4.04-.03.07-.42 1.44-1.38 2.83M15.97 6.37c.61-.75 1.04-1.8 0.92-2.85-.9.04-2 .6-2.64 1.34-.56.65-1.05 1.72-.92 2.74 1.02.08 2.04-.51 2.64-1.23z" />
-                </svg>
-                <span>Apple ile Giriş</span>
+                <span>Google ile Güvenli Giriş Yap</span>
               </button>
             </div>
 

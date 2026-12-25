@@ -9,21 +9,21 @@ declare global {
   }
 }
 
-const GA_MEASUREMENT_ID = 'G-412991815'; // Configured with user's GA4 Property ID
+const GA_MEASUREMENT_ID = 'G-BENV07HX5P';
 
 export const initGA = () => {
   if (typeof window === 'undefined') return;
   window.dataLayer = window.dataLayer || [];
-  function gtag(...args: any[]) {
-    window.dataLayer.push(args);
+  if (typeof window.gtag !== 'function') {
+    window.gtag = function gtag() {
+      // eslint-disable-next-line prefer-rest-params
+      window.dataLayer.push(arguments);
+    };
+    window.gtag('js', new Date());
+    window.gtag('config', GA_MEASUREMENT_ID, {
+      send_page_view: true
+    });
   }
-  window.gtag = gtag;
-  gtag('js', new Date());
-  gtag('config', GA_MEASUREMENT_ID, {
-    send_page_view: true,
-    account_id: '285057488',
-    property_id: '412991815'
-  });
 };
 
 export const logEvent = (eventName: string, eventParams?: Record<string, any>) => {

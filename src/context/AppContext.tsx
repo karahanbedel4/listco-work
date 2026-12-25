@@ -62,7 +62,8 @@ import {
   onAuthStateChanged,
   signOut,
   FirebaseUser,
-  getUserProfileFromFirestore
+  getUserProfileFromFirestore,
+  resolveAuthenticatedAccessRole
 } from '../services/firebase';
 import { Language, translations } from '../i18n/translations';
 import { getScreenUrl, parseUrlPath } from '../utils/urlUtils';
@@ -82,6 +83,7 @@ export type ScreenName =
   | 'admin-crm'
   | 'is-ortakligi-portali'
   | 'identity'
+  | 'how-it-works'
   | 'guides'
   | 'guide-detail';
 
@@ -445,23 +447,23 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
       setFirebaseUser(fbUser);
       if (fbUser) {
-        const remoteProfile = await getUserProfileFromFirestore(fbUser.uid);
-        if (!remoteProfile) {
+        const resolved = await resolveAuthenticatedAccessRole(fbUser);
+        if (!resolved.profile) {
           const newProfile: UserProfile = {
             id: fbUser.uid,
             uid: fbUser.uid,
-            name: fbUser.displayName || fbUser.email?.split('@')[0] || 'Üye',
+            name: resolved.partnerAccount?.name || fbUser.displayName || fbUser.email?.split('@')[0] || 'Üye',
             email: fbUser.email || '',
-            company: 'Bağımsız Üye',
-            role: 'member',
-            membershipTier: 'plus',
-            activePlan: 'plus',
+            company: resolved.partnerAccount?.brandName || 'Bağımsız Üye',
+            role: resolved.role,
+            membershipTier: resolved.role === 'member' ? 'plus' : 'pro',
+            activePlan: resolved.role === 'member' ? 'plus' : 'pro',
             membershipStatus: 'active',
             subscriptionStatus: 'active',
-            dailyPassRemaining: 15,
-            monthlyDaysRemaining: 15,
-            totalDailyQuota: 15,
-            coffeeQuotaToday: 1,
+            dailyPassRemaining: resolved.role === 'member' ? 15 : 999,
+            monthlyDaysRemaining: resolved.role === 'member' ? 15 : 999,
+            totalDailyQuota: resolved.role === 'member' ? 15 : 999,
+            coffeeQuotaToday: resolved.role === 'member' ? 1 : 99,
             loungeRightsRemaining: 0,
             loungeUsedThisMonth: 0,
             loungeMonthKey: getCurrentMonthKey(),
@@ -469,7 +471,9 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
             avatarUrl: fbUser.photoURL || DEFAULT_USER_AVATAR
           };
           setUser(newProfile);
-          await syncUserProfile(newProfile);
+          if (resolved.role === 'member') {
+            await syncUserProfile(newProfile);
+          }
         }
 
         // Attach live listener so Admin order approvals / quota edits unlock PassTurnstilePage immediately
@@ -481,11 +485,19 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
             typeof liveProfile.monthlyDaysRemaining === 'number'
               ? liveProfile.monthlyDaysRemaining
               : liveProfile.dailyPassRemaining ?? 0;
+          const effectiveRole =
+            liveProfile.role === 'admin' || resolved.role === 'admin'
+              ? 'admin'
+              : liveProfile.role === 'partner' || resolved.role === 'partner'
+                ? 'partner'
+                : 'member';
 
           setUser({
             ...liveProfile,
             id: liveProfile.id || fbUser.uid,
             uid: fbUser.uid,
+            role: effectiveRole,
+            company: resolved.partnerAccount?.brandName || liveProfile.company,
             membershipTier: normalizedTier,
             activePlan: liveProfile.activePlan === null ? null : normalizedTier,
             membershipStatus: effectiveStatus,
@@ -494,6 +506,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
             monthlyDaysRemaining: effectiveDays
           });
         });
+      } else {
+        setUser(null);
       }
     });
 
@@ -945,12 +959,14 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const navigateTo = (screen: ScreenName, param?: string) => {
     if (screen === 'guide-detail') {
       setActiveGuideSlug(param || null);
-    } else if (param) {
+    } else if (screen !== 'how-it-works' && param) {
       setSelectedVenueIdState(param);
     }
     setCurrentScreen(screen);
     setMobileMenuOpen(false);
-    window.scrollTo({ top: 0, behavior: 'smooth' });
+    if (!(screen === 'how-it-works' && param)) {
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
 
     if (typeof window !== 'undefined') {
       let urlParam = param;
@@ -960,6 +976,15 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       }
       const path = getScreenUrl(screen, urlParam);
       window.history.pushState({ screen, param }, '', path);
+      if (screen === 'how-it-works' && param) {
+        const cleanId = param.replace(/^#+/, '');
+        setTimeout(() => {
+          const targetEl = document.getElementById(cleanId);
+          if (targetEl) {
+            targetEl.scrollIntoView({ behavior: 'smooth', block: 'start' });
+          }
+        }, 80);
+      }
     }
   };
 
@@ -1268,8 +1293,14 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     }
   };
 
-  // Dynamic Workspace Operator Login (e.g. yonetim@workinton.com, yonetim@kolektifhouse.co, etc.)
+  // Admin-only Partner View Switcher (requires active Firebase Auth Super Admin session)
   const loginAsOperator = (operatorEmail: string = 'yonetim@workinton.com') => {
+    if (!firebaseUser || user?.role !== 'admin') {
+      showToast('⚠️ İş ortağı paneline erişmek için Firebase hesabınızla giriş yapın.');
+      navigateTo('is-ortakligi-portali');
+      return;
+    }
+
     const normalizedEmail = operatorEmail.trim().toLowerCase();
     const matchedAccount = partnerAccounts.find(
       (acc) => acc.email.toLowerCase() === normalizedEmail
@@ -1282,25 +1313,16 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     );
 
     const brandName = matchedAccount?.brandName || matchedCompany?.name || 'Workinton';
-    const operatorName = matchedAccount?.name || `${brandName} Şube Yönetimi`;
 
-    const operatorProfile: UserProfile = {
-      id: matchedAccount?.id || 'usr_operator_' + Date.now(),
-      name: operatorName,
-      email: operatorEmail,
-      company: brandName,
-      role: 'partner',
-      membershipTier: 'pro',
-      membershipStatus: 'active',
-      dailyPassRemaining: 999,
-      totalDailyQuota: 999,
-      coffeeQuotaToday: 99,
-      communityPoints: 5000,
-      avatarUrl: 'https://images.unsplash.com/photo-1573496359142-b8d87734a5a2?w=150&auto=format&fit=crop&q=80'
-    };
-    setUser(operatorProfile);
-    syncUserProfile(operatorProfile);
-    showToast(`🏢 ${brandName} yetkili profili ile giriş yapıldı (${operatorEmail}).`);
+    setUser((prev) =>
+      prev
+        ? {
+            ...prev,
+            company: brandName
+          }
+        : prev
+    );
+    showToast(`🏢 Super Admin önizlemesi: ${brandName} şubeleri görüntüleniyor.`);
     navigateTo('partner');
   };
 

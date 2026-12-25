@@ -593,20 +593,22 @@ export const PartnerDashboardPage: React.FC = () => {
 
           {/* Brand & Branch Switcher */}
           <div className="flex flex-wrap items-center gap-2.5 shrink-0">
-            <div className="flex items-center gap-1.5 bg-slate-100 p-1.5 rounded-2xl">
-              <label className="text-[11px] font-bold text-slate-500 pl-2">Firma:</label>
-              <select
-                value={user.email}
-                onChange={(e) => loginAsOperator(e.target.value)}
-                className="bg-white border border-slate-200 px-2.5 py-1.5 rounded-xl text-xs font-bold text-slate-900 focus:outline-none cursor-pointer"
-              >
-                {partnerAccounts.map((acc) => (
-                  <option key={acc.id} value={acc.email}>
-                    {acc.brandName}
-                  </option>
-                ))}
-              </select>
-            </div>
+            {user.role === 'admin' && (
+              <div className="flex items-center gap-1.5 bg-slate-100 p-1.5 rounded-2xl">
+                <label className="text-[11px] font-bold text-slate-500 pl-2">Firma:</label>
+                <select
+                  value={user.email}
+                  onChange={(e) => loginAsOperator(e.target.value)}
+                  className="bg-white border border-slate-200 px-2.5 py-1.5 rounded-xl text-xs font-bold text-slate-900 focus:outline-none cursor-pointer"
+                >
+                  {partnerAccounts.map((acc) => (
+                    <option key={acc.id} value={acc.email}>
+                      {acc.brandName}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            )}
 
             <div className="flex items-center gap-1.5 bg-orange-50 p-1.5 rounded-2xl border border-orange-200">
               <label className="text-[11px] font-bold text-orange-800 pl-2">

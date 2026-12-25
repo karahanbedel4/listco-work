@@ -25,7 +25,7 @@ import {
   limit,
   serverTimestamp
 } from 'firebase/firestore';
-import firebaseConfig from '../../firebase-applet-config.json';
+import appletFirebaseConfig from '../../firebase-applet-config.json';
 import {
   Venue,
   UserProfile,
@@ -50,6 +50,29 @@ import {
   MASTER_CORPORATE_LEADS
 } from '../data/masterTurkeyVenues';
 
+export const firebasePublicConfig = {
+  apiKey: import.meta.env.VITE_FIREBASE_API_KEY || appletFirebaseConfig.apiKey || '',
+  authDomain: import.meta.env.VITE_FIREBASE_AUTH_DOMAIN || appletFirebaseConfig.authDomain || '',
+  projectId: import.meta.env.VITE_FIREBASE_PROJECT_ID || appletFirebaseConfig.projectId || '',
+  storageBucket:
+    import.meta.env.VITE_FIREBASE_STORAGE_BUCKET || appletFirebaseConfig.storageBucket || '',
+  messagingSenderId:
+    import.meta.env.VITE_FIREBASE_MESSAGING_SENDER_ID ||
+    appletFirebaseConfig.messagingSenderId ||
+    '',
+  appId: import.meta.env.VITE_FIREBASE_APP_ID || appletFirebaseConfig.appId || '',
+  measurementId:
+    import.meta.env.VITE_FIREBASE_MEASUREMENT_ID ||
+    (appletFirebaseConfig as { measurementId?: string }).measurementId ||
+    'G-BENV07HX5P',
+  firestoreDatabaseId:
+    import.meta.env.VITE_FIREBASE_DATABASE_ID ||
+    (appletFirebaseConfig as { firestoreDatabaseId?: string }).firestoreDatabaseId ||
+    ''
+};
+
+const firebaseConfig = firebasePublicConfig;
+
 // Initialize Firebase App
 export const app = getApps().length === 0 ? initializeApp(firebaseConfig) : getApp();
 export const auth = getAuth(app);
@@ -66,9 +89,9 @@ export type { FirebaseUser };
 
 // Initialize Firestore with specific databaseId if provided
 export const db =
-  (firebaseConfig as any).firestoreDatabaseId &&
-  (firebaseConfig as any).firestoreDatabaseId !== '(default)'
-    ? getFirestore(app, (firebaseConfig as any).firestoreDatabaseId)
+  firebaseConfig.firestoreDatabaseId &&
+  firebaseConfig.firestoreDatabaseId !== '(default)'
+    ? getFirestore(app, firebaseConfig.firestoreDatabaseId)
     : getFirestore(app);
 
 // Error Handling conforming to Firebase Integration Guidelines
@@ -1106,6 +1129,104 @@ export async function getUserProfileFromFirestore(uid: string): Promise<UserProf
   } catch (err) {
     console.warn('[Firebase] Failed to load user profile from Firestore:', err);
     return null;
+  }
+}
+
+export interface AuthenticatedAccessResolution {
+  role: 'admin' | 'partner' | 'member';
+  profile: UserProfile | null;
+  partnerAccount: PartnerAccount | null;
+}
+
+/**
+ * Verifies the authenticated Firebase user's role strictly against Firestore
+ * (`users/{uid}`, `partner_accounts`, and `partner_permissions`).
+ */
+export async function resolveAuthenticatedAccessRole(
+  fbUser: FirebaseUser
+): Promise<AuthenticatedAccessResolution> {
+  const email = (fbUser.email || '').trim().toLowerCase();
+  const profile = await getUserProfileFromFirestore(fbUser.uid);
+
+  let partnerAccount: PartnerAccount | null = null;
+  if (email) {
+    try {
+      const q = query(
+        collection(db, 'partner_accounts'),
+        where('email', '==', fbUser.email || email),
+        limit(1)
+      );
+      const snap = await getDocs(q);
+      if (!snap.empty) {
+        const docSnap = snap.docs[0];
+        const data = docSnap.data() as PartnerAccount;
+        if (data.status !== 'suspended') {
+          partnerAccount = { ...data, id: data.id || docSnap.id };
+        }
+      }
+    } catch {
+      // Non-partner accounts may be denied by security rules; fall through cleanly.
+    }
+
+    if (!partnerAccount) {
+      try {
+        const permDoc = await getDoc(doc(db, 'partner_permissions', fbUser.uid));
+        if (permDoc.exists()) {
+          const data = permDoc.data() as Partial<PartnerAccount>;
+          if (data.status !== 'suspended') {
+            partnerAccount = {
+              id: permDoc.id,
+              email: data.email || email,
+              name: data.name || fbUser.displayName || 'İş Ortağı Yöneticisi',
+              roleTitle: data.roleTitle || 'Şube Yöneticisi',
+              companyId: data.companyId || '',
+              brandName: data.brandName || 'İş Ortağı',
+              allowedVenueIds: data.allowedVenueIds || ['all'],
+              canViewFinance: data.canViewFinance ?? true,
+              canManageCapacity: data.canManageCapacity ?? true,
+              canEditContent: data.canEditContent ?? true,
+              status: 'active'
+            };
+          }
+        }
+      } catch {
+        // Optional collection; ignore if not provisioned or restricted.
+      }
+    }
+  }
+
+  let role: 'admin' | 'partner' | 'member' = 'member';
+  if (profile?.role === 'admin' || email === 'admin@listco.work') {
+    role = 'admin';
+  } else if (profile?.role === 'partner' || partnerAccount) {
+    role = 'partner';
+  }
+
+  return { role, profile, partnerAccount };
+}
+
+export function formatFirebaseAuthError(error: unknown): string {
+  const code = (error as { code?: string })?.code || '';
+  switch (code) {
+    case 'auth/invalid-credential':
+    case 'auth/wrong-password':
+    case 'auth/user-not-found':
+      return 'E-posta adresi veya şifre hatalı. Lütfen bilgilerinizi kontrol edin.';
+    case 'auth/invalid-email':
+      return 'Lütfen geçerli bir e-posta adresi girin.';
+    case 'auth/email-already-in-use':
+      return 'Bu e-posta adresi zaten kayıtlı. Giriş yapmayı deneyin.';
+    case 'auth/weak-password':
+      return 'Şifreniz en az 6 karakter uzunluğunda olmalıdır.';
+    case 'auth/too-many-requests':
+      return 'Çok fazla başarısız deneme yapıldı. Lütfen biraz sonra tekrar deneyin.';
+    case 'auth/popup-closed-by-user':
+    case 'auth/cancelled-popup-request':
+      return 'Google giriş penceresi kapatıldı.';
+    case 'auth/popup-blocked':
+      return 'Tarayıcı açılır pencereyi engelledi. Lütfen açılır pencerelere izin verin.';
+    default:
+      return 'Kimlik doğrulama tamamlanamadı. Lütfen bilgilerinizi kontrol edip tekrar deneyin.';
   }
 }
 

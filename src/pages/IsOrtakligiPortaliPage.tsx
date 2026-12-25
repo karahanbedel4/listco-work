@@ -16,12 +16,17 @@ import { updateSEO } from '../utils/seo';
 import {
   auth,
   signInWithEmailAndPassword,
-  syncUserProfile
+  signInWithPopup,
+  signOut,
+  googleProvider,
+  resolveAuthenticatedAccessRole,
+  formatFirebaseAuthError
 } from '../services/firebase';
 import { UserProfile } from '../types';
+import { getCurrentMonthKey } from '../utils/tierUtils';
 
 export const IsOrtakligiPortaliPage: React.FC = () => {
-  const { navigateTo, showToast, loginAsOperator } = useApp();
+  const { navigateTo, showToast, setUser } = useApp();
 
   // Update SEO for /is-ortakligi-portali
   React.useEffect(() => {
@@ -44,6 +49,65 @@ export const IsOrtakligiPortaliPage: React.FC = () => {
   const [password, setPassword] = useState('');
   const [isLoading, setIsLoading] = useState(false);
 
+  const finalizeAuthorizedPartnerSession = async (fbUser: {
+    uid: string;
+    email: string | null;
+    displayName: string | null;
+    photoURL: string | null;
+  }) => {
+    const resolved = await resolveAuthenticatedAccessRole(fbUser as any);
+
+    if (resolved.role !== 'admin' && resolved.role !== 'partner') {
+      await signOut(auth);
+      showToast(
+        '⚠️ Bu hesap için tanımlı İş Ortağı veya Yönetici yetkisi bulunmuyor. Yetkilendirme için Listco destek ekibiyle iletişime geçin.'
+      );
+      return;
+    }
+
+    const authorizedProfile: UserProfile = resolved.profile
+      ? {
+          ...resolved.profile,
+          id: resolved.profile.id || fbUser.uid,
+          uid: fbUser.uid,
+          role: resolved.role,
+          company: resolved.partnerAccount?.brandName || resolved.profile.company || 'İş Ortağı'
+        }
+      : {
+          id: fbUser.uid,
+          uid: fbUser.uid,
+          name: resolved.partnerAccount?.name || fbUser.displayName || 'İş Ortağı Yöneticisi',
+          email: fbUser.email || email.trim(),
+          company: resolved.partnerAccount?.brandName || 'listco.work',
+          role: resolved.role,
+          membershipTier: 'pro',
+          activePlan: 'pro',
+          membershipStatus: 'active',
+          subscriptionStatus: 'active',
+          dailyPassRemaining: 999,
+          monthlyDaysRemaining: 999,
+          totalDailyQuota: 999,
+          coffeeQuotaToday: 99,
+          loungeRightsRemaining: 0,
+          loungeUsedThisMonth: 0,
+          loungeMonthKey: getCurrentMonthKey(),
+          communityPoints: 5000,
+          avatarUrl:
+            fbUser.photoURL ||
+            'https://images.unsplash.com/photo-1573496359142-b8d87734a5a2?w=150&auto=format&fit=crop&q=80'
+        };
+
+    setUser(authorizedProfile);
+
+    if (resolved.role === 'admin') {
+      showToast('👑 Super Admin doğrulaması başarılı. CRM paneline aktarılıyorsunuz...');
+      navigateTo('admin-crm');
+    } else {
+      showToast(`🏢 ${authorizedProfile.company} iş ortağı paneline hoş geldiniz.`);
+      navigateTo('partner');
+    }
+  };
+
   const handlePartnerLogin = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!email.trim() || !password.trim()) {
@@ -52,14 +116,22 @@ export const IsOrtakligiPortaliPage: React.FC = () => {
     }
     setIsLoading(true);
     try {
-      const normalized = email.trim().toLowerCase();
-      if (normalized === 'admin@listco.work' && password.trim() === 'Admin2026!') {
-        showToast('👑 Super Admin CRM paneline aktarılıyorsunuz...');
-        navigateTo('admin-crm');
-        return;
-      }
-      loginAsOperator(email.trim());
-      navigateTo('partner');
+      const cred = await signInWithEmailAndPassword(auth, email.trim(), password);
+      await finalizeAuthorizedPartnerSession(cred.user);
+    } catch (err) {
+      showToast(`⚠️ ${formatFirebaseAuthError(err)}`);
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  const handlePartnerGoogleLogin = async () => {
+    setIsLoading(true);
+    try {
+      const cred = await signInWithPopup(auth, googleProvider);
+      await finalizeAuthorizedPartnerSession(cred.user);
+    } catch (err) {
+      showToast(`⚠️ ${formatFirebaseAuthError(err)}`);
     } finally {
       setIsLoading(false);
     }
@@ -187,10 +259,19 @@ export const IsOrtakligiPortaliPage: React.FC = () => {
                   <button
                     type="submit"
                     disabled={isLoading}
-                    className="w-full py-3 rounded-xl bg-slate-900 hover:bg-black text-white font-display text-xs font-bold flex items-center justify-center gap-2 shadow-md transition-all cursor-pointer"
+                    className="w-full py-3 rounded-xl bg-slate-900 hover:bg-black disabled:opacity-50 text-white font-display text-xs font-bold flex items-center justify-center gap-2 shadow-md transition-all cursor-pointer"
                   >
-                    <span>{isLoading ? 'Giriş Yapılıyor...' : 'Panele Bağlan & Şubeleri Gör'}</span>
+                    <span>{isLoading ? 'Doğrulanıyor...' : 'Panele Bağlan & Şubeleri Gör'}</span>
                     <ArrowRight className="w-4 h-4 text-brand-orange" />
+                  </button>
+
+                  <button
+                    type="button"
+                    disabled={isLoading}
+                    onClick={handlePartnerGoogleLogin}
+                    className="w-full py-2.5 rounded-xl bg-white hover:bg-slate-50 border border-slate-300 disabled:opacity-50 text-slate-800 text-xs font-bold flex items-center justify-center gap-2 transition-all cursor-pointer"
+                  >
+                    <span>Google Hesabı ile İş Ortağı Girişi</span>
                   </button>
                 </form>
               </div>

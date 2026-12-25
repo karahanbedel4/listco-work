@@ -14,6 +14,7 @@ import { useApp } from '../context/AppContext';
 import { MOCK_PRICING_PLANS } from '../data/mockData';
 import { PassTier } from '../types';
 import { useSEO } from '../hooks/useSEO';
+import { markPricingPlanSelected } from '../services/analyticsAndPush';
 
 export const SubscriptionsPage: React.FC = () => {
   useSEO({
@@ -37,6 +38,7 @@ export const SubscriptionsPage: React.FC = () => {
   const mainPlans = MOCK_PRICING_PLANS.filter((p) => !p.isWeekly);
 
   const handleSelectPlan = (tier: PassTier) => {
+    markPricingPlanSelected(tier, isAnnualBilling ? 'annual' : 'monthly');
     setSelectedPlanTier(tier);
     navigateTo('checkout');
     const label =

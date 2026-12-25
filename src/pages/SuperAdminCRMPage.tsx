@@ -41,9 +41,16 @@ import {
   normalizePassTier
 } from '../utils/tierUtils';
 import {
+  auth,
+  googleProvider,
+  signInWithEmailAndPassword,
+  signInWithPopup,
+  signOut,
   listenToAllUsers,
   updateUserSubscriptionInFirestore,
-  getPlanActivationDefaults
+  getPlanActivationDefaults,
+  resolveAuthenticatedAccessRole,
+  formatFirebaseAuthError
 } from '../services/firebase';
 
 export const SuperAdminCRMPage: React.FC = () => {
@@ -65,26 +72,57 @@ export const SuperAdminCRMPage: React.FC = () => {
     cancelOrder,
     showToast,
     navigateTo,
-    user
+    user,
+    firebaseUser
   } = useApp();
 
-  // Authentication State
+  // Authentication State (strictly backed by Firebase Auth + Firestore role check)
   const [isAdminLoggedIn, setIsAdminLoggedIn] = useState(false);
+  const [isAuthSubmitting, setIsAuthSubmitting] = useState(false);
   const [isBulkImportOpen, setIsBulkImportOpen] = useState(false);
   const [adminEmail, setAdminEmail] = useState('');
   const [adminPassword, setAdminPassword] = useState('');
 
-  // Active logged-in email ('admin@listco.work' or any partner account email)
+  // Active authenticated role & inspected email
+  const [verifiedRole, setVerifiedRole] = useState<'admin' | 'partner' | null>(null);
   const [currentRoleEmail, setCurrentRoleEmail] = useState<string>('');
-  const isSuperAdmin = currentRoleEmail.toLowerCase() === 'admin@listco.work' || user?.role === 'admin';
+  const isVerifiedSuperAdmin = verifiedRole === 'admin' || (Boolean(firebaseUser) && user?.role === 'admin');
+  const isSuperAdmin =
+    isVerifiedSuperAdmin &&
+    (!currentRoleEmail || currentRoleEmail.toLowerCase() === (firebaseUser?.email || 'admin@listco.work').toLowerCase());
 
-  // Automatically activate admin session if user is logged in as admin
+  // Automatically sync CRM access strictly from active Firebase Authentication session
   useEffect(() => {
-    if (user && user.role === 'admin') {
-      setIsAdminLoggedIn(true);
-      setCurrentRoleEmail(user.email || 'admin@listco.work');
-    }
-  }, [user]);
+    let cancelled = false;
+
+    const verifyExistingSession = async () => {
+      if (!firebaseUser) {
+        if (!cancelled) {
+          setIsAdminLoggedIn(false);
+          setVerifiedRole(null);
+          setCurrentRoleEmail('');
+        }
+        return;
+      }
+
+      const resolved = await resolveAuthenticatedAccessRole(firebaseUser);
+      if (cancelled) return;
+
+      if (resolved.role === 'admin' || resolved.role === 'partner') {
+        setVerifiedRole(resolved.role);
+        setIsAdminLoggedIn(true);
+        setCurrentRoleEmail((prev) => prev || firebaseUser.email || '');
+      } else {
+        setVerifiedRole(null);
+        setIsAdminLoggedIn(false);
+      }
+    };
+
+    verifyExistingSession();
+    return () => {
+      cancelled = true;
+    };
+  }, [firebaseUser, user?.role]);
 
   // Find partner account & company if logged in as Partner
   const activePartnerAccount = partnerAccounts.find(
@@ -285,7 +323,6 @@ export const SuperAdminCRMPage: React.FC = () => {
   const [isCreatingAccount, setIsCreatingAccount] = useState(false);
   const [editingAccountId, setEditingAccountId] = useState<string | null>(null);
   const [accEmail, setAccEmail] = useState('');
-  const [accPassword, setAccPassword] = useState('');
   const [accName, setAccName] = useState('');
   const [accRoleTitle, setAccRoleTitle] = useState('Ülke Operasyon & Şube Direktörü');
   const [accCompanyId, setAccCompanyId] = useState('comp_workinton');
@@ -302,33 +339,84 @@ export const SuperAdminCRMPage: React.FC = () => {
     'Sayın iş ortağımız,\n\nlistco.work kurumsal aboneliğiniz ve tüm Türkiye şubelerimizdeki QR giriş yetkiniz aktif edilmiştir.'
   );
 
-  // Login Handler
-  const handleAdminLogin = (e?: React.FormEvent, directEmail?: string, directPass?: string) => {
+  // Firebase Auth + Firestore Role Verification Handler
+  const handleAdminLogin = async (e?: React.FormEvent) => {
     if (e) e.preventDefault();
-    const email = (directEmail || adminEmail).trim().toLowerCase();
-    const pass = (directPass || adminPassword).trim();
+    const email = adminEmail.trim();
+    const pass = adminPassword;
 
-    if (email === 'admin@listco.work' && pass === 'Admin2026!') {
-      setIsAdminLoggedIn(true);
-      setCurrentRoleEmail('admin@listco.work');
-      setActiveTab('branches');
-      showToast('🔒 Listco Super Admin olarak giriş yapıldı.');
+    if (!email || !pass) {
+      showToast('⚠️ Lütfen yönetici e-posta ve şifrenizi girin.');
       return;
     }
 
-    const matchedPartner = partnerAccounts.find(
-      (acc) => acc.email.toLowerCase() === email && (!acc.password || acc.password === pass)
-    );
+    setIsAuthSubmitting(true);
+    try {
+      const cred = await signInWithEmailAndPassword(auth, email, pass);
+      const resolved = await resolveAuthenticatedAccessRole(cred.user);
 
-    if (matchedPartner || (email === 'yonetim@workinton.com' && pass === 'Workinton2026!')) {
-      setIsAdminLoggedIn(true);
-      setCurrentRoleEmail(email);
-      setActiveTab('branches');
-      showToast(`🏢 ${matchedPartner?.brandName || 'Workinton'} Partner Yöneticisi olarak giriş yapıldı.`);
-      return;
+      if (resolved.role === 'admin') {
+        setVerifiedRole('admin');
+        setIsAdminLoggedIn(true);
+        setCurrentRoleEmail(cred.user.email || email);
+        setActiveTab('branches');
+        showToast('🔒 Listco Super Admin olarak doğrulandı.');
+        return;
+      }
+
+      if (resolved.role === 'partner') {
+        setVerifiedRole('partner');
+        setIsAdminLoggedIn(true);
+        setCurrentRoleEmail(cred.user.email || email);
+        setActiveTab('branches');
+        showToast(`🏢 ${resolved.partnerAccount?.brandName || 'İş Ortağı'} yöneticisi olarak doğrulandı.`);
+        return;
+      }
+
+      await signOut(auth);
+      showToast('⚠️ Bu hesabın Super Admin veya İş Ortağı erişim yetkisi bulunmamaktadır.');
+    } catch (err) {
+      showToast(`⚠️ ${formatFirebaseAuthError(err)}`);
+    } finally {
+      setIsAuthSubmitting(false);
     }
+  };
 
-    showToast('⚠️ Geçersiz giriş bilgileri. Lütfen e-posta ve şifrenizi kontrol edin.');
+  const handleAdminGoogleLogin = async () => {
+    setIsAuthSubmitting(true);
+    try {
+      const cred = await signInWithPopup(auth, googleProvider);
+      const resolved = await resolveAuthenticatedAccessRole(cred.user);
+
+      if (resolved.role === 'admin' || resolved.role === 'partner') {
+        setVerifiedRole(resolved.role);
+        setIsAdminLoggedIn(true);
+        setCurrentRoleEmail(cred.user.email || '');
+        setActiveTab('branches');
+        showToast(
+          resolved.role === 'admin'
+            ? '🔒 Google ile Listco Super Admin girişi doğrulandı.'
+            : `🏢 ${resolved.partnerAccount?.brandName || 'İş Ortağı'} Google oturumu doğrulandı.`
+        );
+        return;
+      }
+
+      await signOut(auth);
+      showToast('⚠️ Bu Google hesabının yönetim veya iş ortağı yetkisi bulunmamaktadır.');
+    } catch (err) {
+      showToast(`⚠️ ${formatFirebaseAuthError(err)}`);
+    } finally {
+      setIsAuthSubmitting(false);
+    }
+  };
+
+  const handleAdminLogout = async () => {
+    await signOut(auth);
+    setIsAdminLoggedIn(false);
+    setVerifiedRole(null);
+    setCurrentRoleEmail('');
+    setAdminPassword('');
+    showToast('🔒 Yönetici oturumu güvenli şekilde kapatıldı.');
   };
 
   // Filter visible branches by role, brand, city, and search query
@@ -788,7 +876,6 @@ export const SuperAdminCRMPage: React.FC = () => {
     setIsCreatingAccount(false);
     setEditingAccountId(acc.id);
     setAccEmail(acc.email);
-    setAccPassword(acc.password || 'Partner2026!');
     setAccName(acc.name);
     setAccRoleTitle(acc.roleTitle || 'Şube Operasyon Direktörü');
     setAccCompanyId(acc.companyId);
@@ -803,7 +890,6 @@ export const SuperAdminCRMPage: React.FC = () => {
     setIsCreatingAccount(true);
     setEditingAccountId(null);
     setAccEmail('');
-    setAccPassword('Partner2026!');
     setAccName('');
     setAccRoleTitle('Şube & Operasyon Direktörü');
     setAccCompanyId(companies[0]?.id || 'comp_workinton');
@@ -823,7 +909,6 @@ export const SuperAdminCRMPage: React.FC = () => {
       const newAcc: PartnerAccount = {
         id: 'acc_' + Date.now(),
         email: accEmail.trim(),
-        password: accPassword.trim(),
         name: accName.trim() || `${brandName} Yöneticisi`,
         roleTitle: accRoleTitle,
         companyId: accCompanyId,
@@ -843,7 +928,6 @@ export const SuperAdminCRMPage: React.FC = () => {
     if (!editingAccountId) return;
     await updatePartnerAccount(editingAccountId, {
       email: accEmail.trim(),
-      password: accPassword.trim(),
       name: accName.trim(),
       roleTitle: accRoleTitle,
       companyId: accCompanyId,
@@ -909,12 +993,22 @@ export const SuperAdminCRMPage: React.FC = () => {
 
             <button
               type="submit"
-              className="w-full py-3.5 rounded-xl bg-orange-600 hover:bg-orange-700 text-white font-display text-xs font-bold flex items-center justify-center gap-2 shadow-lg transition-all cursor-pointer"
+              disabled={isAuthSubmitting}
+              className="w-full py-3.5 rounded-xl bg-orange-600 hover:bg-orange-700 disabled:opacity-50 text-white font-display text-xs font-bold flex items-center justify-center gap-2 shadow-lg transition-all cursor-pointer"
             >
-              <span>Yönetici Oturumu Aç</span>
+              <span>{isAuthSubmitting ? 'Doğrulanıyor...' : 'Yönetici Oturumu Aç'}</span>
               <ShieldCheck className="w-4 h-4" />
             </button>
           </form>
+
+          <button
+            type="button"
+            disabled={isAuthSubmitting}
+            onClick={handleAdminGoogleLogin}
+            className="w-full py-3 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 disabled:opacity-50 text-slate-100 text-xs font-bold flex items-center justify-center gap-2 transition-colors cursor-pointer"
+          >
+            <span>Google ile Yetkili Girişi Yap</span>
+          </button>
 
           <div className="pt-2 text-center">
             <button
@@ -963,26 +1057,33 @@ export const SuperAdminCRMPage: React.FC = () => {
 
           {/* Role Switcher & Quick Links */}
           <div className="flex flex-wrap items-center gap-2.5">
-            <div className="flex items-center gap-2 bg-slate-900 px-3 py-2 rounded-xl border border-slate-700">
-              <span className="text-[11px] font-bold text-slate-400 uppercase tracking-wider">Aktif Hesap:</span>
-              <select
-                value={currentRoleEmail}
-                onChange={(e) => {
-                  setCurrentRoleEmail(e.target.value);
-                  setSelectedBrandFilter('all');
-                }}
-                className="bg-transparent text-xs font-bold text-amber-400 focus:outline-none cursor-pointer"
-              >
-                <option value="admin@listco.work" className="bg-slate-900 text-white">
-                  👑 Super Admin (admin@listco.work)
-                </option>
-                {partnerAccounts.map((acc) => (
-                  <option key={acc.id} value={acc.email} className="bg-slate-900 text-white">
-                    🏢 {acc.brandName} ({acc.email})
+            {isVerifiedSuperAdmin ? (
+              <div className="flex items-center gap-2 bg-slate-900 px-3 py-2 rounded-xl border border-slate-700">
+                <span className="text-[11px] font-bold text-slate-400 uppercase tracking-wider">Görünüm:</span>
+                <select
+                  value={currentRoleEmail}
+                  onChange={(e) => {
+                    setCurrentRoleEmail(e.target.value);
+                    setSelectedBrandFilter('all');
+                  }}
+                  className="bg-transparent text-xs font-bold text-amber-400 focus:outline-none cursor-pointer"
+                >
+                  <option value={firebaseUser?.email || 'admin@listco.work'} className="bg-slate-900 text-white">
+                    👑 Super Admin ({firebaseUser?.email || 'admin@listco.work'})
                   </option>
-                ))}
-              </select>
-            </div>
+                  {partnerAccounts.map((acc) => (
+                    <option key={acc.id} value={acc.email} className="bg-slate-900 text-white">
+                      🏢 {acc.brandName} ({acc.email})
+                    </option>
+                  ))}
+                </select>
+              </div>
+            ) : (
+              <div className="flex items-center gap-2 bg-slate-900 px-3 py-2 rounded-xl border border-slate-700">
+                <span className="text-[11px] font-bold text-slate-400 uppercase tracking-wider">Yetkili:</span>
+                <span className="text-xs font-bold text-amber-400">{currentRoleEmail}</span>
+              </div>
+            )}
 
             {!isSuperAdmin && (
               <button
@@ -1000,6 +1101,14 @@ export const SuperAdminCRMPage: React.FC = () => {
               className="px-3.5 py-2 rounded-xl bg-slate-700 hover:bg-slate-600 text-white text-xs font-bold transition-colors cursor-pointer"
             >
               Canlı Vitrin ({venues.length} Şube) →
+            </button>
+
+            <button
+              type="button"
+              onClick={handleAdminLogout}
+              className="px-3 py-2 rounded-xl bg-red-950/70 hover:bg-red-900 text-red-200 border border-red-800/70 text-xs font-bold transition-colors cursor-pointer"
+            >
+              Çıkış
             </button>
           </div>
         </div>
@@ -1667,7 +1776,7 @@ export const SuperAdminCRMPage: React.FC = () => {
                 <thead>
                   <tr className="bg-slate-900/90 text-slate-400 font-bold uppercase tracking-wider border-b border-slate-700">
                     <th className="py-4 px-5">Yönetici Adı & E-Posta</th>
-                    <th className="py-4 px-4">Giriş Şifresi</th>
+                    <th className="py-4 px-4">Kimlik Doğrulama</th>
                     <th className="py-4 px-4">Atanan Ofis Firması</th>
                     <th className="py-4 px-4">Yetki Matrisi (RBAC)</th>
                     <th className="py-4 px-5 text-right">İşlemler</th>
@@ -1680,7 +1789,11 @@ export const SuperAdminCRMPage: React.FC = () => {
                         <div className="font-display font-bold text-white text-sm">{acc.name}</div>
                         <div className="font-mono text-xs text-amber-400">{acc.email}</div>
                       </td>
-                      <td className="py-4 px-4 font-mono text-xs text-slate-300">{acc.password}</td>
+                      <td className="py-4 px-4">
+                        <span className="px-2.5 py-1 rounded-lg bg-emerald-950/70 border border-emerald-800 text-emerald-300 font-semibold text-[11px]">
+                          Firebase Auth · Aktif
+                        </span>
+                      </td>
                       <td className="py-4 px-4">
                         <span className="px-2.5 py-1 rounded-lg bg-slate-900 border border-slate-700 text-white font-bold">
                           {acc.brandName}
@@ -2842,14 +2955,10 @@ export const SuperAdminCRMPage: React.FC = () => {
                   />
                 </div>
                 <div>
-                  <label className="block font-bold text-slate-300 uppercase mb-1">Giriş Şifresi *</label>
-                  <input
-                    type="text"
-                    required
-                    value={accPassword}
-                    onChange={(e) => setAccPassword(e.target.value)}
-                    className="w-full px-3.5 py-2.5 rounded-xl bg-slate-800 border border-slate-700 text-white font-mono"
-                  />
+                  <label className="block font-bold text-slate-300 uppercase mb-1">Kimlik Doğrulama</label>
+                  <div className="w-full px-3.5 py-2.5 rounded-xl bg-slate-800/60 border border-slate-700 text-emerald-300 text-[11px] font-semibold">
+                    Firebase Auth (E-Posta / Google OAuth)
+                  </div>
                 </div>
               </div>
 
