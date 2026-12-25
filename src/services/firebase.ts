@@ -25,7 +25,6 @@ import {
   limit,
   serverTimestamp
 } from 'firebase/firestore';
-import appletFirebaseConfig from '../../firebase-applet-config.json';
 import {
   Venue,
   UserProfile,
@@ -50,6 +49,16 @@ import {
   MASTER_CORPORATE_LEADS
 } from '../data/masterTurkeyVenues';
 
+// Optional local AI Studio config via import.meta.glob:
+// - Resolves automatically in AI Studio where firebase-applet-config.json exists
+// - Resolves safely to {} on GitHub/Netlify where the file is gitignored (no build error!)
+const localAppletConfigs = import.meta.glob<Record<string, string>>(
+  '../../firebase-applet-config.json',
+  { eager: true, import: 'default' }
+);
+const appletFirebaseConfig: Record<string, string> =
+  localAppletConfigs['../../firebase-applet-config.json'] || {};
+
 export const firebasePublicConfig = {
   apiKey: import.meta.env.VITE_FIREBASE_API_KEY || appletFirebaseConfig.apiKey || '',
   authDomain: import.meta.env.VITE_FIREBASE_AUTH_DOMAIN || appletFirebaseConfig.authDomain || '',
@@ -63,11 +72,11 @@ export const firebasePublicConfig = {
   appId: import.meta.env.VITE_FIREBASE_APP_ID || appletFirebaseConfig.appId || '',
   measurementId:
     import.meta.env.VITE_FIREBASE_MEASUREMENT_ID ||
-    (appletFirebaseConfig as { measurementId?: string }).measurementId ||
+    appletFirebaseConfig.measurementId ||
     'G-BENV07HX5P',
   firestoreDatabaseId:
     import.meta.env.VITE_FIREBASE_DATABASE_ID ||
-    (appletFirebaseConfig as { firestoreDatabaseId?: string }).firestoreDatabaseId ||
+    appletFirebaseConfig.firestoreDatabaseId ||
     ''
 };
 
